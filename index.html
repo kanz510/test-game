@@ -154,8 +154,64 @@
   </div>
 
   <script>
+    // Cơ chế chống cache cho bản mod (giữ nguyên /idbfs save game)
+    var MOD_VERSION = "20261129-1";
+    (function () {
+      function appendVer(url) {
+        if (typeof url !== "string") return url;
+        if (url.indexOf("StreamingAssets/aa/") === -1) return url;
+        if (url.indexOf("v=" + MOD_VERSION) !== -1) return url;
+        return url + (url.indexOf("?") === -1 ? "?" : "&") + "v=" + MOD_VERSION;
+      }
+
+      if (window.fetch) {
+        var origFetch = window.fetch;
+        window.fetch = function (input, init) {
+          if (typeof input === "string" && input.indexOf("StreamingAssets/aa/") !== -1) {
+            input = appendVer(input);
+            init = Object.assign({}, init || {}, { cache: "no-store" });
+          } else if (input && typeof input.url === "string" && input.url.indexOf("StreamingAssets/aa/") !== -1) {
+            input = new Request(appendVer(input.url), input);
+            init = Object.assign({}, init || {}, { cache: "no-store" });
+          }
+          return origFetch.call(this, input, init);
+        };
+      }
+
+      var origOpen = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function (method, url) {
+        if (typeof url === "string") {
+          arguments[1] = appendVer(url);
+        }
+        return origOpen.apply(this, arguments);
+      };
+    })();
+
+    function ensureFreshCache(cb) {
+      try {
+        if (localStorage.getItem("mph_mod_ver") === MOD_VERSION || !window.indexedDB) {
+          cb();
+          return;
+        }
+        var done = false;
+        function finish() {
+          if (done) return;
+          done = true;
+          try { localStorage.setItem("mph_mod_ver", MOD_VERSION); } catch (e) {}
+          cb();
+        }
+        var req = indexedDB.deleteDatabase("UnityCache");
+        req.onsuccess = finish;
+        req.onerror = finish;
+        req.onblocked = finish;
+        setTimeout(finish, 1500);
+      } catch (e) {
+        cb();
+      }
+    }
+
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/ea153e321edf23b9a40b38d65ce41d01.loader.js";
+    var loaderUrl = buildUrl + "/ea153e321edf23b9a40b38d65ce41d01.loader.js?v=" + MOD_VERSION;
     var config = {
       dataUrl: buildUrl + "/101a0553a2917fd4c62a7e2159d30814.data",
       frameworkUrl: buildUrl + "/2809ee090e7f1bf0e1a32425590981e7.framework.js",
@@ -171,21 +227,23 @@
     var progressFill = document.getElementById("progress-fill");
     var progressPct = document.getElementById("loading-pct");
 
-    var script = document.createElement("script");
-    script.src = loaderUrl;
-    script.onload = function () {
-      createUnityInstance(canvas, config, function (progress) {
-        var pct = Math.round(progress * 100);
-        progressFill.style.width = pct + "%";
-        progressPct.textContent = "Đang tải... " + pct + "%";
-      }).then(function (unityInstance) {
-        window.myGameInstance = unityInstance;
-        loadingOverlay.style.display = "none";
-      }).catch(function (err) {
-        progressPct.textContent = "Lỗi tải game: " + err;
-      });
-    };
-    document.body.appendChild(script);
+    ensureFreshCache(function () {
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          var pct = Math.round(progress * 100);
+          progressFill.style.width = pct + "%";
+          progressPct.textContent = "Đang tải... " + pct + "%";
+        }).then(function (unityInstance) {
+          window.myGameInstance = unityInstance;
+          loadingOverlay.style.display = "none";
+        }).catch(function (err) {
+          progressPct.textContent = "Lỗi tải game: " + err;
+        });
+      };
+      document.body.appendChild(script);
+    });
   </script>
 </body>
 </html>

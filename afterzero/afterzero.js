@@ -1,6 +1,6 @@
 import * as T from './three.js';
 // Afterzero: touch aim, target lighting and dynamic iPhone rendering.
-const BUILD_VERSION='2026.12.14.4';
+const BUILD_VERSION='2026.12.14.5';
 function parseBuild(s){
  if(typeof s!=='string'||!/^\d{4}\.\d{1,2}\.\d{1,2}\.\d{1,5}$/.test(s))return null;
  const v=s.split('.').map(Number);
@@ -41,17 +41,23 @@ const load=new T.TextureLoader();
 const get=async url=>{const f=await fetch(url);if(!f.ok)throw Error(url);return f.arrayBuffer()};
 async function start(){
 $('progress').style.width='28%';
-const [grit,volume,file]=await Promise.all([load.loadAsync('./grit.jpg'),load.loadAsync('./volume.jpg'),get('./mesh.bin'),document.fonts.load('20px az')]);
+const [grit,volume,file,propFile]=await Promise.all([load.loadAsync('./grit.jpg'),load.loadAsync('./volume.jpg'),get('./mesh.bin'),get('./props-202612145.bin'),document.fonts.load('20px az')]);
 $('progress').style.width='61%';
 grit.wrapS=grit.wrapT=T.RepeatWrapping;
-const models={};
-for(let at=0;at<file.byteLength;){
- const name=new TextDecoder().decode(new Uint8Array(file,at,16)).replace(/\0/g,'');
- const [n,k]=new Uint32Array(file,at+16,2);at+=24;
- const p=new Int16Array(file,at,4*n);at+=n*8;
- const ix=new Uint16Array(file,at,k);at+=k*2;
- models[name]={p,ix,n};
+function readModels(bytes){
+ const models=Object.create(null);
+ for(let at=0;at<bytes.byteLength;){
+  if(at+24>bytes.byteLength)throw Error('Mesh header incomplete');
+  const name=new TextDecoder().decode(new Uint8Array(bytes,at,16)).replace(/\0/g,'');
+  const [n,k]=new Uint32Array(bytes,at+16,2);at+=24;
+  if(n<3||k<3||k%3!==0||at+n*8+k*2>bytes.byteLength)throw Error('Mesh data incomplete');
+  const p=new Int16Array(bytes,at,4*n);at+=n*8;
+  const ix=new Uint16Array(bytes,at,k);at+=k*2;
+  models[name]={p,ix,n};
+ }
+ return models;
 }
+const models=readModels(file),props=readModels(propFile);
 function canvasTexture(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t;
@@ -881,36 +887,21 @@ const devices=[
  {name:'EMBER',max:9,delay:.61,load:1.59,damage:29,pellets:7,spread:.083,c:0xffc288},
  {name:'HELIX',max:5,delay:.89,load:2.44,damage:152,pellets:1,spread:.003,c:0xefb975}
 ];
-// Non-functional first-person art. Restyle the Sculta meshes, preserving their rig.
-const viewPalettes=[
- [0x232529,0x303237,0x45474a,0x545755,0x333739,0x27292c],
- [0x292622,0x3c3830,0x514a3f,0x575751,0x62554a,0x362d25],
- [0x212521,0x313831,0x3d4437,0x566151,0x414f3c,0x2c332e]
-];
-function viewModel(d,i){
- const {p,ix}=models[d.name.toLowerCase()],b=new Batch(),pal=viewPalettes[i], used=ix.length;
- for(let j=0;j<used;j++){
-  const v=ix[j]*4,x=p[v]*.001,y=p[v+1]*.001,z=p[v+2]*.001,k=p[v+3];
-  const fore=smooth(-.10,-.49,z);
-  const narrow=[.57,.44,.73][i];
-  b.ix.push(j);b.p.push(x*mix(.80,narrow,fore),y*mix(.84,.63,fore),z);
-  b.c.push(...rgb(k===14?pal[4]:k===15?pal[5]:pal[k%4]));
-  b.k.push(0);b.uv.push(0,0);
+// Original stylized Sculta exterior props, packed separately from the city assets.
+const propColors=[0x565a5c,0x30373a,0x737974,0x202529,0x9b4e29,0xb67446,0x6e371e,0x64714b,0xb69a6b,0x9e8450,0x353734];
+function gameProp(name){
+ const {p,ix}=props[name],b=new Batch();
+ for(const v of ix){
+  const j=v*4;
+  b.ix.push(b.p.length/3);b.p.push(p[j]*.001,p[j+1]*.001,p[j+2]*.001);
+  b.c.push(...rgb(propColors[p[j+3]]));b.k.push(0);b.uv.push(0,0);
  }
- // Small matte silhouettes read differently while keeping the same bounds.
- if(i===0)b.box(0,.103,-.125,.046,.031,.181,pal[2]);
- if(i===1)b.box(0,.075,-.337,.083,.029,.143,pal[4]);
- if(i===2)b.box(0,.139,-.057,.097,.052,.133,pal[2]);
  return new T.Mesh(b.build(),handMat);
 }
-const weaponRig=group(hands),projectors=devices.map((d,i)=>{
- const pivot=group(weaponRig);
- const m=viewModel(d,i);pivot.add(m);
- const prop=new Batch(), tint=viewPalettes[i][2];
- prop.box(0,-.044,0,.064,.076,.090,tint);
- prop.box(0,-.082,.012,.075,.015,.104,viewPalettes[i][5]);
- for(let j=-1;j<=1;j++)prop.box(j*.020,-.045,.047,.006,.054,.006,viewPalettes[i][1]);
- pivot.reloadProp=mesh(prop.build(),handMat,pivot);
+const propMuzzle=[.56,.63,.575],propMountY=[-.032,-.032,-.078],propMountZ=[-.070,-.070,-.125];
+const weaponRig=group(hands),projectors=devices.map(d=>{
+ const key=d.name.toLowerCase(),pivot=group(weaponRig);
+ pivot.add(gameProp(key));pivot.reloadProp=gameProp(key+'feed');pivot.add(pivot.reloadProp);
  pivot.visible=false;return pivot;
 });
 const reloadHand=(()=>{
@@ -1070,7 +1061,7 @@ function shot(forced=false){
  if(!d.ammo){reload();return}
  d.ammo--;shots++;cooldown=d.delay;kick=1;trauma=max(trauma,index===0?.25:.53);bark(index);
  cam.updateMatrixWorld();weaponRig.updateMatrixWorld();
- let point=weaponRig.localToWorld(new V(0,.01,-[.59,.68,.77][index])).applyMatrix4(cam.matrixWorld);
+ let point=weaponRig.localToWorld(new V(0,.01,-propMuzzle[index])).applyMatrix4(cam.matrixWorld);
  let v=new V(1.63+ran(-.23,.33),1.46+ran(0,.84),ran(-.55,.55)).applyQuaternion(cam.quaternion);
  let start=weaponRig.localToWorld(new V(.083,-.016,-.18)).applyMatrix4(cam.matrixWorld);eject(start,v);
  origin.copy(cam.position);
@@ -1190,14 +1181,14 @@ function moveCam(dt){
  const loading=reloading>0,pose=reloadPose(loading?1-reloading/devices[index].load:0);
  const drop=sin(PI*switchTime/.27),tilt=loading?pose.tilt:0;
  const aim=smooth(0,1,zoom);
- const wx=mix(.237,0,aim),wy=mix(-.232,-.174,aim);
+ const wx=mix(.237,0,aim),wy=mix(-.232,-.146,aim);
  weaponRig.position.set(wx+.017*walk*sin(step)+.048*tilt,wy+.009*walk*cos(step*2)-.19*drop-.067*tilt+sin(clock*2.6)*.003,-.553+.116*aim+kick*.064);
  weaponRig.rotation.set(.084-.086*aim+kick*(.061+index*.04)-drop*.39-.14*tilt,.147*(1-aim)+drop*.45+.28*tilt,-.042*(1-aim)+drop*.81+.51*tilt,'YXZ');
  const part=projectors[index].reloadProp, fall=loading?pose.offset:0;
- part.visible=!loading||pose.prop;part.position.set(.057*fall,-.082-.235*fall,-.068+.042*fall);part.rotation.z=.38*fall;
+ part.visible=!loading||pose.prop;part.position.set(.057*fall,propMountY[index]-.235*fall,propMountZ[index]+.042*fall);part.rotation.z=.38*fall;
  reloadHand.visible=loading&&pose.hand;
  if(reloadHand.visible){reloadHand.position.set(-.081-.026*fall,-.177-.235*fall,-.053+.042*fall);reloadHand.rotation.z=-.24+.51*fall;}
- flashSprite.position.set(0,0,-[.61,.69,.78][index]);flashSprite.visible=kick>.19;
+ flashSprite.position.set(0,.012,-propMuzzle[index]-.015);flashSprite.visible=kick>.19;
  flashSprite.scale.setScalar(kick*(index?.86:.54));flashSprite.material.opacity=kick;
  handMat.uniforms.flash.value=kick;
 }

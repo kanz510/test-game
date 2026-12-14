@@ -106,4 +106,4 @@ strong{color:#ff9459}
 function failure(e){console.error(e);document.getElementById('boot').hidden=false;document.getElementById('status').textContent=/webgl/i.test(String(e))?'Cần WebGL 2. Hãy mở bằng Safari và thử lại.':'Không tải được game. Kiểm tra kết nối và tải lại.';document.getElementById('retry').hidden=false}
 window.addEventListener('error',e=>{if(e.message)failure(e.message)})
 window.addEventListener('unhandledrejection',e=>failure(e.reason))
-</script><script type="module" src="./afterzero.js?v=2026.12.14.5" onerror="failure('module')"></script></body></html>
+</script><script type="module" src="./afterzero.js?v=2026.12.14.6" onerror="failure('module')"></script></body></html>

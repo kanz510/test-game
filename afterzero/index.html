@@ -52,6 +52,7 @@ strong{color:#ff9459}
 #life{height:100%;background:#f9faf5;mask-image:repeating-linear-gradient(90deg,#000 0 18%,transparent 18% 20%)}
 #mission{position:absolute;left:50%;top:var(--t);transform:translateX(-50%);text-align:center;white-space:nowrap;font:normal clamp(15px,3.8vh,25px) az;letter-spacing:.045em;background:linear-gradient(90deg,transparent,#000a 18% 82%,transparent);padding:4px 2em}
 #mission span{color:#ff8151}
+#perf{position:absolute;top:calc(var(--t) + 34px);left:var(--l);font:700 11px ui-monospace,monospace;color:#a7fef0;pointer-events:none}
 #pause{position:absolute;right:var(--r);top:var(--t)}
 #count{position:absolute;top:calc(var(--t) + 1vh);right:calc(var(--r) + var(--s)*1.14);font:normal clamp(15px,4.7vh,31px) az}
 #stick{position:absolute;bottom:calc(var(--b) + 4vh);left:calc(var(--l) + 3vw);height:calc(var(--s)*2.35);aspect-ratio:1;border:1px solid #ebf7ff5e;border-radius:100%;background:radial-gradient(circle,#01091533 35%,#d8faff23 36%,#11213255 39%);display:grid;place-items:center}
@@ -88,7 +89,7 @@ strong{color:#ff9459}
 <div id="hud" class="layer" hidden>
 <div class="layer" id="touch"></div><div id="hurt"></div>
 <div id="health"><svg viewBox="0 0 24 24"><path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/></svg><span id="hp">100</span><div id="track"><div id="life"></div></div></div>
-<div id="mission"></div><div id="count"></div><button id="pause" class="sq" aria-label="Tạm dừng"></button>
+<div id="perf" hidden>ĐANG ĐO FPS</div><div id="mission"></div><div id="count"></div><button id="pause" class="sq" aria-label="Tạm dừng"></button>
 <div id="stick"><div id="nub"></div></div><button id="dash" class="round" aria-label="Lướt"></button>
 <div id="scope"><svg viewBox="0 0 26 26"><path d="M1 13h6m12 0h6M13 1v6m0 12v6m0-12v.1"/></svg><div id="hit"><svg viewBox="0 0 26 26"><path d="M1 13h7m10 0h7M13 1v7m0 10v7"/></svg></div></div>
 <div id="threat" hidden><i></i></div><div id="notice"></div>
@@ -101,4 +102,4 @@ strong{color:#ff9459}
 function failure(e){console.error(e);document.getElementById('boot').hidden=false;document.getElementById('status').textContent=/webgl/i.test(String(e))?'Cần WebGL 2. Hãy mở bằng Safari và thử lại.':'Không tải được game. Kiểm tra kết nối và tải lại.';document.getElementById('retry').hidden=false}
 window.addEventListener('error',e=>{if(e.message)failure(e.message)})
 window.addEventListener('unhandledrejection',e=>failure(e.reason))
-</script><script type="module" src="./afterzero.js" onerror="failure('module')"></script></body></html>
+</script><script type="module" src="./afterzero.js?v=2" onerror="failure('module')"></script></body></html>

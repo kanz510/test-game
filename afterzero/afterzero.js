@@ -1,4 +1,14 @@
 import * as T from './three.js';
+// Afterzero: touch aim, target lighting and dynamic iPhone rendering.
+const SHOW_FPS=new URLSearchParams(location.search).get('fps')==='1';
+const DPR_CAP=[1.33,2.2,3], PIXEL_CAP=[820000,1820000,2950000];
+const PERF_SCALES=[1,1,.90,.80,.70], MIRROR_SCALE=[1,.90,.78,.66,.56];
+function nextTier(tier,fps,goodWindows){
+ if(fps<34)return [Math.min(PERF_SCALES.length-1,tier+2),0];
+ if(fps<49)return [Math.min(PERF_SCALES.length-1,tier+1),0];
+ if(fps>=57&&tier>0){if(goodWindows>=2)return [tier-1,0];return [tier,goodWindows+1]}
+ return [tier,0];
+}
 const $=id=>document.getElementById(id),V=T.Vector3,M=T.Matrix4,PI=Math.PI,TAU=PI*2,{sin,cos,abs,max,min,atan2,sqrt,hypot,floor,pow,exp}=Math;
 const sat=x=>max(0,min(1,x)),mix=(a,b,k)=>a+(b-a)*k,smooth=(a,b,x)=>{let t=sat((x-a)/(b-a));return t*t*(3-2*t)};
 let seed=3457913;
@@ -56,15 +66,17 @@ const atlas=canvasTexture(2048,2048,(ctx,w,h)=>{
   ctx.restore()
  }
 });
-let clock=0,state='home',gameTime=0,lastTime=0,adapt=1,frameNo=0;
+let clock=0,state='home',gameTime=0,lastTime=0,frameNo=0;
 const reflection=new T.WebGLRenderTarget(512,256,{depthBuffer:true,minFilter:T.LinearFilter});
-let width=0,height=0;
+let width=0,height=0,perfTier=0,perfGood=0,reflectionFresh=false;
 function size(){
  width=innerWidth;height=innerHeight;
- let ratio=min(devicePixelRatio||1,[1.33,2.2,3][level],sqrt([820000,1820000,2950000][level]/width/height))*adapt;
- renderer.setSize(Math.round(width*ratio),Math.round(height*ratio),false);
+ const full=min(devicePixelRatio||1,DPR_CAP[level],sqrt(PIXEL_CAP[level]/max(1,width*height)));
+ const ratio=full*PERF_SCALES[perfTier];
+ renderer.setSize(max(2,Math.round(width*ratio/2)*2),max(2,Math.round(height*ratio/2)*2),false);
  cam.aspect=eye.aspect=width/height;cam.updateProjectionMatrix();eye.updateProjectionMatrix();
- const h=Math.round(min(560,height*ratio*[.26,.39,.54][level]));reflection.setSize(Math.round(h*width/height),h);
+ const h=max(2,Math.round(min(440,height*full*[.24,.33,.43][level])*MIRROR_SCALE[perfTier]));
+ reflection.setSize(max(2,Math.round(h*width/max(1,height))),h);reflectionFresh=false;
 }
 size();
 function mesh(g,m,parent=scene,x=0,y=0,z=0){
@@ -567,6 +579,10 @@ void main(){
  vec3 col=c*light+edge*vec3(.08,.19,.23)+pow(max(dot(reflect(-v,n),left),0.),18.)*vec3(.12,.19,.21);
  if(mutant>.5&&f.b>.78&&part<.5)col+=vec3(.92,.1,.021);
  col+=vec3(.83,.234,.045)*edge*max(0.,-n.x);col=mix(col,c*1.5,lum)+vec3(1.,.29,.11)*damage;
+ float separation=1.-smoothstep(13.,35.,length(wp-cameraPosition));
+ float upper=smoothstep(.82,1.56,u.y);
+ vec3 softKey=vec3(.22,.30,.36)*max(0.,dot(n,left));
+ col+=separation*(c*(vec3(.11,.14,.18)+softKey)*(.62+.38*upper)+vec3(.07,.13,.16)*edge*upper);
  col*=.32+.68*smoothstep(.03,.85,wp.y);
  gl_FragColor=vec4(azFog(col,wp-cameraPosition),1.);
 }`;
@@ -1177,8 +1193,19 @@ const grade=fullscreen(`
  void main(){
   vec3 bloom=texture2D(halo,at).rgb;
   vec3 c=texture2D(frame,at).rgb;
-  vec3 detail=c-.25*(texture2D(frame,at+vec2(stepUV.x,0.)).rgb+texture2D(frame,at-vec2(stepUV.x,0.)).rgb+texture2D(frame,at+vec2(0.,stepUV.y)).rgb+texture2D(frame,at-vec2(0.,stepUV.y)).rgb);
-  c+=.29*detail;
+  vec3 e=texture2D(frame,at+vec2(stepUV.x,0.)).rgb;
+  vec3 w=texture2D(frame,at-vec2(stepUV.x,0.)).rgb;
+  vec3 n=texture2D(frame,at+vec2(0.,stepUV.y)).rgb;
+  vec3 s=texture2D(frame,at-vec2(0.,stepUV.y)).rgb;
+  vec3 luma=vec3(.299,.587,.114);
+  float center=dot(c,luma), east=dot(e,luma), west=dot(w,luma), north=dot(n,luma), south=dot(s,luma);
+  float hi=max(center,max(max(east,west),max(north,south)));
+  float lo=min(center,min(min(east,west),min(north,south)));
+  float edge=smoothstep(max(.025,hi*.11),max(.10,hi*.28),hi-lo);
+  float axis=smoothstep(.34,.66,(abs(2.*center-east-west)+.0001)/(abs(2.*center-east-west)+abs(2.*center-north-south)+.0002));
+  vec3 across=mix((n+s)*.5,(e+w)*.5,axis);
+  c=mix(c,across,edge*.27);
+  c+=(1.-edge)*.14*(c-(e+w+n+s)*.25);
   c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.075);
   c=clamp((c-.19)*1.146+.166,0.,1.);
   c+=vec3(.011,.021,.033)*(1.-smoothstep(.0,.26,c.r));
@@ -1207,10 +1234,12 @@ function draw(){
  common.clk.value=clock;
  common.lens.value.set(renderer.domElement.width,renderer.domElement.height);
  shadowsNow();lighting();
- if((level>0&&adapt>.77)||frameNo%2===0||state!=='live'){
+ // Preserve full-resolution geometry; amortize the secondary scene pass.
+ const stride=perfTier>=3?4:perfTier>=1||level===0?3:2;
+ if(!reflectionFresh||frameNo%stride===0||state==='paused'||state==='end'){
   mirror.copy(cam,false);mirror.position.y=-cam.position.y;mirror.rotation.set(-cam.rotation.x,cam.rotation.y,-cam.rotation.z,'YXZ');
   ground.visible=shadowMesh.visible=false;renderer.setRenderTarget(reflection);renderer.clear();renderer.render(scene,mirror);
-  ground.visible=shadowMesh.visible=true;renderer.setRenderTarget(null)
+  ground.visible=shadowMesh.visible=true;renderer.setRenderTarget(null);reflectionFresh=true
  }
  beginFilm();renderer.clear();renderer.render(scene,cam);
  if(state==='live'||state==='paused'){renderer.clearDepth();renderer.render(hands,eye)}
@@ -1236,11 +1265,31 @@ function mute(){
  soundOn=1-soundOn;if(soundOn)initAudio();if(master)master.gain.value=soundOn?.73:0;save('a',soundOn);prefs()
 }
 $('audio').onclick=$('sound').onclick=mute;
-$('quality').onclick=()=>{level=(level+1)%3;save('q',level);adapt=1;size();prefs();draw()};
+$('quality').onclick=()=>{level=(level+1)%3;save('q',level);perfTier=perfGood=0;perfElapsed=perfFrames=0;size();prefs();draw()};
 $('sense').onclick=()=>{sensitivity=(sensitivity+1)%3;save('s',sensitivity);prefs()};
-let lookId=-1,lastX,lastY,stickOriginX,stickOriginY;
+let lookId=-1,touchLook=null,lastX,lastY,stickOriginX,stickOriginY;
+function beginTouchLook(x,y,ms){return {x,y,ms,speed:0,armed:false,px:0,py:0}}
+function stepTouchLook(s,x,y,ms,isAiming){
+ let dx=x-s.x,dy=y-s.y,elapsed=ms-s.ms;
+ s.x=x;s.y=y;s.ms=ms;
+ if(!s.armed){
+  s.px+=dx;s.py+=dy;
+  const distance=hypot(s.px,s.py);
+  if(distance<=2.5)return null;
+  s.armed=true;
+  const scale=(distance-2.5)/distance;
+  dx=s.px*scale;dy=s.py*scale;
+ }
+ const pixels=hypot(dx,dy);
+ if(pixels===0)return null;
+ const dt=max(4,min(55,elapsed||16.7));
+ const instantaneous=min(2.6,pixels/dt);
+ s.speed=elapsed>75||s.speed===0?instantaneous:mix(s.speed,instantaneous,1-exp(-dt/24));
+ const gain=isAiming?mix(.71,1.00,smooth(.14,1.12,s.speed)):mix(.76,1.50,smooth(.13,1.22,s.speed));
+ return [dx*gain,dy*gain];
+}
 function clearInput(){
- keys.clear();queued=0;trigger=false;lookId=shootId=stickId=-1;axisX=axisY=0;$('nub').style.transform='';
+ keys.clear();queued=0;trigger=false;lookId=shootId=stickId=-1;touchLook=null;axisX=axisY=0;$('nub').style.transform='';
  if(document.pointerLockElement)document.exitPointerLock()
 }
 function showPanel(title,desc,settings,label,run,quit=true){
@@ -1259,7 +1308,7 @@ function complete(won){
 }
 $('play').onclick=reset;$('pause').onclick=pause;
 $('settings').onclick=()=>showPanel('Cài đặt','',true,'XONG',titleScene,false);
-$('help').onclick=()=>showPanel('Giữ khu 07','Sống sót qua 4 đợt. Kéo cần trái để đi, vuốt bên phải để nhìn. Giữ và kéo nút bắn để vừa ngắm vừa bắn. Chạm tên vũ khí để đổi. Phá lõi đỏ để gây nổ. Mỗi đợt mới hồi 30 máu.',false,'VÀO TRẬN',reset);
+$('help').onclick=()=>showPanel('Giữ khu 07','Sống sót qua 4 đợt. Kéo cần trái để đi, vuốt bên phải để nhìn. Vuốt nhẹ để căn ngắm, vuốt nhanh để quay. Giữ và kéo nút bắn để vừa ngắm vừa bắn. Chạm tên vũ khí để đổi. Phá lõi đỏ để gây nổ. Mỗi đợt mới hồi 30 máu.',false,'VÀO TRẬN',reset);
 function turn(dx,dy){
  let k=[.0033,.0054,.0074][sensitivity]*(aiming?.58:1)*Math.min(1.16,480/height);
  player.yaw+=dx*k;player.pitch=max(-1.32,min(1.12,player.pitch-dy*k*.81))
@@ -1270,7 +1319,10 @@ function capture(id,cb){
   ev.preventDefault();try{ev.currentTarget.setPointerCapture(ev.pointerId)}catch{}cb(ev)
  })
 }
-function startLook(ev){if(lookId<0){lookId=ev.pointerId;lastX=ev.clientX;lastY=ev.clientY}}
+function startLook(ev){if(lookId<0){
+ lookId=ev.pointerId;lastX=ev.clientX;lastY=ev.clientY;
+ touchLook=ev.pointerType==='touch'?beginTouchLook(lastX,lastY,ev.timeStamp):null;
+}}
 function fire(ev){
  if(shootId>=0)return;shootId=ev.pointerId;trigger=true;startLook(ev);shot(true)
 }
@@ -1295,12 +1347,18 @@ window.addEventListener('pointermove',e=>{
  if(state!=='live')return;
  if(document.pointerLockElement){turn(e.movementX*.45,e.movementY*.45);return}
  if(e.pointerId===lookId){
-  turn(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY
+  if(touchLook){
+   const samples=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;
+   for(const p of samples?.length?samples:[e]){
+    const delta=stepTouchLook(touchLook,p.clientX,p.clientY,p.timeStamp,aiming);
+    if(delta)turn(delta[0],delta[1]);
+   }
+  }else{turn(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY}
  }
  if(e.pointerId===stickId)steer(e)
 });
 function release(ev){
- if(ev.pointerId===lookId)lookId=-1;
+ if(ev.pointerId===lookId){lookId=-1;touchLook=null;}
  if(ev.pointerId===stickId){stickId=-1;axisX=axisY=0;$('nub').style.transform=''}
  if(ev.pointerId===shootId){trigger=false;shootId=-1}
 }
@@ -1319,20 +1377,22 @@ let resizer=0;
 function resize(){clearTimeout(resizer);resizer=setTimeout(()=>{if(innerHeight>innerWidth)pause();size();draw()},160)}
 window.addEventListener('resize',resize);window.visualViewport?.addEventListener('resize',resize);
 $('game').addEventListener('webglcontextlost',ev=>{ev.preventDefault();pause();window.failure('WebGL 2')});
-let avg=0,numFrames=0,beat=0,checkTime=0;
+let perfElapsed=0,perfFrames=0,beat=0;
+$('perf').hidden=!SHOW_FPS;
 function loop(now){
  let elapsed=(now-lastTime)/1000;lastTime=now;
- if(state==='paused'||state==='end'||document.hidden||innerWidth<innerHeight){requestAnimationFrame(loop);return}
+ if(state==='paused'||state==='end'||document.hidden||innerWidth<innerHeight){perfElapsed=perfFrames=perfGood=0;requestAnimationFrame(loop);return}
  let dt=min(.054,max(0,elapsed));clock+=dt;
  if(state==='live'){
   if(dt>.027){simulate(dt/2);if(state==='live')simulate(dt/2)}else simulate(dt);
   updateFX(dt);
-  if(elapsed>.001){avg+=min(.185,elapsed);numFrames++}
-  if(avg>2.4){
-   let fps=numFrames/avg;
-   if(fps<33&&adapt>.74&&level!==2){adapt=max(.74,adapt-.12);size()}
-   else if(fps>53&&adapt<.999){adapt=min(1,adapt+.041);size()}
-   avg=numFrames=0
+  if(elapsed>.001){perfElapsed+=min(.35,elapsed);perfFrames++}
+  if(perfElapsed>=1.75&&perfFrames>0){
+   const fps=perfFrames/perfElapsed;
+   const [next,good]=nextTier(perfTier,fps,perfGood);
+   perfGood=good;if(next!==perfTier){perfTier=next;size()}
+   if(SHOW_FPS)$('perf').textContent=Math.round(fps)+' FPS · '+Math.round(100*PERF_SCALES[perfTier])+'%';
+   perfElapsed=perfFrames=0;
   }
   beat-=dt;
   if(beat<=0){ring(player.hp<34?70:55,.52,.072,0,34);ring(56,.29,.044,.195,31);beat=player.hp<34?.67:1.52}

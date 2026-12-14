@@ -83,12 +83,60 @@ strong{color:#ff9459}
 .progress div{height:100%;width:12%;background:var(--e);transition:width .4s}
 #boot .link{margin:auto}
 #boot h2{font-size:11vh;font-style:italic}
+#ride{height:clamp(46px,12vh,85px);padding:0 1em;gap:.65em;background:linear-gradient(100deg,#0a252eea,#0e191fd9);color:#e4ffff;font:normal clamp(20px,5vh,37px) az;letter-spacing:.05em;border:1px solid #8cd7dca6;box-shadow:inset 3px 0 #88f2e6}
+#ride svg,#board svg,#locator svg,#leave svg{width:1.4em;height:1.3em;color:#89ece0}
+#playrow{gap:min(1.4vw,18px)}
+#ride:active,#board:active{background:#12665e}
+#board,#leave,#locator{position:absolute;display:flex;align-items:center;gap:.52em;padding:.46em .84em;font:normal clamp(15px,3.85vh,22px) az;letter-spacing:.055em;border:1px solid #ace9e877;color:#f6ffff;border-radius:5px;background:#081a21d9;min-height:42px}
+#board,#locator{left:var(--l);top:calc(var(--t) + max(53px,12vh))}
+#board{border-left:3px solid #8bf8e5}
+#locator{border:none;font-size:clamp(13px,3.3vh,20px);min-height:30px;padding:.28em .52em;gap:.37em;color:#abf5ee}
+#locator #bearing{width:1em;height:1em;fill:#94ffea;stroke-width:1}
+#leave{right:var(--r);top:calc(var(--t) + max(48px,11.2vh));font-size:clamp(14px,3.46vh,21px);background:#0d1923af}
+#drive{--pad:clamp(56px,min(17.1vh,9.34vw),97px);position:absolute;inset:0;pointer-events:none}
+.driving :is(#stick,#scope,#controls,#dash,#threat,#board,#locator){display:none!important}
+.driving #notice{bottom:auto;top:calc(var(--t) + max(32px,7.8vh));font-size:clamp(13px,3.35vh,22px)}
+#drive button{touch-action:none}
+#radar{position:absolute;left:var(--l);top:calc(var(--t) + max(50px,11.9vh));width:min(25.6vh,14vw);height:min(25.6vh,14vw);border-radius:50%;border:2px solid #cfe7f284;box-shadow:0 3px 14px #02060759;opacity:.86}
+#rear{position:absolute;left:calc(var(--l) + min(25.6vh,14vw) + 1.1vw);top:calc(var(--t) + max(52px,12vh));width:calc(var(--pad)*.64);height:calc(var(--pad)*.64)}
+#rear svg{width:62%;height:62%}
+#turns,#pedals{position:absolute;bottom:calc(var(--b) + 2vh);display:flex;align-items:flex-end;gap:clamp(8px,1.45vw,25px)}
+#turns{left:var(--l)}
+#pedals{right:var(--r)}
+#turns button,#pedals button{width:var(--pad);height:var(--pad);border:1px solid #c8e0ef96;background:#09151cb0;box-shadow:inset 0 0 0 4px #09151c40,0 0 17px #010a122f;border-radius:20%;color:#f6f9f9}
+#turns button{border-radius:50%;background:linear-gradient(180deg,#142736ba,#09101db8)}
+#turns svg{width:57%;height:57%;stroke-width:2.6}
+#pedals button{flex-direction:column;gap:.36em;font:normal clamp(14px,3.67vh,23px) az;letter-spacing:.04em}
+#pedals #gas{height:calc(var(--pad)*1.49);border-radius:18%/13%;border:2px solid #ffc9a5bd;background:linear-gradient(145deg,#fe6a32e0,#b63917bf);font-size:clamp(19px,4.7vh,32px)}
+#pedals #brake{width:calc(var(--pad)*1.21);height:calc(var(--pad)*1.06);white-space:nowrap;font-size:clamp(12px,min(3.4vh,1.87vw),19px);letter-spacing:.01em}
+#pedals svg{width:55%;height:39%;stroke-width:2.3}
+#pedals #park{width:calc(var(--pad)*.71);height:calc(var(--pad)*.71);border-radius:50%}
+#park svg{width:68%;height:68%}
+#drive button.held{color:#08222b;background:#9ff6e6e8;border-color:#d1fff1;transform:scale(.95);filter:none}
+#drive #gas.held{background:#ff8a4d;color:#250e0c}
+#drive #brake.held,#drive #park.held{background:#ffa76a;color:#250e0c}
+#speedbox{position:absolute;left:50%;bottom:var(--b);transform:translateX(-50%) skew(-7deg);min-width:clamp(120px,16vw,225px);padding:.14em .59em .31em;background:linear-gradient(90deg,#08111898,#081118e0 60%,#08111898);border-bottom:1px solid #99eadd91;font:normal clamp(19px,4.5vh,32px) az}
+#digits{display:flex;align-items:center;justify-content:space-between;gap:.47em}
+#gear{font:normal .88em az;background:#a6f0e7;color:#0c2026;text-shadow:none;padding:.03em .29em}
+#speed{font:normal 2.07em/.99 az;font-variant-numeric:tabular-nums}
+#units{font:normal .74em/1 az;color:#cbdddf;display:grid;gap:.32em}
+#mileage{font:700 .64em ui-monospace,monospace;color:#94dad4;white-space:nowrap}
+#revtrack{background:#cadde533;width:100%;height:3px;margin-top:.23em}
+#rev{height:100%;transform-origin:left;background:linear-gradient(90deg,#74e9d9 58%,#ff753a)}
+#combo{position:absolute;top:22.8%;left:50%;transform:translateX(-50%) skew(-8deg);font:normal clamp(19px,5vh,32px) az;letter-spacing:.07em;color:#ffba7c;text-shadow:0 1px 4px #130901,1px 1px 7px #160a00;background:linear-gradient(90deg,transparent,#31160994,transparent);padding:2px 1.4em}
+@media(max-height:365px),(max-width:680px){
+ #playrow{gap:10px}#play,#ride{padding:0 .77em;font-size:18px;gap:.66em}
+ #help{padding:0 .27em}#playrow .link{font-size:15px}
+ #board,#leave{min-height:38px;font-size:14px}#speedbox{font-size:16px;min-width:106px}
+ .driving #notice{font-size:12px;padding:5px 7px}
+ #combo{top:28%}#drive{--pad:clamp(50px,9vw,62px)}
+}
 </style></head>
 <body><canvas id="game"></canvas><div id="film" class="layer"></div>
 <div id="home" class="layer">
 <div id="top"><div class="micro line"><i class="sig"></i> CHIẾN DỊCH &nbsp; / &nbsp; 01</div><div class="line"><button id="audio" class="sq" aria-label="Âm thanh"></button><button id="settings" class="sq" aria-label="Cài đặt"></button></div></div>
 <div id="mast"><h1>AFTER<em>ZERO</em></h1><div class="city">TÂN SÀI GÒN <b>/</b> 2091</div>
-<div id="playrow"><button id="play" class="main">VÀO TRẬN <svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7m8-14 7 7-7 7"/></svg></button><button id="help" class="link">CÁCH CHƠI</button></div></div>
+<div id="playrow"><button id="play" class="main">VÀO TRẬN <svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7m8-14 7 7-7 7"/></svg></button><button id="ride"><svg viewBox="0 0 32 24"><path d="M4 10l4-6h16l4 6 2 3v6H2v-6zM5 10h22M6 14h4m12 0h4M5 19v3h4v-3m14 0v3h4v-3"/></svg> LÁI XE</button><button id="help" class="link">CÁCH CHƠI</button></div></div>
 <div class="foot micro"><div class="line"><i class="dot"></i><span id="record">KỶ LỤC &nbsp; 00</span></div><span>SECTOR &nbsp; 07</span></div></div>
 <div id="hud" class="layer" hidden>
 <div class="layer" id="touch"></div><div id="hurt"></div>
@@ -97,6 +145,24 @@ strong{color:#ff9459}
 <div id="stick"><div id="nub"></div></div><button id="dash" class="round" aria-label="Lướt"></button>
 <div id="scope"><svg viewBox="0 0 26 26"><path d="M1 13h6m12 0h6M13 1v6m0 12v6m0-12v.1"/></svg><div id="hit"><svg viewBox="0 0 26 26"><path d="M1 13h7m10 0h7M13 1v7m0 10v7"/></svg></div></div>
 <div id="threat" hidden><i></i></div><div id="notice"></div>
+<button id="board" hidden aria-label="Lên xe"><svg viewBox="0 0 32 24"><path d="M4 10l4-6h16l4 6 2 3v6H2v-6zM5 10h22M6 14h4m12 0h4M5 19v3h4v-3m14 0v3h4v-3"/></svg> LÊN XE</button>
+<div id="locator" hidden><svg viewBox="0 0 32 24"><path d="M4 10l4-6h16l4 6 2 3v6H2v-6zM5 10h22M6 14h4m12 0h4M5 19v3h4v-3m14 0v3h4v-3"/></svg><span id="range"></span><svg id="bearing" viewBox="0 0 24 24"><path d="M12 2l8 19-8-4-8 4z"/></svg></div>
+<div id="drive" hidden>
+ <canvas id="radar" width="288" height="288" aria-label="Bản đồ đường phố và zombie"></canvas>
+ <button id="rear" class="round" aria-label="Giữ để nhìn sau"><svg viewBox="0 0 32 28"><path d="M8 5h16l5 4v8H3V9zM8 17v4h3v-4m10 0v4h3v-4M7 13h3m12 0h3M8 5l4-3h8l4 3M13 21l3 4 3-4"/></svg></button>
+ <button id="leave" aria-label="Xuống xe"><svg viewBox="0 0 24 24"><path d="M11 3H4v18h7m-2-9h12m-5-5 5 5-5 5"/></svg>XUỐNG XE</button>
+ <div id="turns">
+  <button id="left" aria-label="Rẽ trái"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+  <button id="right" aria-label="Rẽ phải"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+ </div>
+ <div id="speedbox"><div id="digits"><span id="gear">N</span><span id="speed">00</span><div id="units">KM/H<small id="mileage"></small></div></div><div id="revtrack"><div id="rev"></div></div></div>
+ <div id="combo" hidden></div>
+ <div id="pedals">
+  <button id="park" aria-label="Phanh dừng"><svg viewBox="0 0 32 28"><circle cx="16" cy="14" r="10"/><path d="M5 5a15 15 0 000 18m22 0a15 15 0 000-18M14 19V9h3a3 3 0 110 6h-3"/></svg></button>
+  <button id="brake" aria-label="Phanh và lùi"><svg viewBox="0 0 28 20"><path d="M6 3l8 7 8-7M6 10l8 7 8-7"/></svg>PHANH / LÙI</button>
+  <button id="gas" aria-label="Tăng ga"><svg viewBox="0 0 28 30"><path d="M5 15l9-8 9 8M5 23l9-8 9 8"/></svg>GA</button>
+ </div>
+</div>
 <div id="controls"><button id="aim" class="round" aria-label="Ngắm"></button><button id="fire" class="round" aria-label="Bắn"></button><button id="reload" class="round" aria-label="Nạp đạn"></button><button id="weapon" aria-label="Đổi vũ khí"><span id="model">VIPER</span><span id="ammo"></span><span id="switch"></span></button></div>
 </div>
 <div id="overlay" class="layer" hidden><div class="panel"><h2 id="title"></h2><p id="detail"></p><div id="opts"><button id="quality">Đồ họa <strong></strong></button><button id="sense">Độ nhạy <strong></strong></button><button id="sound">Âm thanh <strong></strong></button><div id="buildRow"><span>Phiên bản <strong id="buildValue">…</strong></span><button id="updateButton">Kiểm tra cập nhật</button></div><div id="updateStatus" role="status"></div></div><div class="line"><button id="go" class="main">TIẾP TỤC</button><button id="quit" class="link">TRANG CHỦ</button></div></div></div>
@@ -106,4 +172,4 @@ strong{color:#ff9459}
 function failure(e){console.error(e);document.getElementById('boot').hidden=false;document.getElementById('status').textContent=/webgl/i.test(String(e))?'Cần WebGL 2. Hãy mở bằng Safari và thử lại.':'Không tải được game. Kiểm tra kết nối và tải lại.';document.getElementById('retry').hidden=false}
 window.addEventListener('error',e=>{if(e.message)failure(e.message)})
 window.addEventListener('unhandledrejection',e=>failure(e.reason))
-</script><script type="module" src="./afterzero.js?v=2026.12.14.6" onerror="failure('module')"></script></body></html>
+</script><script type="module" src="./afterzero.js?v=2026.12.15.1" onerror="failure('module')"></script></body></html>

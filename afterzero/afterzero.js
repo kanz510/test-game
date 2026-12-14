@@ -1,6 +1,6 @@
 import * as T from './three.js';
 // Afterzero: touch aim, target lighting and dynamic iPhone rendering.
-const BUILD_VERSION='2026.12.15.3';
+const BUILD_VERSION='2026.12.15.4';
 function parseBuild(s){
  if(typeof s!=='string'||!/^\d{4}\.\d{1,2}\.\d{1,2}\.\d{1,5}$/.test(s))return null;
  const v=s.split('.').map(Number);
@@ -2712,7 +2712,7 @@ const endings=[
  ['Đèn còn sáng','MAI  /  KÊNH 07','“Anh nhìn lên bờ đi.” Đèn xe lần lượt sáng dọc con đường ra cảng. Mười chín người bắt được sóng của Mai. Khi tàu rời bến, từ chiếc loa cũ vang lên ba tiếng gõ.']
 ];
 const objectiveNodes=[[4.45,-64],[-104,-72],[-104,56],[-104,120],[0,120],[0,-136],[104,-136],[156,-8]];
-let storyRun=null,unlocked=0,seen=0,page=0;
+let shotFrames=0,storyRun=null,unlocked=0,seen=0,page=0;
 const readHistory=()=>{
  unlocked=max(unlocked,min(4,pref('chapter',0)|0));seen|=pref('film',0)&3;
  $('campaignLabel').textContent=seen?'CỐT TRUYỆN':unlocked?'TIẾP TỤC':'CỐT TRUYỆN';
@@ -2792,7 +2792,7 @@ function briefing(n,end=-1){
   b.innerHTML='<small>0'+(i+1)+'</small>'+ch[0];b.onclick=()=>briefing(i);$('journey').append(b)
  });
  initAudio();knock();previewShot(n,over);
- requestAnimationFrame(()=>{if(state==='story')draw()})
+ shotFrames=6
 }
 const oldLegend=$('mapLegend').innerHTML;
 $('campaign').onclick=()=>briefing(unlocked);
@@ -3203,6 +3203,10 @@ let perfElapsed=0,perfFrames=0,beat=0;
 $('perf').hidden=!SHOW_FPS;
 function loop(now){
  let elapsed=(now-lastTime)/1000;lastTime=now;
+ // Let mobile WebKit present the current 3D portrait before suspending rendering.
+ if(state==='story'&&shotFrames>0&&!document.hidden){
+  shotFrames--;draw()
+ }
  if(state==='story'||state==='atlas'||state==='paused'||state==='end'||document.hidden||innerWidth<innerHeight){perfElapsed=perfFrames=perfGood=0;requestAnimationFrame(loop);return}
  let dt=min(.054,max(0,elapsed));clock+=dt;
  if(state==='live'){

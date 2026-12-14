@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080e18"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>AFTERZERO • Tân Sài Gòn 2091</title>
+<style>
+@font-face{font-family:az;src:url(brand.woff) format("woff");font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+:root{--e:#ff612e;--w:#e9efe9;--s:clamp(42px,min(12.4vh,7.7vw),76px);--l:max(3vw,env(safe-area-inset-left));--r:max(3vw,env(safe-area-inset-right));--b:max(4vh,env(safe-area-inset-bottom));--t:max(3.8vh,env(safe-area-inset-top))}
+body,html{margin:0;height:100%;width:100%;background:#080e18;overflow:hidden;overscroll-behavior:none;color:var(--w);font:600 14px Arial,sans-serif}
+button{font:inherit;color:inherit;border:none;outline:none;cursor:pointer;padding:0;background:none;display:flex;align-items:center;justify-content:center;gap:.55em}
+button:active{transform:scale(.95);filter:brightness(1.4)}button:focus-visible{outline:2px solid white}
+[hidden]{display:none!important}
+canvas,.layer{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+#film{pointer-events:none;background:radial-gradient(ellipse,transparent 47%,#02061061 103%)}
+#home{background:linear-gradient(90deg,#030811d9 0%,#040a1259 40%,transparent 69%),linear-gradient(0deg,#01051090,transparent 22%)}
+.line{display:flex;align-items:center;gap:12px}
+.micro{font:700 clamp(10px,2.1vh,15px) ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase}
+.sig{width:2.25em;height:1.5em;display:inline-block;background:repeating-linear-gradient(90deg,var(--e) 0 24%,transparent 24% 38%);transform:skewX(-27deg)}
+#top{position:absolute;left:calc(var(--l) + 2.2vw);right:var(--r);top:var(--t);display:flex;align-items:center;justify-content:space-between}
+.round,.sq{width:var(--s);height:var(--s);border:1px solid #deefff67;background:#06132074;border-radius:50%;box-shadow:0 0 10px #0002;flex-shrink:0}
+.sq{width:clamp(37px,8.7vh,58px);height:clamp(37px,8.7vh,58px);border-radius:5px;background:#030b15a6}
+svg{width:55%;height:55%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#mast{position:absolute;left:calc(var(--l) + 2vw);top:46%;transform:translateY(-46%);display:flex;flex-direction:column;align-items:flex-start}
+h1{line-height:.85;margin:0 0 .14em -.032em;font-family:az,Impact,sans-serif;font-weight:normal;font-size:min(12.25vw,25.4vh);letter-spacing:-.032em;transform:skewX(-8deg) scaleX(1.06);transform-origin:bottom left;color:#f9f9f1;filter:drop-shadow(0 5px 12px #0005)}
+h1 em{color:var(--e);font-style:normal}
+.city{color:#d4e3ed;font:normal clamp(14px,3.45vh,28px) az;letter-spacing:.235em;margin-left:.4em}
+.city:before{content:"";width:1.9em;height:2px;background:var(--e);display:inline-block;margin-right:.7em;vertical-align:middle}
+.city b{color:var(--e)}
+#playrow{display:flex;align-items:center;gap:2vw;margin-top:8.5vh}
+.main{height:clamp(46px,12vh,85px);padding:0 1.3em;font:normal clamp(20px,5vh,37px) az;letter-spacing:.05em;gap:1.55em;justify-content:space-between;background:var(--e);color:#160e0b;clip-path:polygon(0 0,100% 0,100% 75%,94% 100%,0 100%)}
+.main svg{width:1.25em;stroke-width:2.7}
+.link{font:normal clamp(16px,3.5vh,24px) az;letter-spacing:.04em;min-height:44px;padding:0 .55em;text-shadow:0 2px 5px #000}
+.foot{position:absolute;bottom:var(--b);left:calc(var(--l) + 2vw);right:calc(var(--r) + 1vw);display:flex;justify-content:space-between;align-items:center;color:#d1d8da;text-shadow:0 2px 4px black}
+.dot{background:#77f6e8;box-shadow:0 0 10px cyan;width:7px;height:7px;border-radius:50%}
+#overlay,#boot,#rotate{display:grid;place-items:center;background:#030812cb;z-index:6}
+#boot,#rotate{background:#060b12;z-index:9;text-align:center;padding:5vw}
+#rotate{display:none}
+@media(orientation:portrait){#rotate{display:grid;z-index:12}}
+.panel{width:min(550px,83vw);padding:4.5vh 4vw;background:linear-gradient(116deg,#182631f2,#0b131afc);border-top:3px solid var(--e);box-shadow:0 15px 90px black}
+h2{font:normal clamp(24px,7vh,56px)/1.13 az;margin:0 0 .38em;text-transform:uppercase}
+p{font:500 clamp(12px,3vh,18px)/1.5 Arial;margin:.6em 0 1.4em;color:#d7e3ed}
+#opts{display:grid;gap:2vh;margin:3vh 0}
+#opts button{justify-content:space-between;background:#fff1;padding:.8em 1em;text-align:left;font-size:clamp(13px,3vh,19px)}
+strong{color:#ff9459}
+#hud{pointer-events:none;text-shadow:0 1px 4px black}
+#hud button,#stick{pointer-events:auto}
+#touch{pointer-events:auto}
+#health{position:absolute;left:var(--l);top:var(--t);display:flex;align-items:center;gap:9px;font:normal clamp(22px,6vh,36px) az}
+#health svg{width:.85em;height:.85em;stroke:none;fill:#ff6634}
+#track{width:min(13vw,160px);height:7px;background:#0008;transform:skew(-15deg)}
+#life{height:100%;background:#f9faf5;mask-image:repeating-linear-gradient(90deg,#000 0 18%,transparent 18% 20%)}
+#mission{position:absolute;left:50%;top:var(--t);transform:translateX(-50%);text-align:center;white-space:nowrap;font:normal clamp(15px,3.8vh,25px) az;letter-spacing:.045em;background:linear-gradient(90deg,transparent,#000a 18% 82%,transparent);padding:4px 2em}
+#mission span{color:#ff8151}
+#pause{position:absolute;right:var(--r);top:var(--t)}
+#count{position:absolute;top:calc(var(--t) + 1vh);right:calc(var(--r) + var(--s)*1.14);font:normal clamp(15px,4.7vh,31px) az}
+#stick{position:absolute;bottom:calc(var(--b) + 4vh);left:calc(var(--l) + 3vw);height:calc(var(--s)*2.35);aspect-ratio:1;border:1px solid #ebf7ff5e;border-radius:100%;background:radial-gradient(circle,#01091533 35%,#d8faff23 36%,#11213255 39%);display:grid;place-items:center}
+#stick:before{content:"";position:absolute;top:6%;width:11%;height:11%;border-left:2px solid;border-top:2px solid;transform:rotate(45deg)}
+#nub{height:40%;aspect-ratio:1;background:#f3fbff98;border-radius:100%;border:2px solid #fff9;box-shadow:0 2px 13px #0004}
+#controls{position:absolute;right:var(--r);bottom:var(--b);width:calc(var(--s)*4.9);height:calc(var(--s)*3.35)}
+#controls button{position:absolute}
+#fire{right:.22em;bottom:calc(var(--s)*.88);width:calc(var(--s)*1.53);height:calc(var(--s)*1.53);border:2px solid #ffbc8fce;background:#dc4b1bb5;box-shadow:inset 0 0 0 4px #48180044}
+#reload{bottom:calc(var(--s)*1.05);right:calc(var(--s)*1.98)}
+#aim{bottom:calc(var(--s)*2.44);right:calc(var(--s)*1.17)}
+#dash{left:calc(var(--l) + 3vw + var(--s)*2.2);bottom:calc(var(--b) + 1vh);position:absolute}
+#weapon{right:.3em;bottom:0;white-space:nowrap;gap:.7em;padding:0 .4em 0 .7em;min-height:calc(var(--s)*.8);background:#06111bb5;border-left:3px solid var(--e);font:normal clamp(15px,3.7vh,26px) az}
+#weapon svg{width:1.2em;height:1.1em}
+#switch{display:flex}#ammo{font-size:1.45em}
+#ammo small{font:normal .55em az;color:#c4cbd1}
+#scope{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:27px;height:27px;filter:drop-shadow(0 1px 2px #000)}
+#scope svg{width:100%;height:100%;stroke-width:1.55}
+#hit{position:absolute;inset:-4px;transform:rotate(45deg);color:#ff603c;opacity:0}
+#hurt{position:absolute;inset:0;background:radial-gradient(ellipse,transparent 35%,#d51400a8);opacity:0}
+#notice{position:absolute;bottom:18%;left:50%;transform:translateX(-50%);padding:5px 13px;background:#030911ac;font:normal clamp(15px,3.7vh,24px) az;border-left:2px solid var(--e);white-space:nowrap;opacity:0}
+#threat{position:absolute;left:50%;top:50%;width:0;height:0}
+#threat i{display:block;width:18px;height:10px;transform:translate(-9px,-16vh);background:#ff582a;clip-path:polygon(0% 100%,50% 0,100% 100%,50% 65%)}
+.progress{height:3px;margin:20px auto;background:#293343;width:min(54vw,420px);overflow:hidden}
+.progress div{height:100%;width:12%;background:var(--e);transition:width .4s}
+#boot .link{margin:auto}
+#boot h2{font-size:11vh;font-style:italic}
+</style></head>
+<body><canvas id="game"></canvas><div id="film" class="layer"></div>
+<div id="home" class="layer">
+<div id="top"><div class="micro line"><i class="sig"></i> CHIẾN DỊCH &nbsp; / &nbsp; 01</div><div class="line"><button id="audio" class="sq" aria-label="Âm thanh"></button><button id="settings" class="sq" aria-label="Cài đặt"></button></div></div>
+<div id="mast"><h1>AFTER<em>ZERO</em></h1><div class="city">TÂN SÀI GÒN <b>/</b> 2091</div>
+<div id="playrow"><button id="play" class="main">VÀO TRẬN <svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7m8-14 7 7-7 7"/></svg></button><button id="help" class="link">CÁCH CHƠI</button></div></div>
+<div class="foot micro"><div class="line"><i class="dot"></i><span id="record">KỶ LỤC &nbsp; 00</span></div><span>SECTOR &nbsp; 07</span></div></div>
+<div id="hud" class="layer" hidden>
+<div class="layer" id="touch"></div><div id="hurt"></div>
+<div id="health"><svg viewBox="0 0 24 24"><path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/></svg><span id="hp">100</span><div id="track"><div id="life"></div></div></div>
+<div id="mission"></div><div id="count"></div><button id="pause" class="sq" aria-label="Tạm dừng"></button>
+<div id="stick"><div id="nub"></div></div><button id="dash" class="round" aria-label="Lướt"></button>
+<div id="scope"><svg viewBox="0 0 26 26"><path d="M1 13h6m12 0h6M13 1v6m0 12v6m0-12v.1"/></svg><div id="hit"><svg viewBox="0 0 26 26"><path d="M1 13h7m10 0h7M13 1v7m0 10v7"/></svg></div></div>
+<div id="threat" hidden><i></i></div><div id="notice"></div>
+<div id="controls"><button id="aim" class="round" aria-label="Ngắm"></button><button id="fire" class="round" aria-label="Bắn"></button><button id="reload" class="round" aria-label="Nạp đạn"></button><button id="weapon" aria-label="Đổi vũ khí"><span id="model">VIPER</span><span id="ammo"></span><span id="switch"></span></button></div>
+</div>
+<div id="overlay" class="layer" hidden><div class="panel"><h2 id="title"></h2><p id="detail"></p><div id="opts"><button id="quality">Đồ họa <strong></strong></button><button id="sense">Độ nhạy <strong></strong></button><button id="sound">Âm thanh <strong></strong></button></div><div class="line"><button id="go" class="main">TIẾP TỤC</button><button id="quit" class="link">TRANG CHỦ</button></div></div></div>
+<div id="boot" class="layer"><div><h2>AFTER<span style="color:var(--e)">ZERO</span></h2><div class="progress"><div id="progress"></div></div><div class="micro" id="status">ĐANG TẢI THÀNH PHỐ</div><button class="link" hidden id="retry" onclick="location.reload()">TẢI LẠI</button></div></div>
+<div id="rotate" class="layer"><div><h2>AFTER<span style="color:var(--e)">ZERO</span></h2>Xoay ngang điện thoại để chơi</div></div>
+<script>
+function failure(e){console.error(e);document.getElementById('boot').hidden=false;document.getElementById('status').textContent=/webgl/i.test(String(e))?'Cần WebGL 2. Hãy mở bằng Safari và thử lại.':'Không tải được game. Kiểm tra kết nối và tải lại.';document.getElementById('retry').hidden=false}
+window.addEventListener('error',e=>{if(e.message)failure(e.message)})
+window.addEventListener('unhandledrejection',e=>failure(e.reason))
+</script><script type="module" src="./afterzero.js" onerror="failure('module')"></script></body></html>

@@ -145,3 +145,6 @@ The source for the body and wheels is in volt7.sculta. Run sculta eval --scene -
 
 The compact, taxi, SUV, pickup, van and supercar are original Sculta 0.4.7 designs using the VOLT wheel asset.
 Export the updated fleet with sculta eval --strict --scene --out fleet8.obj fleet8.sculta
+
+Chuyến cuối, written for AFTERZERO. The dock harness, visor, antenna array and radio stop were designed for the campaign with Sculta 0.4.7.
+Export them with sculta eval --strict --scene --out shift9.obj shift9.sculta

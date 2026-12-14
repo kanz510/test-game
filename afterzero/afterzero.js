@@ -1,6 +1,6 @@
 import * as T from './three.js';
 // Afterzero: touch aim, target lighting and dynamic iPhone rendering.
-const BUILD_VERSION='2026.12.15.2';
+const BUILD_VERSION='2026.12.15.3';
 function parseBuild(s){
  if(typeof s!=='string'||!/^\d{4}\.\d{1,2}\.\d{1,2}\.\d{1,5}$/.test(s))return null;
  const v=s.split('.').map(Number);
@@ -41,7 +41,7 @@ const load=new T.TextureLoader();
 const get=async url=>{const f=await fetch(url);if(!f.ok)throw Error(url);return f.arrayBuffer()};
 async function start(){
 $('progress').style.width='28%';
-const [grit,volume,file,propFile,streetMap,weave,faceAtlas,aoFile,details,vehicleFile,fleetFile]=await Promise.all([load.loadAsync('./grit.jpg'),load.loadAsync('./volume.jpg'),get('./mesh.bin'),get('./props-202612145.bin'),load.loadAsync('./street6.jpg'),load.loadAsync('./weave6.jpg'),load.loadAsync('./face6.jpg'),get('./bake6.bin'),get('./detail6.bin'),get('./volt7.bin'),get('./fleet8.bin'),document.fonts.load('20px az')]);
+const [grit,volume,file,propFile,streetMap,weave,faceAtlas,aoFile,details,vehicleFile,fleetFile,shiftFile]=await Promise.all([load.loadAsync('./grit.jpg'),load.loadAsync('./volume.jpg'),get('./mesh.bin'),get('./props-202612145.bin'),load.loadAsync('./street6.jpg'),load.loadAsync('./weave6.jpg'),load.loadAsync('./face6.jpg'),get('./bake6.bin'),get('./detail6.bin'),get('./volt7.bin'),get('./fleet8.bin'),get('./shift9.bin'),document.fonts.load('20px az')]);
 $('progress').style.width='61%';
 for(const tex of [grit,weave,streetMap]){
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=tex===streetMap?4:2
@@ -61,7 +61,7 @@ function readModels(bytes){
  return models;
 }
 const models=readModels(file),props=readModels(propFile);
-Object.assign(models,readModels(details),readModels(vehicleFile),readModels(fleetFile));
+Object.assign(models,readModels(details),readModels(vehicleFile),readModels(fleetFile),readModels(shiftFile));
 const ambient=new Uint8Array(aoFile);
 let offsetAO=models.infected.n;
 for(const item of Object.values(props)){
@@ -1197,6 +1197,9 @@ function animate(e){
   bend(i+1,i,s*.164,.548,.028,.137+.571*max(0,t)+.26*fall,0,0);
   bend(i+2,i+1,s*.202,.076,.009,-.13+.22*a,0,0)
  }
+ if(e===warden)for(const {part,bone} of gear)if(part.visible){
+  part.matrix.copy(bones[bone]);part.matrixWorldNeedsUpdate=true
+ }
  neck.matrix.multiplyMatrices(bones[1],fromJoint.makeTranslation(0,1.109,.008));neck.matrixWorldNeedsUpdate=true;
  const dist=hypot(e.x-cam.position.x,e.z-cam.position.z);
  neck.visible=dist<19&&(e.id%3!==2||e.elite);
@@ -1840,11 +1843,14 @@ function changeSeat(){
  }else{
   if(abs(c.v)>2.4){notice('Phanh cho xe chậm lại để xuống',1.15);return}
   let spot=null;
+  const relay=storyRun?.n===0&&storyRun.step&&distanceTo(storyRun.goal)<10?storyRun.goal:null;
+  const first=relay&&((relay.x-x)*cos(c.a)+(relay.z-z)*sin(c.a))>0?1:-1;
+
   for(let radius of [1.78,2.31,3.18,4.08]){
-   for(let a of [-PI/2,PI/2,-1.14,1.14,-2.12,2.12,PI,0,-.5,.5,2.68,-2.68]){
+   for(let a of [first*PI/2,-first*PI/2,-1.14,1.14,-2.12,2.12,PI,0,-.5,.5,2.68,-2.68]){
     const px=x+sin(c.a+a)*radius,pz=z-cos(c.a+a)*radius;
     if(inCar(px,pz,.38)||!pass(px,pz,.36)||actors.some(e=>e.life>0&&hypot(px-e.x,pz-e.z)<.82))continue;
-    spot={x:px,z:pz,yaw:c.a,pitch:-.09};break
+    spot={x:px,z:pz,yaw:relay?atan2(relay.x-px,pz-relay.z):c.a,pitch:relay?-.14:-.09};break
    }
    if(spot)break
   }
@@ -2033,7 +2039,7 @@ function drawRadar(){
   g.fillStyle=e.elite?'#ffc952':'#ff603e';g.beginPath();g.arc(e.x,e.z,e.elite?3.12:2.01,0,TAU);g.fill();
   g.strokeStyle='#701b10';g.lineWidth=.43;g.stroke()
  }
- g.restore();g.beginPath();g.moveTo(144,120);g.lineTo(160,164);g.lineTo(144,155);g.lineTo(128,164);g.closePath();
+ drawPath(g,false);g.restore();g.beginPath();g.moveTo(144,120);g.lineTo(160,164);g.lineTo(144,155);g.lineTo(128,164);g.closePath();
  g.fillStyle='#8ffff2';g.strokeStyle='#00272c';g.lineWidth=5;g.stroke();g.fill()
 }
 function driveHUD(){
@@ -2077,6 +2083,7 @@ function resetActors(){
  for(let c of cells)c.visible=true;
 }
 function titleScene(){
+ stopStory();readHistory();
  resetAuto(false);
  state='home';resetEffects();resetActors();clearInput();
  $('hud').hidden=$('overlay').hidden=true;$('home').hidden=false;$('record').textContent='KỶ LỤC  '+String(record).padStart(2,'0');
@@ -2086,6 +2093,7 @@ function titleScene(){
  cam.fov=62;cam.updateProjectionMatrix();
 }
 function reset(free=false){
+ stopStory();
  resetAuto(true);roam=free===true;
  initAudio();resetActors();resetEffects();clearInput();
  state='live';$('home').hidden=$('overlay').hidden=true;$('hud').hidden=false;
@@ -2270,6 +2278,7 @@ function advanceActors(dt){
  gnarlTimer-=dt;
  for(let e of actors){
   if(!e.root.visible)continue;
+  if(storyRun?.trial&&warden.life<=0&&e.life>0)continue;
   if(abs(e.fx)+abs(e.fz)>.01){move(e,e.fx*dt,e.fz*dt,.26);e.fx*=exp(-dt*4.6);e.fz*=exp(-dt*4.6)}
   e.hit=max(0,e.hit-dt*6);e.swipe=max(0,e.swipe-dt*1.96);
   if(e.life<=0){
@@ -2279,6 +2288,7 @@ function advanceActors(dt){
   }
   let dx=player.x-e.x,dz=player.z-e.z,d=max(.001,hypot(dx,dz));
   if(d<closest){closest=d;target=e}
+  if(e===warden&&storyRun?.boss&&chiefStep(e,dt)){if(state!=='live')return;continue}
   e.attack-=dt;
   const close=driving?inCar(e.x,e.z,.47*e.scale):d<=.94*e.scale;
   if(!close){
@@ -2302,7 +2312,7 @@ function advanceActors(dt){
    let ox=e.x,oz=e.z;
    move(e,ux*t,uz*t,.278);
    if(hypot(e.x-ox,e.z-oz)<t*.12)e.stuck+=dt;else e.stuck=0;
-   if(e.stuck>4.4||d>44){if(place(e,e.id))e.stuck=0}
+   if(!(e===warden&&storyRun?.boss)&&(e.stuck>4.4||d>44)){if(place(e,e.id))e.stuck=0}
    let dest=atan2(ux,uz)-e.yaw;e.yaw+=atan2(sin(dest),cos(dest))*min(1,dt*8);
    e.phase+=dt*(2.36+e.speed*2.07)
   }else{
@@ -2357,7 +2367,7 @@ function moveCam(dt){
 }
 function textIf(id,s){if(currText[id]!==s){currText[id]=s;$(id).textContent=s}}
 function updateHUD(){
- driveHUD();
+ goalHUD();driveHUD();
  textIf('hp',player.hp);$('life').style.width=player.hp+'%';$('life').style.background=player.hp<36?'#ff5324':'';
  textIf('count',score+' HẠ');
  const d=devices[index];
@@ -2385,9 +2395,9 @@ function simulate(dt){
   roundWait-=dt;
   if(roundWait<=0){if(phase===4){complete(true);return}spawnWave()}
  }
- if(roam)roadPatrol();
+ if(storyRun)storyTraffic();else if(roam)roadPatrol();
  if(driving){
-  motorStep(dt);advanceActors(dt);updateHUD();return
+  motorStep(dt);advanceActors(dt);storyStep(dt);updateHUD();return
  }
  zoom=mix(zoom,aiming?1:0,1-exp(-dt*19));
  let x=axisX+(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),z=axisY+(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0);
@@ -2404,7 +2414,7 @@ function simulate(dt){
  if(keys.has('ArrowLeft'))p.yaw-=2.16*dt;if(keys.has('ArrowRight'))p.yaw+=2.16*dt;
  moveCam(dt);
  if(trigger||keys.has('Space')||queued>0)shot();queued-=dt;
- advanceActors(dt);updateHUD()
+ advanceActors(dt);storyStep(dt);updateHUD()
 }
 // Quarter-resolution glare, then a film curve at native output resolution.
 const filmTarget=new T.WebGLRenderTarget(4,4),blurA=new T.WebGLRenderTarget(4,4,{depthBuffer:false}),blurB=blurA.clone(),flatCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
@@ -2558,6 +2568,7 @@ function pause(){
  showPanel('Tạm dừng','',true,'TIẾP TỤC',()=>{state='live';$('overlay').hidden=true;$('hud').hidden=false;lastTime=performance.now();initAudio()})
 }
 function complete(won){
+ if(storyRun){lostStory("An đã gục ngã");return}
  state='end';
  if(roam){
   showPanel('Hết lượt lái',auto.km.toFixed(2)+' km  •  '+score+' zombie bị hạ  •  '+auto.hits+' bằng xe',false,'LÁI LẠI',()=>reset(true));
@@ -2597,7 +2608,7 @@ updateButton.onclick=async()=>{
 };
 $('ride').onclick=()=>reset(true);$('play').onclick=()=>reset(false);$('pause').onclick=pause;
 $('settings').onclick=()=>showPanel('Cài đặt','',true,'XONG',titleScene,false);
-$('help').onclick=()=>showPanel('Tân Sài Gòn','Bấm Lái xe để chơi tự do hoặc Vào trận để sống sót qua 4 đợt. Đi bộ tới ô tô bất kỳ rồi chạm Lên xe. Dừng sát xe khác để đổi. Chạm Bản đồ để tìm xe. Giữ ga, dùng mũi tên để rẽ, giữ phanh để lùi. Khi đi bộ, kéo cần trái để đi và vuốt bên phải để nhìn. Bàn phím dùng WASD, E lên xuống, F đổi xe, M mở bản đồ.',false,'VÀO TRẬN',()=>reset(false));
+$('help').onclick=()=>showPanel('Tân Sài Gòn','Chọn Cốt truyện và theo dấu cam. Tiến độ lưu sau mỗi chương. Chọn Sinh tồn để vượt 4 đợt hoặc Lái xe để đi tự do. Đến gần xe để lên. Dừng xe để xuống hoặc đổi xe. Giữ phanh để lùi. Kéo cần trái để đi, vuốt bên phải để nhìn. Bàn phím dùng WASD, E lên xuống, F đổi xe, G mở bộ đàm, M mở bản đồ.',false,'CỐT TRUYỆN',()=>briefing(unlocked));
 // Selecting a dot follows that car even while it moves. The full map pauses the simulation.
 const chart=$('cityChart'),mapCtx=chart.getContext('2d');
 let preview=null;
@@ -2660,7 +2671,7 @@ function renderMap(){
   $('pin').textContent='ĐÁNH DẤU XE';
   for(let btn of $('classes').children)btn.classList.toggle('picked',Number(btn.dataset.type)===p.t.id);
  }
- g.save();g.translate(player.x,player.z);g.rotate(player.yaw);g.fillStyle='#ff6936';g.strokeStyle='white';g.lineWidth=1.45;
+ drawPath(g,true);g.save();g.translate(player.x,player.z);g.rotate(player.yaw);g.fillStyle='#ff6936';g.strokeStyle='white';g.lineWidth=1.45;
  g.beginPath();g.moveTo(0,-10);g.lineTo(6,7);g.lineTo(0,4);g.lineTo(-6,7);g.closePath();g.fill();g.stroke();g.restore();
  $('clearPin').hidden=!pinned
 }
@@ -2688,6 +2699,416 @@ $('cityMap').onclick=$('radar').onclick=showMap;
 $('mapClose').onclick=hideMap;
 $('pin').onclick=()=>{pinned=preview;hideMap()};
 $('clearPin').onclick=()=>{pinned=null;hideMap()};
+// Chuyến cuối. Only unlocked chapters and the two ending flags persist across sessions.
+const chapters=[
+ ['Khu 07','Ba tiếng gõ','AN  /  TÀI XẾ TUYẾN 07','Đã ba đêm từ khi Mai mất tích. Đúng nửa đêm, bộ đàm trên xe tôi bật lên. Hai tiếng gõ liền, một tiếng cách quãng. Hồi nhỏ, em tôi vẫn gọi cửa như thế.','Lái xe tới trạm 07 rồi xuống xe mở bộ đàm.'],
+ ['Chợ Đêm','Sáu vé một chiều','MAI  /  KÊNH 07','“Anh An, em đang ở trạm phát dự phòng. Còn sáu người kẹt dưới mái chợ, có cả bé Nhi. Xe buýt cháy hết rồi. Anh tìm được xe nào đủ chỗ không?”','Tìm van ATLAS và dừng trong vòng sáng ở Chợ Đêm.'],
+ ['Vườn Nam','Đừng tắt đèn','NHI  /  HÀNG GHẾ CUỐI','“Chú ơi, mẹ con đang đợi ở nhà chờ Vườn Nam. Lúc chạy loạn, mẹ dặn con cứ nhìn theo đèn vàng. Sao bây giờ cả phố tối thui vậy chú?”','Đưa sáu người qua hai mốc đèn đến nhà chờ trong 100 giây.'],
+ ['Tháp Bắc','Tiếng hú trên sóng','AN  /  NHÀ CHỜ','Nhi nhận ra mẹ qua ô cửa kính. Tôi vừa trao lại chiếc vé của con bé thì một tiếng hú xé ngang kênh 07. Trên bảng điện, chỉ còn một đèn báo lỗi ở Tháp Bắc.','Tới tháp, hạ Kẻ Hú và giữ kết nối 15 giây trong vùng sáng.'],
+ ['Cảng Đông','Chuyến cuối','MAI  /  TRẠM DỰ PHÒNG','“Anh nghe rõ chưa? Tàu cuối còn chờ ngoài cảng. Anh ghé đón em ở trạm phía đông, hoặc để em ở lại phát đường thoát cho những người còn kẹt. Em tin anh.”','Chọn đường đi. Kẻ Giữ Bến đang chặn cổng cảng.']
+];
+const endings=[
+ ['Đủ mặt','AN  /  TRÊN TÀU','Tôi gõ hai tiếng lên lan can. Mai gõ nốt tiếng thứ ba. Mặt trời lên sau bến cảng, và lần đầu tiên sau ba đêm, tôi không cần bộ đàm để nghe em cười.'],
+ ['Đèn còn sáng','MAI  /  KÊNH 07','“Anh nhìn lên bờ đi.” Đèn xe lần lượt sáng dọc con đường ra cảng. Mười chín người bắt được sóng của Mai. Khi tàu rời bến, từ chiếc loa cũ vang lên ba tiếng gõ.']
+];
+const objectiveNodes=[[4.45,-64],[-104,-72],[-104,56],[-104,120],[0,120],[0,-136],[104,-136],[156,-8]];
+let storyRun=null,unlocked=0,seen=0,page=0;
+const readHistory=()=>{
+ unlocked=max(unlocked,min(4,pref('chapter',0)|0));seen|=pref('film',0)&3;
+ $('campaignLabel').textContent=seen?'CỐT TRUYỆN':unlocked?'TIẾP TỤC':'CỐT TRUYỆN';
+ $('season').textContent='CHUYẾN CUỐI  /  '+(seen?'ĐÃ HOÀN THÀNH':'0'+(unlocked+1)+' · 05')
+};
+const guide=group(scene),propRadio=model('relay',0xfb6c22),hazard=group(scene);
+scene.add(propRadio);guide.visible=hazard.visible=propRadio.visible=false;
+const flatGlow=(color,opacity=1)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide});
+function flatArc(node,inner,outer,color,opacity){
+ const ring=mesh(new T.RingGeometry(inner,outer,72),flatGlow(color,opacity),node);
+ ring.rotation.x=-PI/2;return ring
+}
+const rimMark=flatArc(guide,.96,1,0xffae39,.94);
+const glowMark=flatArc(guide,.8,.963,0xff8c26,.3);
+const beamMark=mesh(new T.CylinderGeometry(1,1,.87,48,1,true),flatGlow(0xff971b,.12),guide,0,.436,0);
+const glyph=canvasTexture(128,128,g=>{
+ g.translate(64,65);g.rotate(PI*.25);
+ g.shadowColor='#ff882a';g.shadowBlur=13;g.fillStyle='#131215';g.fillRect(-35,-35,70,70);
+ g.strokeStyle='#ffae57';g.lineWidth=7;g.strokeRect(-35,-35,70,70);g.fillStyle='#fff3ce';g.fillRect(-14,-14,28,28)
+});
+const diamond=new T.Sprite(new T.SpriteMaterial({map:glyph,depthWrite:false,transparent:true}));guide.add(diamond);
+const blastRim=flatArc(hazard,.966,1,0xff3519,.97);
+const blastFill=flatArc(hazard,0,.96,0xff3215,.28);
+const laneFlash=mesh(new T.PlaneGeometry(1,1).rotateX(-PI/2),flatGlow(0xff3820,.5));laneFlash.visible=false;
+const warden=actors[0],gear=[];
+for(const [key,bone,color] of [['dock',1,0xf15417],['visor',2,0xef641e],['signal',1,0x07588c]]){
+ const part=model(key,color);warden.root.add(part);part.visible=false;part.matrixAutoUpdate=false;gear.push({part,bone,key})
+}
+function outfit(n){
+ for(const {part,key} of gear)part.visible=n===4?key!=='signal':n===3&&key==='signal';
+}
+function stopStory(){
+ storyRun=null;guide.visible=hazard.visible=laneFlash.visible=propRadio.visible=false;
+ outfit(-1);$('hud').classList.remove('quest');$('orders').hidden=$('story').hidden=true;
+ $('interact').hidden=$('radio').hidden=$('chief').hidden=true;
+ $('mapLegend').innerHTML=oldLegend;
+}
+function knock(){
+ for(let delay of [0,.16,.62]){
+  ring(354,.19,.24,delay,91,'triangle');ring(1260,.064,.09,delay,350,'noise')
+ }
+}
+function previewShot(n,end){
+ resetActors();resetEffects();resetAuto(false);clearInput();state='story';cam.fov=49;cam.updateProjectionMatrix();
+ let [x,z,h,d]=[[4.45,-64,1.45,4.25],[-13,-66.2,1.59,6.9],[.2,120,1.4,6.5],[0,-136,1.47,4.69],[156,-8,1.6,5.89]][n];
+ if(end){x=156;z=-8;h=2;d=6.5;carPose(vehicles[5],x,z,-2.6)}
+ else if(n===0){propRadio.position.set(x,0,z);propRadio.visible=true}
+ else if(n<3){carPose(vehicles[5],x,z,n===1?2.29:-.53)}
+ else{
+  outfit(n);Object.assign(warden,{x,z,yaw:-.1,elite:true,phase:n===3?3.14:2.3,down:0,hit:0,swipe:0,scale:n===4?2.09:1.64});
+  warden.root.visible=true;
+ }
+ cam.position.set(x-.52,h,z+d);cam.rotation.set(n===4&&!end?.065:.01,.31,-.025,'YXZ');
+ if(n>=3&&!end)animate(warden);
+ reflectionFresh=false;draw()
+}
+function briefing(n,end=-1){
+ stopStory();readHistory();page=n;
+ $('routeTitle').firstElementChild.nextSibling.textContent=' CHUYẾN CUỐI ';
+ $('home').hidden=$('hud').hidden=$('mapPanel').hidden=$('overlay').hidden=true;
+ $('story').hidden=false;
+ const over=end>=0,c=chapters[n],alt=n===4&&!over;
+ $('part').textContent=over?'HỒI KẾT  /  0'+(end+1):'CHƯƠNG 0'+(n+1)+'  /  05';
+ $('episode').textContent=over?endings[end][0]:c[1];
+ $('speaker').textContent=over?endings[end][1]:c[2];
+ $('dialog').textContent=over?endings[end][2]:c[3];
+ $('assignment').textContent=over?'Đã hoàn thành Chuyến cuối  •  '+(seen===3?2:1)+'/2 kết thúc':c[4];
+ $('accept').textContent=over?'TRANG CHỦ':alt?'ĐÓN MAI':n===0?'BẮT ĐẦU':'VÀO NHIỆM VỤ';
+ $('accept').onclick=()=>over?titleScene():startStory(n,0);
+ $('alternate').hidden=!alt&&!over;
+ $('alternate').textContent=over?'CHƠI LẠI HỒI CUỐI':'GIỮ SÓNG';
+ $('alternate').onclick=()=>over?briefing(4):startStory(4,1);
+ $('stamp').textContent=over?'TUYẾN 07  /  HẾT':n>0?'ĐÃ MỞ  '+(unlocked+1)+' / 5':'TÂN SÀI GÒN  •  2091';
+ $('journey').replaceChildren();
+ chapters.forEach((ch,i)=>{
+  const b=document.createElement('button');b.disabled=i>unlocked;b.setAttribute('aria-current',i===n?'true':'false');
+  b.innerHTML='<small>0'+(i+1)+'</small>'+ch[0];b.onclick=()=>briefing(i);$('journey').append(b)
+ });
+ initAudio();knock();previewShot(n,over);
+ requestAnimationFrame(()=>{if(state==='story')draw()})
+}
+const oldLegend=$('mapLegend').innerHTML;
+$('campaign').onclick=()=>briefing(unlocked);
+$('storyClose').onclick=titleScene;
+function radioLine(speaker,line,seconds=3.8){
+ if(!storyRun)return;
+ $('radio').hidden=false;$('sub').textContent=line;$('voice').textContent=speaker;
+ storyRun.lineEnd=gameTime+seconds;ring(1690,.14,.058,0,580,'noise');ring(665,.092,.032,.012,671)
+}
+function pointAt(node){
+ const [x,z]=objectiveNodes[node];return {x,z}
+}
+function distanceTo(q){return hypot(q.x-player.x,q.z-player.z)}
+function objective(q,label,r=5){
+ const s=storyRun;
+ s.goal=q;s.label=label;s.radius=r;s.refresh=-1;guide.visible=true;
+ rimMark.scale.setScalar(r);glowMark.scale.setScalar(r);beamMark.scale.set(r,1,r);
+ auto.radarTime=0;
+}
+function storyCar(q,x,z,a){
+ bindCar(q);
+ Object.assign(auto,{x,z,a,view:a,v:0,orbit:0,viewDelay:0,viewLift:0,back:false});paintVehicle();
+ Object.assign(player,{x,z,yaw:a});driving=true;
+ $('hud').classList.add('driving');$('drive').hidden=false;$('board').hidden=true;walkMap();moveCam(0)
+}
+function startStory(n,branch=0,trial=false){
+ reset(true);
+ resetActors();resetEffects();clearInput();score=0;gameTime=0;phase=2;
+ const s=storyRun={n,branch,trial,step:0,time:100,hold:0,lineEnd:0,finished:false,boss:null,delay:0,goal:null,patrol:3.2,refresh:-1};
+ $('hud').classList.add('quest');$('orders').hidden=false;$('interact').hidden=true;
+ $('mapLegend').innerHTML='<strong>◆ Đường màu cam dẫn tới nhiệm vụ.</strong> Chạm một xe để đánh dấu riêng. Xe xanh đang chạy.';
+ if(trial){
+  s.step=1;
+  const tower=n===3;
+  storyCar(vehicles[0],tower?0:156,tower?-120:8,0);
+  objective(pointAt(tower?5:7),tower?'Hạ Kẻ Hú':'Hạ Kẻ Giữ Bến',tower?12:8);
+  summon(s);$('radio').hidden=true;s.lineEnd=0
+ }else if(n===0){
+  storyCar(vehicles[0],-.55,12.46,0);changeSeat();Object.assign(player,{x:-2.38,z:13.6,yaw:.55,pitch:-.14});
+  propRadio.position.set(4.45,0,-64);propRadio.visible=true;
+  objective(vehicles[0],'Lên một xe bất kỳ',2.4);radioLine('AN','Hai tiếng liền, một tiếng cách quãng. Mai đấy!');
+ }else if(n===1){
+  changeSeat();carPose(vehicles[5],-13,-71.95,-PI/2);
+  Object.assign(player,{x:1,z:-69.75,yaw:-1.41,pitch:-.08});
+  objective(vehicles[5],'Lên van ATLAS',3);radioLine('MAI','Chiếc van trắng bên đường vẫn còn chìa khóa.');
+ }else if(n===2){
+  storyCar(vehicles[5],-104,-72,PI);s.cargo=selected;
+  objective(pointAt(2),'Đèn vàng 1 / 2',8.3);radioLine('NHI','Chú chạy đi, con thấy đèn rồi!');
+ }else if(n===3){
+  storyCar(vehicles[5],0,120,0);objective(pointAt(5),'Đến Tháp Bắc',12);
+  radioLine('AN','Mai, giữ máy. Anh đang tới tháp.');
+ }else{
+  storyCar(vehicles[5],0,-136,PI/2);
+  if(!branch){objective(pointAt(6),'Dừng xe đón Mai',7);radioLine('AN','Mai, ra cửa trạm đi. Anh đón em!')}
+  else{s.step=1;objective(pointAt(7),'Mở đường tới cảng',10);radioLine('MAI','Em ở lại giữ sóng. Anh mở đường cho mọi người!')}
+ }
+ walkMap();flood();moveCam(0);updateHUD();lastTime=performance.now();reflectionFresh=false;draw();
+}
+function passChapter(){
+ const s=storyRun;if(!s||s.finished)return;
+ s.finished=true;clearInput();engineSound(false);
+ ring(340,.48,.18,0,440,'triangle');ring(580,.62,.135,.17,826,'triangle');
+ if(s.n<4){
+  unlocked=max(unlocked,s.n+1);save('chapter',unlocked);briefing(s.n+1)
+ }else{
+  seen|=1<<s.branch;save('film',seen);briefing(4,s.branch)
+ }
+}
+function lostStory(reason){
+ const s=storyRun;state='end';engineSound(false);
+ if(s.trial){
+  showPanel('Thử thách thất bại',s.n===3?'Kẻ Hú  •  Tháp Bắc':'Kẻ Giữ Bến  •  Cảng Đông',false,'THỬ LẠI',()=>startStory(s.n,s.branch,true));return
+ }
+ showPanel('Chuyến xe dang dở',reason+'  •  Chương 0'+(s.n+1)+'  /  '+chapters[s.n][1],false,'THỬ LẠI',()=>startStory(s.n,s.branch))
+}
+function useRelay(){
+ const s=storyRun;
+ if(state==='live'&&s&&s.n===0&&s.step===1&&!driving&&distanceTo(s.goal)<4.8)passChapter()
+}
+$('interact').onclick=useRelay;
+// Project both ends onto street axes and choose the shortest connected pair of turns.
+function route(q){
+ const ends=p=>{
+  const x=Math.round(p.x/52)*52,z=Math.round((p.z+8)/64)*64-8,a=[];
+  if(abs(p.x-x)<9.3)a.push({x,z:p.z,v:true});
+  if(abs(p.z-z)<9)a.push({x:p.x,z,v:false});
+  return a
+ };
+ let best=Infinity,result=[q];
+ function consider(points){
+  let dist=0,p=player;
+  for(const t of points){dist+=hypot(t.x-p.x,t.z-p.z);p=t}
+  if(dist<best){best=dist;result=points}
+ }
+ if(distanceTo(q)<11)return result;
+ for(const a of ends(player))for(const b of ends(q)){
+  if(a.v!==b.v)consider([a,a.v?{x:a.x,z:b.z}:{x:b.x,z:a.z},b,q]);
+  else if((a.v?a.x===b.x:a.z===b.z))consider([a,b,q]);
+  else for(let i=-3;i<=3;i++){
+   let z=i*64-8,x=i*52;
+   consider(a.v?[a,{x:a.x,z},{x:b.x,z},b,q]:[a,{x,z:a.z},{x,z:b.z},b,q])
+  }
+ }
+ return result
+}
+function drawPath(g,wide){
+ const s=storyRun;if(!s||!s.path)return;
+ g.save();g.beginPath();g.moveTo(player.x,player.z);
+ for(const p of s.path)g.lineTo(p.x,p.z);
+ g.strokeStyle='#ff9438';g.lineWidth=wide?2.9:2.32;g.lineJoin='round';g.stroke();
+ const q=s.goal,r=wide?6:3.15;
+ g.translate(q.x,q.z);g.rotate(PI*.25);
+ g.fillStyle='#ff9924';g.strokeStyle='#fff3c8';g.lineWidth=wide?1.55:.75;
+ g.fillRect(-r,-r,r*2,r*2);g.strokeRect(-r,-r,r*2,r*2);g.restore()
+}
+function goalHUD(){
+ const s=storyRun;if(!s||!s.goal)return;
+ const q=s.goal,d=distanceTo(q),b=s.boss;
+ if(gameTime>=s.refresh){s.path=route(q);s.refresh=gameTime+.14}
+ const dest=s.path.find(p=>distanceTo(p)>(driving?8:3))||q;
+ const delta=atan2(dest.x-player.x,player.z-dest.z)-player.yaw;
+ $('course').style.transform='rotate('+delta+'rad)';
+ textIf('meters',Math.ceil(d)+' m');textIf('task',s.label);
+ $('radio').hidden=gameTime>=s.lineEnd;
+ $('chief').hidden=!b||warden.life<=0;
+ if(b&&warden.life<=0)hazard.visible=laneFlash.visible=false;
+ if(b&&warden.life>0){
+  const ratio=sat(warden.life/b.hp);
+  textIf('enemyName',(s.n===3?'KẺ HÚ':'KẺ GIỮ BẾN')+(b.enraged?'  II':'  I'));
+  $('enemyLife').style.transform='scaleX('+ratio+')';
+  const cue=b.mode==='wind'?(b.charge?'NÉ CÚ LAO':s.n===3?'SẮP HÚ':'SẮP GIẬM'):b.mode==='rush'?'ĐANG LAO':Math.ceil(100*ratio)+'%';
+  textIf('danger',cue);$('chief').classList.toggle('alert',b.mode==='wind'||b.mode==='rush')
+ }
+ guide.position.set(q.x,.072,q.z);
+ diamond.position.y=3.3+sin(clock*3)*.22;diamond.scale.setScalar(min(5.8,1.3+d*.061));
+ beamMark.material.opacity=.12+.048*sin(clock*3.2);glowMark.material.opacity=.32+.12*cos(clock*3.2);
+ guide.visible=!(q===warden&&b&&warden.life>0&&d<24)
+}
+function summon(s){
+ const tower=s.n===3,q=s.goal,hp=tower?490:1380;
+ const b=s.boss={home:q,hp,enraged:false,mode:'stalk',cool:2.55,left:0,cycle:0,charge:false};
+ const e=warden;
+ Object.assign(e,{x:q.x,z:q.z,yaw:atan2(player.x-q.x,player.z-q.z),elite:true,phase:2.55,life:hp,scale:tower?1.63:2.14,
+   runner:false,speed:tower?1.68:1.87,fx:0,fz:0,attack:.9,down:0,hit:0,stuck:0,swipe:0,strike:false,nextImpact:0,launch:0,roll:0});
+ e.root.visible=true;outfit(s.n);animate(e);boom(.48);trauma=.41;
+ if(s.trial&&tower)objective(e,'Hạ Kẻ Hú',2.25);
+ if(!tower){objective(e,'Hạ Kẻ Giữ Bến',3);radioLine('MAI','Coi chừng vệt đỏ trên mặt đường!')}
+ else radioLine('AN','Tiếng hú phát ra từ bộ thu trên lưng nó!');
+ player.hp=100
+}
+function pulseAttack(b,amount){
+ if(injured>.08||dashTime>0)return;
+ player.hp=max(0,player.hp-(driving?Math.ceil(amount*.68):amount));injured=.76;trauma=1;
+ if(driving){auto.jolt=1;auto.v*=.53}
+ if(!player.hp)complete(false)
+}
+// Telegraph a fixed lane or a circular area, then resolve once. The simulation clock pauses with the map.
+function chiefStep(e,dt){
+ const s=storyRun,b=s.boss,tower=s.n===3;
+ let dx=player.x-e.x,dz=player.z-e.z,d=hypot(dx,dz),away=hypot(e.x-b.home.x,e.z-b.home.z);
+ if(!b.enraged&&e.life<=b.hp*.5){
+  b.enraged=true;b.cool=min(1.1,b.cool);e.speed*=1.43;
+  growl(.21);radioLine('AN',tower?'Nó gọi thêm cả đàn đến!':'Nó đã tháo chốt giáp. Tránh xa vòng đỏ!');
+  for(let i=4;i<=6;i++)if(actors[i].life<=0)streetSpawn(actors[i],i);
+  if(!tower)gear[1].part.visible=false
+ }
+ if(b.mode==='stalk'){
+  if(away>18&&distanceTo(b.home)>23){
+   dx=b.home.x-e.x;dz=b.home.z-e.z;
+   if(away>.1)move(e,dx/away*dt*3,dz/away*dt*3,.39);
+   e.yaw=atan2(dx,dz);e.phase+=dt*5;animate(e);return true
+  }
+  if((b.cool-=dt)>0||d>20)return false;
+  b.mode='wind';b.charge=!tower&&(b.cycle++%2===0||d>7.5);
+  b.left=b.enraged?1.04:1.48;b.radius=tower?8.8:b.enraged?8:6.8;
+  b.dx=dx/max(.01,d);b.dz=dz/max(.01,d);b.x=e.x;b.z=e.z;
+  e.fx=e.fz=e.swipe=0;e.strike=false;e.yaw=atan2(dx,dz);
+  if(b.charge){
+   b.length=min(21,d+5.6);laneFlash.visible=true;laneFlash.scale.set(3.8,1,b.length);
+   laneFlash.position.set(e.x+b.dx*b.length/2,.106,e.z+b.dz*b.length/2);laneFlash.rotation.y=e.yaw
+  }else{
+   hazard.position.set(e.x,.102,e.z);hazard.visible=true;hazard.scale.setScalar(b.radius)
+  }
+  ring(89,1.03,.36,0,356,'triangle');growl(.13)
+ }
+ b.left-=dt;e.phase+=dt*(b.mode==='rush'?10:2.4);
+ if(b.mode==='wind'){
+  const pulse=.43+.22*sin(26*gameTime);
+  blastFill.material.opacity=pulse*.68;laneFlash.material.opacity=pulse;
+  if(b.left<=0){
+   hazard.visible=laneFlash.visible=false;
+   if(b.charge){b.mode='rush';b.left=b.length/19;b.struck=false}
+   else{
+    boom(.56);debris(b.x,.15,b.z,17,false);
+    if(hypot(player.x-b.x,player.z-b.z)<b.radius)pulseAttack(b,tower?16:27);
+    if(tower)for(let i=1;i<(b.enraged?6:4);i++)if(actors[i].life<=0)streetSpawn(actors[i],i);
+    b.mode='rest';b.left=1.1
+   }
+  }
+ }else if(b.mode==='rush'){
+  const ox=e.x,oz=e.z;
+  move(e,b.dx*dt*19,b.dz*dt*19,.4);
+  if(!b.struck&&distanceTo(e)<(driving?3.3:1.94)){b.struck=true;pulseAttack(b,30)}
+  if(b.left<=0||hypot(e.x-ox,e.z-oz)<dt*5){
+   boom(.45);debris(e.x,.18,e.z,11,false);b.mode='rest';b.left=1.32
+  }
+ }else if(b.left<=0){b.mode='stalk';b.cool=b.enraged?1.74:3.24}
+ animate(e);return true
+}
+function storyTraffic(){
+ const s=storyRun;if(!s||s.boss||gameTime<s.patrol)return;
+ const count=[3,3,6,5,6][s.n];
+ s.patrol=gameTime+.48;
+ for(let i=1;i<=count;i++){
+  const e=actors[i];if(!e.root.visible||distanceTo(e)>48)streetSpawn(e,i)
+ }
+}
+function storyStep(dt){
+ const s=storyRun;if(!s||state!=='live')return;
+ const d=distanceTo(s.goal),halt=driving&&abs(auto.v)<2.4;
+ if(s.trial){
+  if(warden.life<=0){
+   if(!s.clearTime){s.clearTime=gameTime;clearInput();engineSound(false)}
+   if(gameTime-s.clearTime>1.38)endArena(s)
+  }
+  s.label=(s.n===3?'Hạ Kẻ Hú':'Hạ Kẻ Giữ Bến')+'  ·  '+(s.clearTime||gameTime).toFixed(1)+'s';
+  return
+ }
+ if(!s.n){
+  if(!s.step&&driving){s.step=1;objective(pointAt(0),'Tới trạm 07',4.8);radioLine('AN','Cứ theo dấu cam tới trạm 07.');return}
+  if(s.step===1){
+   s.label=d>10?'Tới trạm 07':driving?'Dừng xe rồi xuống':d>=4.8?'Đến gần bộ đàm':'Mở bộ đàm';
+   $('interact').hidden=driving||d>=4.8
+  }
+ }else if(s.n===1){
+  const inVan=driving&&selected.t.id===5;
+  if(!inVan){
+   const vans=vehicles.filter(q=>q.t.id===5&&!q.lane).sort((a,b)=>distanceTo(a)-distanceTo(b));
+   if(s.goal!==vans[0])objective(vans[0],'Lên van ATLAS',3);
+   s.step=0;s.hold=0;return
+  }
+  if(!s.step){s.step=1;objective(pointAt(1),'Đến Chợ Đêm',7.5);return}
+  if(d<7.5&&halt){
+   s.hold+=dt;s.label='Đang đón khách  '+min(6,1+floor(s.hold*2))+'/6';
+   if(s.hold>=3)passChapter()
+  }else{s.hold=0;s.label=d<12?'Dừng xe đón khách':'Đến Chợ Đêm'}
+ }else if(s.n===2){
+  if((s.time-=dt)<=0){lostStory('Cổng nhà chờ đã đóng');return}
+  const countdown='  ·  '+Math.ceil(s.time)+'s';
+  if(!driving||selected!==s.cargo){
+   if(s.goal!==s.cargo)objective(s.cargo,'Quay lại xe chở khách',3);
+   s.label='Quay lại van'+countdown;return
+  }
+  if(s.goal===s.cargo){objective(pointAt(2+s.step),'Vườn Nam',8.3);return}
+  s.label=(s.step===2?(d<12?'Dừng xe trả khách':'Đến Vườn Nam'):'Đèn vàng '+(s.step+1)+' / 2')+countdown;
+  if(d<8.3){
+   if(s.step<2){
+    s.step++;objective(pointAt(2+s.step),'Theo đèn vàng',8.3);
+    radioLine('NHI',s.step===1?'Phía trước còn một đèn nữa!':'Rẽ trái đi chú. Con nhìn thấy mẹ rồi!');
+   }else if(halt)passChapter()
+  }
+ }else{
+  if(s.n===4&&!s.step){
+   if(d<7&&halt){s.step=1;objective(pointAt(7),'Đến Cảng Đông',10);radioLine('MAI','Em lên rồi. Tới cảng thôi anh!')}
+   return
+  }
+  if(!s.boss){if(d<22)summon(s);return}
+  const dead=warden.life<=0;
+  if(dead){
+   if(!s.delay){
+    player.hp=100;
+    if(s.n===3&&s.hold<15)radioLine('MAI','Nghe rõ rồi anh! Giữ tín hiệu thêm chút nữa.');
+   }
+   hazard.visible=laneFlash.visible=false;s.delay+=dt
+  }
+  if(s.n===3){
+   if(d<12)s.hold=min(15,s.hold+dt);
+   s.label=s.hold>=15?'Hạ Kẻ Hú':(d<12?'Giữ sóng  ':'Vào vùng sáng  ')+floor(s.hold)+'/15s';
+   if(dead&&s.hold>=15&&s.delay>1.2)passChapter()
+  }else if(dead){
+   if(s.step===1){
+    s.step=2;objective(pointAt(7),'Vào cổng cảng',9);
+    radioLine('MAI','Cổng mở rồi! Tàu vẫn đang chờ.');
+   }
+   if(s.delay>1.7&&distanceTo(s.goal)<9)passChapter()
+  }
+ }
+}
+// Independent encounters share the campaign AI without modifying the chapter record.
+function arena(n=4){
+ briefing(n);
+ const tower=n===3,best=pref('duel'+n,0);
+ $('routeTitle').firstElementChild.nextSibling.textContent=' ĐẤU BOSS ';
+ $('part').textContent=tower?'THÁP BẮC':'CẢNG ĐÔNG';
+ $('episode').textContent=tower?'KẺ HÚ':'KẺ GIỮ BẾN';
+ $('speaker').textContent=tower?'TẦN SỐ NHIỄU':'TÍN HIỆU ĐỎ';
+ $('dialog').textContent=tower?'Tiếng hú của nó kéo những kẻ nhiễm bệnh đến tháp. Ra khỏi vòng đỏ trước khi sóng âm lan tới. Khi mất nửa máu, nó gọi thêm cả đàn.':'Gã khổng lồ ở bến tàu sẽ lao theo vệt đỏ trên đường. Sau cú lao, nó cần thời gian để đứng dậy. Coi chừng những cú giậm khi lớp giáp rơi xuống.';
+ $('assignment').textContent=best?'Kỷ lục cá nhân  •  '+best.toFixed(1)+' giây':'Hạ boss trong thời gian ngắn nhất.';
+ $('stamp').textContent='THỬ THÁCH  /  '+(tower?'01':'02');
+ $('journey').replaceChildren();
+ for(const id of [3,4]){
+  const b=document.createElement('button');b.textContent=id===3?'01   Kẻ Hú':'02   Kẻ Giữ Bến';
+  b.setAttribute('aria-current',n===id?'true':'false');b.onclick=()=>arena(id);$('journey').append(b)
+ }
+ $('accept').textContent='ĐẤU NGAY';$('accept').onclick=()=>startStory(n,1,true);
+ $('alternate').hidden=true
+}
+$('arena').onclick=()=>arena();
+function endArena(s){
+ state='end';engineSound(false);s.finished=true;
+ const key='duel'+s.n,old=pref(key,0),best=old?min(old,s.clearTime):s.clearTime;
+ save(key,best);
+ ring(346,.48,.15,0,528,'triangle');ring(688,.54,.13,.18,826,'triangle');
+ showPanel(s.n===3?'Đã hạ Kẻ Hú':'Đã hạ Kẻ Giữ Bến','Thời gian '+s.clearTime.toFixed(1)+' giây  •  Kỷ lục '+best.toFixed(1)+' giây',false,'CHỌN BOSS',()=>arena(s.n))
+}
+
 function turn(dx,dy){
  if(driving){
   auto.orbit=clamp(auto.orbit+dx*.006,-PI,PI);
@@ -2757,6 +3178,8 @@ function release(ev){
 }
 for(let evt of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(evt,release);
 window.addEventListener('keydown',e=>{
+ if(state==='story'&&e.code==='Escape'){titleScene();return}
+ if(state==='live'&&e.code==='KeyG'&&!e.repeat){useRelay();return}
  if((e.code==='KeyM'||e.code==='Escape')&&state==='atlas'){hideMap();return}
  if(e.code==='KeyM'&&state==='live'&&!e.repeat){showMap();return}
  if(e.code==='Escape'){if(state==='live')pause();else if(state==='paused')$('go').click();return}
@@ -2780,7 +3203,7 @@ let perfElapsed=0,perfFrames=0,beat=0;
 $('perf').hidden=!SHOW_FPS;
 function loop(now){
  let elapsed=(now-lastTime)/1000;lastTime=now;
- if(state==='atlas'||state==='paused'||state==='end'||document.hidden||innerWidth<innerHeight){perfElapsed=perfFrames=perfGood=0;requestAnimationFrame(loop);return}
+ if(state==='story'||state==='atlas'||state==='paused'||state==='end'||document.hidden||innerWidth<innerHeight){perfElapsed=perfFrames=perfGood=0;requestAnimationFrame(loop);return}
  let dt=min(.054,max(0,elapsed));clock+=dt;
  if(state==='live'){
   if(dt>.027){simulate(dt/2);if(state==='live')simulate(dt/2)}else simulate(dt);

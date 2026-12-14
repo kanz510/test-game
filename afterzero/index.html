@@ -158,16 +158,84 @@ strong{color:#ff9459}
 #mapLegend{font:600 clamp(10px,2.53vh,15px)/1.35 Arial;color:#bdd4d6}
 #mapLegend b{color:#6af3e4}
 @media(max-height:386px){#mapSide{gap:1.48vh}#target{left:calc(var(--l) + 110px)}#modelCar{bottom:calc(var(--b) + 47px)}}
+#campaign{gap:.9em;padding:0 1em}
+#play{padding:0 1em;gap:.6em;height:clamp(46px,12vh,85px);font:normal clamp(18px,4.4vh,32px) az;background:#101820dd;border:1px solid #a3b0bc6e}
+#ride{font-size:clamp(18px,4.4vh,32px)}
+#help{font-size:clamp(14px,3.3vh,23px)}
+#story{z-index:7;background:linear-gradient(90deg,#020911fc 0%,#02101cf2 31%,#05121bbb 47%,#06132000 77%),linear-gradient(0deg,#030b14fa,#030b1400 31%,#030b1412 80%,#030b1488)}
+#storyClose{position:absolute;right:var(--r);top:var(--t);z-index:1}
+#brief{position:absolute;top:var(--t);bottom:19vh;left:calc(var(--l) + 2vw);width:min(51vw,860px);display:flex;flex-direction:column;justify-content:center;align-items:start;gap:2.1vh;text-shadow:0 1px 5px #0007}
+#routeTitle{font-size:clamp(10px,2.43vh,17px);color:#ffc3a0;letter-spacing:.12em}
+#part{color:#b3c9cd;letter-spacing:.07em}
+#episode{margin:0;font-size:min(10.5vh,6.25vw,96px);letter-spacing:-.01em;line-height:1.18;transform:skewX(-6deg)}
+#freq{display:flex;align-items:center;gap:9px;font:normal clamp(14px,3.65vh,28px) az;letter-spacing:.07em;color:#81f4e5}
+#freq i{height:.78em;width:4.5em;background:repeating-linear-gradient(to right,#81f4e5 0 2px,transparent 2px 4px);clip-path:polygon(0% 36%,9% 15%,13% 37%,18% 10%,22% 40%,34% 4%,42% 36%,51% 11%,55% 40%,62% 0,68% 33%,79% 12%,85% 38%,94% 22%,100% 40%,100% 60%,90% 78%,83% 60%,78% 86%,68% 68%,62% 100%,55% 62%,50% 89%,42% 65%,34% 98%,27% 58%,18% 90%,10% 77%,0% 56%)}
+#dialog{margin:0;color:#edf3f5;font:500 clamp(13px,3.5vh,25px)/1.42 Arial,sans-serif;max-width:33em}
+#assignment{font:normal clamp(15px,3.94vh,30px)/1.3 az;color:#ffb580;padding-left:.65em;border-left:3px solid var(--e);letter-spacing:.015em}
+#decisions{display:flex;align-items:center;gap:1.45vw;margin-top:1.2vh}
+#decisions button{height:clamp(41px,10.7vh,78px);padding:0 1.19em;font:normal clamp(17px,4.6vh,35px) az;letter-spacing:.035em}
+#alternate{border:1px solid #9ceae4be;background:#092129d4}
+#journey{position:absolute;bottom:var(--b);left:calc(var(--l) + 2vw);display:flex;width:min(65vw,895px);gap:5px}
+#journey button{font:normal clamp(14px,3.55vh,26px) az;flex:1;border-top:3px solid #7dcac4;justify-content:start;height:max(42px,10.4vh);color:#e9f5f6;text-shadow:0 1px 4px #000;gap:.52em}
+#journey button small{font:700 .72em monospace;color:#81f4e5}
+#journey button:disabled{opacity:.64;color:#a8b4bf;border-color:#748797;cursor:default}
+#journey button:disabled small{color:#a8b4bf}
+#journey button[aria-current=true]{color:#ff9b69;border-color:var(--e)}
+#journey button[aria-current=true] small{color:var(--e)}
+#stamp{position:absolute;bottom:calc(var(--b) + 4vh);right:var(--r);font-size:clamp(9px,2.38vh,17px);color:#b9d8dd;letter-spacing:.058em}
+.quest :is(#mission,#notice,#combo){display:none!important}
+#dest,#chief,#radio{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center}
+#dest{top:var(--t);padding:.38em .8em;gap:.52em;white-space:nowrap;line-height:1.1;font:normal clamp(14px,3.94vh,26px) az;letter-spacing:.02em;background:linear-gradient(100deg,#121816ee,#06131ee3);border-bottom:2px solid #ff9c53}
+#meters,#course{color:#ffb778;font-weight:normal}
+#course{width:1.02em;height:1.02em;fill:currentColor;flex:none}
+#chief{color:#fff;top:calc(var(--t) + max(36px,8.5vh));font:normal clamp(13px,3.6vh,24px) az;width:min(36vw,68vh);background:#080d16eb;justify-content:space-between;padding:.27em .55em .53em;letter-spacing:.02em}
+#chief i{position:absolute;top:calc(100% - 6px);left:0;width:100%;height:6px;background:#502322}
+#enemyLife{height:100%;display:block;transform-origin:left;background:linear-gradient(90deg,#ce2e23,#ff6c49);transition:transform 120ms linear}
+#danger{color:#ffa882}
+#chief.alert{background:#7d201af7}
+#chief.alert #danger{color:white}
+#radio{bottom:22%;width:max-content;max-width:48vw;gap:.6em;padding:.42em .72em;line-height:1.28;font:600 clamp(12px,2.94vh,19px) Arial;background:#041018df;border-left:2px solid #66eedb}
+#radio b{white-space:nowrap;color:#85f6e9;font:normal 1.14em az}
+#interact{position:absolute;left:50%;transform:translateX(-50%);bottom:28%;font-size:clamp(16px,4.4vh,30px);height:clamp(40px,10.3vh,70px);color:#041a21;background:#86f5df;box-shadow:none}
+#interact:active{filter:brightness(1.25)}
+#orders:has(#interact:not([hidden])) #radio{display:none}
+#mapLegend strong{color:#ffb16b}
+@media(max-width:760px),(max-height:365px){
+ #playrow{gap:8px}
+ #play,#ride,#campaign{padding:0 .72em;font-size:17px;gap:.5em}
+ #help{font-size:14px}
+ #brief{gap:1.4vh;width:56vw}
+ #journey{width:70vw}
+ #journey button{gap:.35em;font-size:13px}
+ #dialog{font-size:clamp(12px,3.58vh,14px);line-height:1.32}
+ #dest{font-size:13px}#chief{width:36vw;font-size:12px}
+ #decisions button{font-size:16px}
+ #radio{max-width:43vw}
+}
+@media(max-height:340px){#brief{gap:1.1vh}#episode{font-size:9.5vh}#journey{bottom:1vh}#decisions{margin:0}}
+#arena{gap:.48em;height:clamp(46px,12vh,85px);padding:0 .86em;letter-spacing:.035em;font:normal clamp(18px,4.4vh,32px) az;color:#ffa37e;background:linear-gradient(110deg,#361d19f5,#191619db);border:1px solid #fc866d9c}
+#arena svg{width:1.09em}
+#help{min-height:39px;font-size:clamp(15px,3.6vh,22px);color:#e9f3f5;padding:0 .18em}
+#help svg{width:1.14em}
+#routeTitle{white-space:nowrap}
+@media(max-width:760px),(max-height:365px){#arena,#ride,#play,#campaign{font-size:clamp(15px,2.5vw,17px);padding:0 .72em}}
+@media(max-width:605px){#arena svg,#campaign svg{display:none}#playrow{gap:6px}}
 </style></head>
 <body><canvas id="game"></canvas><div id="film" class="layer"></div>
 <div id="home" class="layer">
-<div id="top"><div class="micro line"><i class="sig"></i> CHIẾN DỊCH &nbsp; / &nbsp; 01</div><div class="line"><button id="audio" class="sq" aria-label="Âm thanh"></button><button id="settings" class="sq" aria-label="Cài đặt"></button></div></div>
+<div id="top"><div class="micro line"><i class="sig"></i> <span id="season">CHUYẾN CUỐI</span></div><div class="line"><button id="audio" class="sq" aria-label="Âm thanh"></button><button id="settings" class="sq" aria-label="Cài đặt"></button></div></div>
 <div id="mast"><h1>AFTER<em>ZERO</em></h1><div class="city">TÂN SÀI GÒN <b>/</b> 2091</div>
-<div id="playrow"><button id="play" class="main">VÀO TRẬN <svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7m8-14 7 7-7 7"/></svg></button><button id="ride"><svg viewBox="0 0 32 24"><path d="M4 10l4-6h16l4 6 2 3v6H2v-6zM5 10h22M6 14h4m12 0h4M5 19v3h4v-3m14 0v3h4v-3"/></svg> LÁI XE</button><button id="help" class="link">CÁCH CHƠI</button></div></div>
-<div class="foot micro"><div class="line"><i class="dot"></i><span id="record">KỶ LỤC &nbsp; 00</span></div><span>SECTOR &nbsp; 07</span></div></div>
+<div id="playrow"><button id="campaign" class="main"><span id="campaignLabel">CỐT TRUYỆN</span> <svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7m8-14 7 7-7 7"/></svg></button><button id="ride"><svg viewBox="0 0 32 24"><path d="M4 10l4-6h16l4 6 2 3v6H2v-6zM5 10h22M6 14h4m12 0h4M5 19v3h4v-3m14 0v3h4v-3"/></svg> LÁI XE</button><button id="play">SINH TỒN</button><button id="arena"><svg viewBox="0 0 24 24"><path d="M4 15V8l3-4 5-2 5 2 3 4v7l-4 2v4H8v-4zM7 10l3 2m4 0 3-2m-5 7v4"/></svg> ĐẤU BOSS</button></div></div>
+<div class="foot micro"><div class="line"><i class="dot"></i><span id="record">KỶ LỤC &nbsp; 00</span></div><button id="help" class="link"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3l-1 1v1m0 3v.1"/></svg> CÁCH CHƠI</button></div></div>
 <div id="hud" class="layer" hidden>
 <div class="layer" id="touch"></div><div id="hurt"></div>
 <div id="health"><svg viewBox="0 0 24 24"><path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/></svg><span id="hp">100</span><div id="track"><div id="life"></div></div></div>
+<div id="orders" hidden>
+ <div id="dest"><svg id="course" viewBox="0 0 24 24"><path d="M12 1L22 22 12 17 2 22z"/></svg><span id="task"></span><b id="meters"></b></div>
+ <div id="chief" hidden><div id="enemyName"></div><div id="danger"></div><i><b id="enemyLife"></b></i></div>
+ <div id="radio" hidden><b id="voice"></b><span id="sub"></span></div>
+ <button id="interact" class="main" hidden>MỞ BỘ ĐÀM</button>
+</div>
 <div id="perf" hidden>ĐANG ĐO FPS</div><div id="mission"></div><div id="count"></div><button id="pause" class="sq" aria-label="Tạm dừng"></button>
 <div id="stick"><div id="nub"></div></div><button id="dash" class="round" aria-label="Lướt"></button>
 <div id="scope"><svg viewBox="0 0 26 26"><path d="M1 13h6m12 0h6M13 1v6m0 12v6m0-12v.1"/></svg><div id="hit"><svg viewBox="0 0 26 26"><path d="M1 13h7m10 0h7M13 1v7m0 10v7"/></svg></div></div>
@@ -205,6 +273,19 @@ strong{color:#ff9459}
   <div id="mapButtons"><button id="pin" class="main">ĐÁNH DẤU XE</button><button id="clearPin" class="link">BỎ DẤU</button></div>
  </section>
 </div>
+<section id="story" class="layer" aria-label="Chuyến cuối" hidden>
+ <button id="storyClose" class="sq" aria-label="Trở về trang chủ"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
+ <div id="brief">
+  <div class="line micro" id="routeTitle"><i class="sig"></i> CHUYẾN CUỐI <span id="part"></span></div>
+  <h2 id="episode"></h2>
+  <div id="freq"><span id="speaker"></span><i></i></div>
+  <p id="dialog"></p>
+  <div id="assignment"></div>
+  <div id="decisions"><button id="accept" class="main"></button><button id="alternate" hidden></button></div>
+ </div>
+ <div id="journey"></div>
+ <div id="stamp" class="micro"></div>
+</section>
 <div id="overlay" class="layer" hidden><div class="panel"><h2 id="title"></h2><p id="detail"></p><div id="opts"><button id="quality">Đồ họa <strong></strong></button><button id="sense">Độ nhạy <strong></strong></button><button id="sound">Âm thanh <strong></strong></button><div id="buildRow"><span>Phiên bản <strong id="buildValue">…</strong></span><button id="updateButton">Kiểm tra cập nhật</button></div><div id="updateStatus" role="status"></div></div><div class="line"><button id="go" class="main">TIẾP TỤC</button><button id="quit" class="link">TRANG CHỦ</button></div></div></div>
 <div id="boot" class="layer"><div><h2>AFTER<span style="color:var(--e)">ZERO</span></h2><div class="progress"><div id="progress"></div></div><div class="micro" id="status">ĐANG TẢI THÀNH PHỐ</div><button class="link" hidden id="retry" onclick="location.reload()">TẢI LẠI</button></div></div>
 <div id="rotate" class="layer"><div><h2>AFTER<span style="color:var(--e)">ZERO</span></h2>Xoay ngang điện thoại để chơi</div></div>
@@ -212,4 +293,4 @@ strong{color:#ff9459}
 function failure(e){console.error(e);document.getElementById('boot').hidden=false;document.getElementById('status').textContent=/webgl/i.test(String(e))?'Cần WebGL 2. Hãy mở bằng Safari và thử lại.':'Không tải được game. Kiểm tra kết nối và tải lại.';document.getElementById('retry').hidden=false}
 window.addEventListener('error',e=>{if(e.message)failure(e.message)})
 window.addEventListener('unhandledrejection',e=>failure(e.reason))
-</script><script type="module" src="./afterzero.js?v=2026.12.15.2" onerror="failure('module')"></script></body></html>
+</script><script type="module" src="./afterzero.js?v=2026.12.15.3" onerror="failure('module')"></script></body></html>

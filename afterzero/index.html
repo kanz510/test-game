@@ -131,6 +131,33 @@ strong{color:#ff9459}
  .driving #notice{font-size:12px;padding:5px 7px}
  #combo{top:28%}#drive{--pad:clamp(50px,9vw,62px)}
 }
+#cityMap{position:absolute;top:calc(var(--t) + max(108px,25vh));left:var(--l);height:clamp(40px,10.6vh,62px);min-width:clamp(88px,11.4vw,152px);background:#07151ed9;border-left:2px solid #7eeadf;padding:.32em .58em;gap:.43em}
+.driving #cityMap{top:calc(var(--t) + 40vh)}
+#cityMap svg{width:1.44em;height:1.44em;color:#8af1e3}
+#cityMap span{display:grid;gap:.22em;text-align:left;font:normal clamp(13px,3.25vh,22px)/1 az}
+#zone{font:700 clamp(9px,2.37vh,14px)/1 Arial;color:#99dcd6}
+#radar{pointer-events:auto;cursor:pointer}
+#modelCar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + min(13.5vh,73px));font:normal clamp(13px,3.32vh,22px) az;letter-spacing:.12em;background:#041019cc;color:#bfe8e4;padding:2px 11px;white-space:nowrap}
+#swap{position:absolute;right:var(--r);top:calc(var(--t) + max(98px,23vh));border:1px solid #d5fff2cc;min-height:42px;font:normal clamp(14px,3.5vh,22px) az;background:#81ebdfeb;color:#08171d;padding:.44em .77em;border-radius:5px}
+#target{display:flex;position:absolute;left:calc(var(--l) + max(109px,14vw));top:calc(var(--t) + 40vh);background:#18150fcb;color:#ffd487;padding:.42em .63em;font:normal clamp(14px,3.42vh,21px) az;align-items:center;gap:.5em}
+#target svg{width:1em;height:1em;fill:currentColor}
+#mapPanel{z-index:8;position:absolute;inset:0;background:linear-gradient(120deg,#08151efc,#0b171eee);display:flex;justify-content:center;align-items:center;gap:4vw;padding:3vh var(--r) 3vh var(--l)}
+#mapClose{position:absolute;right:var(--r);top:var(--t);background:#223138eb;border:1px solid #607980;border-radius:50%;width:clamp(36px,9vh,56px);aspect-ratio:1}
+#cityChart{position:relative;inset:auto;width:min(44vw,77vh);height:auto;aspect-ratio:380/440;cursor:crosshair;border:1px solid #4e6877;border-radius:6px;box-shadow:0 10px 42px #02070997}
+#mapSide{width:min(40vw,80vh);display:grid;gap:2.4vh}
+#mapSide h2{font-size:clamp(23px,6.4vh,46px);margin:0;letter-spacing:.018em}
+#mapSide .micro{line-height:1.3;color:#a8d1d2;font-size:clamp(9px,2.38vh,14px);letter-spacing:.082em}
+#classes{display:grid;grid-template-columns:repeat(2,1fr);gap:1.2vh}
+#classes button{background:#20303ad1;border:1px solid #324953;min-height:clamp(30px,8vh,57px);padding:0 .68em;justify-content:flex-start;font:normal clamp(15px,4vh,26px) az;border-radius:4px}
+#classes i{width:.62em;height:.62em;transform:skewX(-14deg)}
+#classes button.picked{color:#fff5dd;border-color:#ffac60;background:#473427}
+#mapSide #which{font:normal clamp(17px,4.5vh,29px) az;letter-spacing:.02em;color:#ffb467}
+#mapButtons{display:flex;gap:.75em}
+#mapSide #pin{font-size:clamp(16px,4vh,26px);height:clamp(36px,9.9vh,65px);padding:0 1em}
+#clearPin{font-size:clamp(14px,3vh,21px);min-height:32px}
+#mapLegend{font:600 clamp(10px,2.53vh,15px)/1.35 Arial;color:#bdd4d6}
+#mapLegend b{color:#6af3e4}
+@media(max-height:386px){#mapSide{gap:1.48vh}#target{left:calc(var(--l) + 110px)}#modelCar{bottom:calc(var(--b) + 47px)}}
 </style></head>
 <body><canvas id="game"></canvas><div id="film" class="layer"></div>
 <div id="home" class="layer">
@@ -145,9 +172,11 @@ strong{color:#ff9459}
 <div id="stick"><div id="nub"></div></div><button id="dash" class="round" aria-label="Lướt"></button>
 <div id="scope"><svg viewBox="0 0 26 26"><path d="M1 13h6m12 0h6M13 1v6m0 12v6m0-12v.1"/></svg><div id="hit"><svg viewBox="0 0 26 26"><path d="M1 13h7m10 0h7M13 1v7m0 10v7"/></svg></div></div>
 <div id="threat" hidden><i></i></div><div id="notice"></div>
-<button id="board" hidden aria-label="Lên xe"><svg viewBox="0 0 32 24"><path d="M4 10l4-6h16l4 6 2 3v6H2v-6zM5 10h22M6 14h4m12 0h4M5 19v3h4v-3m14 0v3h4v-3"/></svg> LÊN XE</button>
+<button id="board" hidden aria-label="Lên xe"><svg viewBox="0 0 32 24"><path d="M4 10l4-6h16l4 6 2 3v6H2v-6zM5 10h22M6 14h4m12 0h4M5 19v3h4v-3m14 0v3h4v-3"/></svg> <span id="boardName">LÊN XE</span></button>
 <div id="locator" hidden><svg viewBox="0 0 32 24"><path d="M4 10l4-6h16l4 6 2 3v6H2v-6zM5 10h22M6 14h4m12 0h4M5 19v3h4v-3m14 0v3h4v-3"/></svg><span id="range"></span><svg id="bearing" viewBox="0 0 24 24"><path d="M12 2l8 19-8-4-8 4z"/></svg></div>
-<div id="drive" hidden>
+<button id="cityMap" aria-label="Bản đồ"><svg viewBox="0 0 24 24"><path d="M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3zM8 3v15M16 6v15"/></svg><span>BẢN ĐỒ<small id="zone"></small></span></button>
+<div id="target" hidden><svg id="pointer" viewBox="0 0 24 24"><path d="M12 2l8 19-8-4-8 4z"/></svg><span id="distance"></span></div>
+<div id="drive" hidden><button id="swap" hidden>ĐỔI XE</button><div id="modelCar"></div>
  <canvas id="radar" width="288" height="288" aria-label="Bản đồ đường phố và zombie"></canvas>
  <button id="rear" class="round" aria-label="Giữ để nhìn sau"><svg viewBox="0 0 32 28"><path d="M8 5h16l5 4v8H3V9zM8 17v4h3v-4m10 0v4h3v-4M7 13h3m12 0h3M8 5l4-3h8l4 3M13 21l3 4 3-4"/></svg></button>
  <button id="leave" aria-label="Xuống xe"><svg viewBox="0 0 24 24"><path d="M11 3H4v18h7m-2-9h12m-5-5 5 5-5 5"/></svg>XUỐNG XE</button>
@@ -165,6 +194,17 @@ strong{color:#ff9459}
 </div>
 <div id="controls"><button id="aim" class="round" aria-label="Ngắm"></button><button id="fire" class="round" aria-label="Bắn"></button><button id="reload" class="round" aria-label="Nạp đạn"></button><button id="weapon" aria-label="Đổi vũ khí"><span id="model">VIPER</span><span id="ammo"></span><span id="switch"></span></button></div>
 </div>
+<div id="mapPanel" hidden>
+ <button id="mapClose" aria-label="Đóng bản đồ"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+ <canvas id="cityChart" width="760" height="880" aria-label="Chọn xe trên bản đồ"></canvas>
+ <section id="mapSide">
+  <div><div class="micro">TÂN SÀI GÒN &nbsp; / &nbsp; 2091</div><h2>Tìm xe</h2></div>
+  <div id="mapLegend">Chọn chấm trên bản đồ hoặc chạm lại một loại để xem xe tiếp theo. <b>Xe màu xanh đang lưu thông.</b></div>
+  <div id="classes"></div>
+  <div><div id="which"></div><div id="loc" class="micro"></div></div>
+  <div id="mapButtons"><button id="pin" class="main">ĐÁNH DẤU XE</button><button id="clearPin" class="link">BỎ DẤU</button></div>
+ </section>
+</div>
 <div id="overlay" class="layer" hidden><div class="panel"><h2 id="title"></h2><p id="detail"></p><div id="opts"><button id="quality">Đồ họa <strong></strong></button><button id="sense">Độ nhạy <strong></strong></button><button id="sound">Âm thanh <strong></strong></button><div id="buildRow"><span>Phiên bản <strong id="buildValue">…</strong></span><button id="updateButton">Kiểm tra cập nhật</button></div><div id="updateStatus" role="status"></div></div><div class="line"><button id="go" class="main">TIẾP TỤC</button><button id="quit" class="link">TRANG CHỦ</button></div></div></div>
 <div id="boot" class="layer"><div><h2>AFTER<span style="color:var(--e)">ZERO</span></h2><div class="progress"><div id="progress"></div></div><div class="micro" id="status">ĐANG TẢI THÀNH PHỐ</div><button class="link" hidden id="retry" onclick="location.reload()">TẢI LẠI</button></div></div>
 <div id="rotate" class="layer"><div><h2>AFTER<span style="color:var(--e)">ZERO</span></h2>Xoay ngang điện thoại để chơi</div></div>
@@ -172,4 +212,4 @@ strong{color:#ff9459}
 function failure(e){console.error(e);document.getElementById('boot').hidden=false;document.getElementById('status').textContent=/webgl/i.test(String(e))?'Cần WebGL 2. Hãy mở bằng Safari và thử lại.':'Không tải được game. Kiểm tra kết nối và tải lại.';document.getElementById('retry').hidden=false}
 window.addEventListener('error',e=>{if(e.message)failure(e.message)})
 window.addEventListener('unhandledrejection',e=>failure(e.reason))
-</script><script type="module" src="./afterzero.js?v=2026.12.15.1" onerror="failure('module')"></script></body></html>
+</script><script type="module" src="./afterzero.js?v=2026.12.15.2" onerror="failure('module')"></script></body></html>

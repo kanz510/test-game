@@ -142,3 +142,6 @@ colormass, Rico Cilliers  https://polyhaven.com/a/denim_fabric_03
 
 VOLT 07, an original electric coupe with independent wheels, was created with Sculta 0.4.7.
 The source for the body and wheels is in volt7.sculta. Run sculta eval --scene --strict --out volt7.obj volt7.sculta to export the mesh.
+
+The compact, taxi, SUV, pickup, van and supercar are original Sculta 0.4.7 designs using the VOLT wheel asset.
+Export the updated fleet with sculta eval --strict --scene --out fleet8.obj fleet8.sculta

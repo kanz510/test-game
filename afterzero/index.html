@@ -41,6 +41,10 @@ h1 em{color:var(--e);font-style:normal}
 h2{font:normal clamp(24px,7vh,56px)/1.13 az;margin:0 0 .38em;text-transform:uppercase}
 p{font:500 clamp(12px,3vh,18px)/1.5 Arial;margin:.6em 0 1.4em;color:#d7e3ed}
 #opts{display:grid;gap:2vh;margin:3vh 0}
+#buildRow{display:flex;align-items:center;flex-wrap:wrap;gap:.2em .9em;font:700 clamp(11px,2.8vh,15px) ui-monospace,monospace}
+#opts #updateButton{min-height:44px;padding:0 .75em;white-space:nowrap;font:inherit;margin-left:auto}
+#updateStatus{font:500 clamp(11px,2.65vh,14px) Arial;color:#d7e3ed;min-height:1em}
+#updateButton:disabled{opacity:.65}
 #opts button{justify-content:space-between;background:#fff1;padding:.8em 1em;text-align:left;font-size:clamp(13px,3vh,19px)}
 strong{color:#ff9459}
 #hud{pointer-events:none;text-shadow:0 1px 4px black}
@@ -95,11 +99,11 @@ strong{color:#ff9459}
 <div id="threat" hidden><i></i></div><div id="notice"></div>
 <div id="controls"><button id="aim" class="round" aria-label="Ngắm"></button><button id="fire" class="round" aria-label="Bắn"></button><button id="reload" class="round" aria-label="Nạp đạn"></button><button id="weapon" aria-label="Đổi vũ khí"><span id="model">VIPER</span><span id="ammo"></span><span id="switch"></span></button></div>
 </div>
-<div id="overlay" class="layer" hidden><div class="panel"><h2 id="title"></h2><p id="detail"></p><div id="opts"><button id="quality">Đồ họa <strong></strong></button><button id="sense">Độ nhạy <strong></strong></button><button id="sound">Âm thanh <strong></strong></button></div><div class="line"><button id="go" class="main">TIẾP TỤC</button><button id="quit" class="link">TRANG CHỦ</button></div></div></div>
+<div id="overlay" class="layer" hidden><div class="panel"><h2 id="title"></h2><p id="detail"></p><div id="opts"><button id="quality">Đồ họa <strong></strong></button><button id="sense">Độ nhạy <strong></strong></button><button id="sound">Âm thanh <strong></strong></button><div id="buildRow"><span>Phiên bản <strong id="buildValue">…</strong></span><button id="updateButton">Kiểm tra cập nhật</button></div><div id="updateStatus" role="status"></div></div><div class="line"><button id="go" class="main">TIẾP TỤC</button><button id="quit" class="link">TRANG CHỦ</button></div></div></div>
 <div id="boot" class="layer"><div><h2>AFTER<span style="color:var(--e)">ZERO</span></h2><div class="progress"><div id="progress"></div></div><div class="micro" id="status">ĐANG TẢI THÀNH PHỐ</div><button class="link" hidden id="retry" onclick="location.reload()">TẢI LẠI</button></div></div>
 <div id="rotate" class="layer"><div><h2>AFTER<span style="color:var(--e)">ZERO</span></h2>Xoay ngang điện thoại để chơi</div></div>
 <script>
 function failure(e){console.error(e);document.getElementById('boot').hidden=false;document.getElementById('status').textContent=/webgl/i.test(String(e))?'Cần WebGL 2. Hãy mở bằng Safari và thử lại.':'Không tải được game. Kiểm tra kết nối và tải lại.';document.getElementById('retry').hidden=false}
 window.addEventListener('error',e=>{if(e.message)failure(e.message)})
 window.addEventListener('unhandledrejection',e=>failure(e.reason))
-</script><script type="module" src="./afterzero.js?v=2" onerror="failure('module')"></script></body></html>
+</script><script type="module" src="./afterzero.js?v=2026.12.14.3" onerror="failure('module')"></script></body></html>

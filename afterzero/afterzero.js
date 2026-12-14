@@ -1,5 +1,21 @@
 import * as T from './three.js';
 // Afterzero: touch aim, target lighting and dynamic iPhone rendering.
+const BUILD_VERSION='2026.12.14.3';
+function parseBuild(s){
+ if(typeof s!=='string'||!/^\d{4}\.\d{1,2}\.\d{1,2}\.\d{1,5}$/.test(s))return null;
+ const v=s.split('.').map(Number);
+ return v[0]>=2020&&v[1]>=1&&v[1]<=12&&v[2]>=1&&v[2]<=31&&v[3]>=1?v:null;
+}
+function compareBuild(a,b){
+ const x=parseBuild(a),y=parseBuild(b);
+ if(!x||!y)return null;
+ for(let i=0;i<4;i++)if(x[i]!==y[i])return Math.sign(x[i]-y[i]);
+ return 0;
+}
+function updateHref(current,version,stamp){
+ const next=new URL(current);next.searchParams.set('v',version);
+ next.searchParams.set('fresh',String(stamp));return next.href;
+}
 const SHOW_FPS=new URLSearchParams(location.search).get('fps')==='1';
 const DPR_CAP=[1.33,2.2,3], PIXEL_CAP=[820000,1820000,2950000];
 const PERF_SCALES=[1,1,.90,.80,.70], MIRROR_SCALE=[1,.90,.78,.66,.56];
@@ -1294,7 +1310,8 @@ function clearInput(){
 }
 function showPanel(title,desc,settings,label,run,quit=true){
  clearInput();$('overlay').hidden=false;$('hud').hidden=$('home').hidden=true;
- $('title').textContent=title;$('detail').textContent=desc;$('opts').hidden=!settings;$('go').textContent=label;$('go').onclick=run;
+ $('title').textContent=title;$('detail').textContent=desc;$('opts').hidden=!settings;
+ if(settings&&availableBuild)updateStatus.textContent=state==='paused'?'Tải bản mới sẽ thoát trận hiện tại.':'Có bản mới, chưa tự tải lại.';$('go').textContent=label;$('go').onclick=run;
  $('quit').hidden=!quit;$('quit').onclick=titleScene
 }
 function pause(){
@@ -1306,6 +1323,34 @@ function complete(won){
  showPanel(won?'Đã giải cứu khu 07':'Nhiệm vụ thất bại','Đợt '+phase+'/4  •  Đã hạ '+score+' zombie trong '+Math.floor(gameTime)+' giây. Kỷ lục '+record+'.',false,'CHƠI LẠI',reset);
  ring(won?365:180,.86,.26,0,won?650:42,'triangle')
 }
+const buildValue=$('buildValue'),updateButton=$('updateButton'),updateStatus=$('updateStatus');
+let availableBuild=null,checkingBuild=false;
+buildValue.textContent=BUILD_VERSION;
+updateButton.onclick=async()=>{
+ if(checkingBuild)return;
+ if(availableBuild){location.replace(updateHref(location.href,availableBuild,Date.now()));return}
+ checkingBuild=true;updateButton.disabled=true;updateStatus.textContent='Đang kiểm tra…';
+ const signal=new AbortController();
+ const deadline=setTimeout(()=>signal.abort(),6500);
+ try{
+  const url=new URL('./version.json',location.href);
+  url.searchParams.set('check',String(Date.now()));
+  const response=await fetch(url,{cache:'no-store',mode:'same-origin',signal:signal.signal});
+  if(!response.ok)throw Error('manifest');
+  const body=await response.json(), comparison=compareBuild(body?.version,BUILD_VERSION);
+  if(comparison===null)throw Error('version');
+  if(comparison>0){
+   availableBuild=body.version;
+   updateButton.textContent='Tải bản '+availableBuild;
+   updateStatus.textContent=state==='paused'?'Tải bản mới sẽ thoát trận hiện tại.':'Có bản mới, chưa tự tải lại.';
+  }else if(comparison===0){updateStatus.textContent='Máy chủ báo đây là bản mới nhất.'}
+  else{updateStatus.textContent='Máy chủ chưa đồng bộ. Thử lại sau.'}
+ }catch{
+  updateStatus.textContent='Chưa kiểm tra được. Thử lại sau.';
+ }finally{
+  clearTimeout(deadline);checkingBuild=false;updateButton.disabled=false;
+ }
+};
 $('play').onclick=reset;$('pause').onclick=pause;
 $('settings').onclick=()=>showPanel('Cài đặt','',true,'XONG',titleScene,false);
 $('help').onclick=()=>showPanel('Giữ khu 07','Sống sót qua 4 đợt. Kéo cần trái để đi, vuốt bên phải để nhìn. Vuốt nhẹ để căn ngắm, vuốt nhanh để quay. Giữ và kéo nút bắn để vừa ngắm vừa bắn. Chạm tên vũ khí để đổi. Phá lõi đỏ để gây nổ. Mỗi đợt mới hồi 30 máu.',false,'VÀO TRẬN',reset);

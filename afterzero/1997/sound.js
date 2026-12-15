@@ -1,10 +1,17 @@
-import { dialogue, clips } from './talk.js';
+import { samples } from './audio.js?hu97=1';
+import { dialogue, clips } from './talk.js?hu97=1';
 
 export function soundscape(caption) {
   let ctx,
     master,
     noise,
     voices,
+    foley,
+    loading,
+    surface = 'wet',
+    inside = false,
+    shotIndex = 0,
+    stepIndex = 0,
     ambient,
     rotor,
     active,
@@ -32,6 +39,22 @@ export function soundscape(caption) {
     node.buffer = noise;
     node.loop = true;
     play(node, volume, length, pitch);
+  }
+  function sample(key, level, rate = 1, pan = 0) {
+    if (!foley) return false;
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain();
+    source.buffer = foley;
+    source.playbackRate.value = rate;
+    gain.gain.value = level;
+    source.connect(gain);
+    if (pan && ctx.createStereoPanner) {
+      const stereo = ctx.createStereoPanner();
+      stereo.pan.value = pan;
+      gain.connect(stereo).connect(master);
+    } else gain.connect(master);
+    source.start(0, ...samples[key]);
+    return true;
   }
   function init() {
     try {
@@ -70,11 +93,15 @@ export function soundscape(caption) {
       rotor.gain.value = 0;
       buzz.connect(rotor).connect(master);
       buzz.start();
-      fetch('./voices.mp3')
-        .then((r) => r.arrayBuffer())
-        .then((b) => ctx.decodeAudioData(b))
-        .then((b) => (voices = b))
-        .catch(() => {});
+      const decode = async (path) => {
+        const res = await fetch(path);
+        if (!res.ok) throw Error(path);
+        return ctx.decodeAudioData(await res.arrayBuffer());
+      };
+      loading = Promise.allSettled([
+        decode('./voices.mp3?hu97=1').then((v) => (voices = v)),
+        decode('./foley.mp3').then((v) => (foley = v)),
+      ]);
     } catch {
       ctx = null;
     }
@@ -104,16 +131,23 @@ export function soundscape(caption) {
       case 'tick':
         tone(617, 613, 0.037, 0.07);
         break;
+      case 'impact':
+      case 'critical':
+        sample(
+          'impact' + (shotIndex % 4),
+          name === 'critical' ? 0.58 : 0.42,
+          name === 'critical' ? 1.38 : 0.91,
+        );
+        break;
       case 'shot':
+        shotIndex = (shotIndex + 1 + Math.floor(Math.random() * 3)) % 4;
+        if (sample((inside ? 'room' : 'shot') + shotIndex, 1.64, 0.93 + Math.random() * 0.09)) break;
         burst(0.4, 0.2, 0.57);
         tone(135, 34, 0.5, 0.29);
         burst(0.105, 0.51, 0.29);
         break;
-      case 'ally':
-        burst(0.123, 0.13, 0.81);
-        tone(210, 68, 0.085, 0.17);
-        break;
       case 'reload':
+        if (sample('load', 0.52)) break;
         burst(0.14, 0.29, 1.2);
         tone(1453, 423, 0.064, 0.18, 'triangle');
         break;
@@ -136,6 +170,9 @@ export function soundscape(caption) {
         burst(0.21, 0.35, 0.26);
         break;
       case 'step':
+        stepIndex = (stepIndex + 1) % 4;
+        if (sample(surface + stepIndex, 0.37, 0.88 + Math.random() * 0.21, stepIndex % 2 ? 0.16 : -0.16))
+          break;
         burst(0.071, 0.17, 0.21);
         tone(92, 61, 0.06, 0.19);
         break;
@@ -155,20 +192,29 @@ export function soundscape(caption) {
   function update(game, walking) {
     if (!ctx) return;
     const p = game.player,
-      street = game.nav.floor(p.x, p.z)?.outdoor;
-    ambient.gain.setTargetAtTime(street ? 0.046 : 0.015, ctx.currentTime, 0.36);
+      floor = game.nav.floor(p.x, p.z),
+      street = floor?.outdoor;
+    inside = !street;
+    surface = inside
+      ? floor?.tile === 5
+        ? 'wood'
+        : 'tile'
+      : game.level.id === 0 && p.z > 46
+        ? 'steel'
+        : 'wet';
+    ambient.gain.setTargetAtTime(street ? 0.012 + game.level.rain * 0.021 : 0.007, ctx.currentTime, 0.36);
     rotor.gain.setTargetAtTime(
-      game.level.id === 5 && game.step && game.left < 17 ? 0.074 : 0,
+      game.level.id === 7 && game.step >= 3 && game.left < 17 ? 0.074 : 0,
       ctx.currentTime,
       0.5,
     );
-    if (walking && game.time - last > 0.38) {
+    if (p.pace > 0.1 && p.phase - last > Math.PI) {
       fx('step');
-      last = game.time;
+      last = p.phase;
     }
     if (game.time > groan) {
       groan = game.time + 4 + Math.random() * 8;
-      if (!game.safe && game.enemies.some((a) => a.hp && Math.hypot(a.x - p.x, a.z - p.z) < 9)) fx('moan');
+      if (game.enemies.some((a) => a.hp && Math.hypot(a.x - p.x, a.z - p.z) < 9)) fx('moan');
     }
   }
   return {
@@ -178,7 +224,7 @@ export function soundscape(caption) {
     update,
     async prepare() {
       if (!ctx) return;
-      for (let i = 0; !voices && i < 18; i++) await new Promise((done) => setTimeout(done, 55));
+      await Promise.race([loading, new Promise((done) => setTimeout(done, 4200))]);
     },
     setMute(value) {
       muted = value;
@@ -193,6 +239,11 @@ export function soundscape(caption) {
     reset() {
       last = 0;
       groan = 5;
+      if (active) {
+        try {
+          active.stop();
+        } catch {}
+      }
       if (rotor) rotor.gain.value = 0;
     },
   };

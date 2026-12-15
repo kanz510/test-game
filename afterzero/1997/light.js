@@ -1,57 +1,57 @@
 import * as T from '../three.js';
 
 // RGB stores irradiance at floor level. Alpha holds contact occlusion around furniture.
-export function bake(level) {
-  const size = 384,
-    data = new Uint8Array(size * size * 4);
-  const color = [0, 0, 0];
-  for (let j = 0; j < size; j++)
-    for (let i = 0; i < size; i++) {
-      const x = (i + 0.5) / 6,
-        z = (j + 0.5) / 6,
-        k = (j * size + i) * 4;
-      const outdoor = level.floors.some(
-        (r) => r.outdoor && x >= r.x && z >= r.z && x <= r.x + r.w && z <= r.z + r.d,
-      );
-      const intensity = outdoor ? [0.55, 0.39, 0.39, 0.36, 0.35, 0.22][level.id] : 0.17;
-      color[0] = intensity * 0.74;
-      color[1] = intensity;
-      color[2] = intensity * 1.16;
-      for (const l of level.lights) {
-        const d2 = (x - l.x) ** 2 + (z - l.z) ** 2;
-        if (d2 > l.range * l.range * 3.6) continue;
-        const n = 1 / (1 + (d2 * 6) / (l.range * l.range)) - 0.043;
-        color[0] += (n * (l.color >> 16)) / 255;
-        color[1] += (n * ((l.color >> 8) & 255)) / 255;
-        color[2] += (n * (l.color & 255)) / 255;
-      }
-      for (let c = 0; c < 3; c++) data[k + c] = Math.min(255, Math.round(color[c] * 133));
-      data[k + 3] = 255;
-    }
-  for (const o of level.solids) {
-    if (o.kind === 'gate' || o.kind === 'fragile') continue;
-    const radius = Math.min(1.7, o.h * 0.55);
-    for (
-      let i = Math.max(0, Math.floor((o.x - o.w / 2 - radius) * 6));
-      i < (o.x + o.w / 2 + radius) * 6 && i < size;
-      i++
-    ) {
-      for (
-        let j = Math.max(0, Math.floor((o.z - o.d / 2 - radius) * 6));
-        j < (o.z + o.d / 2 + radius) * 6 && j < size;
-        j++
-      ) {
-        const dx = Math.max(0, Math.abs((i + 0.5) / 6 - o.x) - o.w / 2),
-          dz = Math.max(0, Math.abs((j + 0.5) / 6 - o.z) - o.d / 2);
-        const k = (j * size + i) * 4 + 3;
-        data[k] = Math.min(
-          data[k],
-          Math.round(255 * (1 - 0.86 * Math.exp((-3.1 * Math.hypot(dx, dz)) / radius))),
-        );
+
+export function bake(level, bounds) {
+  const scale = level.route ? 2 : level.id === 2 ? 3 : 5;
+  const left = Math.min(...level.floors.map((f) => f.x)) - 12;
+  const top = Math.min(...level.floors.map((f) => f.z)) - 6;
+  const width = Math.ceil((Math.max(...level.floors.map((f) => f.x + f.w)) - left + 12) * scale);
+  const height = Math.ceil((Math.max(...level.floors.map((f) => f.z + f.d)) - top + 6) * scale);
+  bounds.set(left, top, width / scale, height / scale);
+  const data = new Uint8Array(width * height * 4);
+  const ambient = level.id === 5 ? 0.085 : 0.082 + (0.92 - level.night) * 0.74;
+  for (let k = 0; k < data.length; k += 4) {
+    data[k] = ambient * 100;
+    data[k + 1] = ambient * 132;
+    data[k + 2] = ambient * 160;
+    data[k + 3] = 255;
+  }
+  function visit(o, w, d, fn) {
+    const x = (o.x - left) * scale,
+      z = (o.z - top) * scale;
+    const hiX = Math.min(width, x + w * scale),
+      hiZ = Math.min(height, z + d * scale);
+    for (let i = Math.max(0, Math.floor(x - w * scale)); i < hiX; i++) {
+      for (let j = Math.max(0, Math.floor(z - d * scale)); j < hiZ; j++) {
+        fn((j * width + i) * 4, (i + 0.5 - x) / scale, (j + 0.5 - z) / scale);
       }
     }
   }
-  const map = new T.DataTexture(data, size, size);
+  for (const l of level.lights) {
+    const radius = l.range * 1.53;
+    visit(l, radius, radius, (k, x, z) => {
+      const brightness = 113 * Math.max(0, 1 / (1 + (6.8 * (x * x + z * z)) / (l.range * l.range)) - 0.058);
+      for (let i = 0; i < 3; i++)
+        data[k + i] = Math.min(
+          255,
+          data[k + i] + Math.round((brightness * ((l.color >> (16 - 8 * i)) & 255)) / 255),
+        );
+    });
+  }
+  for (const o of level.solids) {
+    if (o.kind === 'gate' || o.kind === 'fragile') continue;
+    const radius = Math.min(2.3, o.h * 0.73);
+    visit(o, o.w / 2 + radius, o.d / 2 + radius, (k, x, z) => {
+      const dx = Math.max(0, Math.abs(x) - o.w / 2),
+        dz = Math.max(0, Math.abs(z) - o.d / 2);
+      data[k + 3] = Math.min(
+        data[k + 3],
+        Math.round(255 * (1 - 0.84 * Math.exp((-3 * Math.hypot(dx, dz)) / radius))),
+      );
+    });
+  }
+  const map = new T.DataTexture(data, width, height);
   map.minFilter = map.magFilter = T.LinearFilter;
   map.needsUpdate = true;
   return map;
@@ -99,7 +99,8 @@ export const fragment = `
 varying vec3 wp,nor,base;
 varying vec2 tc;
 varying float id;
-uniform sampler2D surfaces,boards,lightMap,grit,mirror;
+uniform sampler2D surfaces,boards,lightMap,grit,mirror,fronts,canopy;
+uniform vec4 bounds;
 uniform float night,power,flash,torch,clock,reflected;
 uniform vec2 screen;
 uniform vec3 look;
@@ -113,7 +114,21 @@ void main(){
  vec2 noiseUV=vec2(wp.x+wp.y,wp.z-wp.y*.63);
  vec3 grain=texture2D(grit,noiseUV*.58).rgb;
  float damp=texture2D(grit,noiseUV*.081).r;
- if(tag>=16.){
+ if(tag<=-20.){
+  vec4 leaf=texture2D(canopy,tc);
+  float matte=min(leaf.r,min(leaf.g,leaf.b));
+  if(matte>.79||leaf.a<.4)discard;
+  albedo=leaf.rgb*vec3(.69,.81,.76);
+ }else if(tag<=-5.){
+  float cell=-tag-5.;
+  vec2 atlas=vec2(mod(cell,3.),2.-floor(cell/3.));
+  albedo=texture2D(fronts,(atlas+tc*.974+.013)/3.).rgb;
+ }else if(tag==-4.){
+  vec2 ripple=wp.xz*vec2(.037,.51)+vec2(clock*.03,clock*.042);
+  float glitter=texture2D(grit,ripple).r;
+  float band=pow(max(0.,cos(wp.z*.188+glitter*.67)),16.);
+  albedo=vec3(.13,.28,.33)*(1.+glitter)+band*glitter*vec3(.96,.51,.19);
+ }else if(tag>=16.){
   float t=tag-16.;
   vec2 atlas=vec2(mod(t,4.),7.-floor(t/4.));
   albedo=texture2D(boards,(atlas+tc*.988+.006)/vec2(4.,8.)).rgb;
@@ -122,24 +137,25 @@ void main(){
   vec2 wrapped=(atlas+fract(tc)*.964+.018)*.25;
   albedo*=textureGrad(surfaces,wrapped,dFdx(tc)*.24,dFdy(tc)*.24).rgb;
  }else albedo*=.86+.25*grain;
- bool floorFace=n.y>.95&&abs(wp.y)<.01;
- vec4 bake=texture2D(lightMap,wp.xz/64.);
- vec3 light=bake.rgb*1.86*mix(vec3(.29,.22,.23),vec3(1.),power);
- light+=mix(vec3(.12,.148,.178),vec3(.061,.08,.112),night);
+ bool floorFace=n.y>.95&&abs(wp.y)<.083;
+ vec4 bake=texture2D(lightMap,(wp.xz-bounds.xy)/bounds.zw);
+ vec3 light=bake.rgb*1.78*mix(vec3(.29,.22,.23),vec3(1.),power);
+ light+=mix(vec3(.12,.148,.178),vec3(.047,.067,.092),night);
  float ao=mix(bake.a,1.,smoothstep(0.,.97,wp.y));
  float side=.81+.17*n.y+.12*n.x;
  light*=side;
  float sky=smoothstep(3.4,7.,wp.y);
- light=mix(light,vec3(.62,.72,.78)*(.91-.41*night)*side,sky);
- if(tag>=16.)light=max(light,vec3(.93,.9,.84));
+ light=mix(light,vec3(.51,.61,.69)*(1.04-.55*night)*side,sky);
+ if(tag>=16.)light=max(light,vec3(.82,.78,.72));
  float cone=smoothstep(.838,.987,dot(look,-view));
- float beam=(.61*cone+.47*pow(cone,5.))*(.43+.57*abs(dot(n,view)))/(1.+.019*dist*dist);
+ float beam=(.43*cone+.59*pow(cone,6.))*(.43+.57*abs(dot(n,view)))/(1.+.012*dist*dist);
  light+=vec3(1.,.915,.71)*beam*torch;
  light+=vec3(1.,.87,.48)*flash*1.6/(1.+.3*dist*dist);
  vec3 c=albedo*light*ao;
  float rim=pow(1.-abs(dot(view,n)),3.);
+ if(tag==-4.)c=albedo*(.67-.29*night);
  if(tag==-3.)c+=vec3(.18,.28,.34)*(.21+.84*rim);
- if(tag==-2.)c=base*(.37+power*.86)+vec3(.31,.045,.013)*(1.-power);
+ if(tag==-2.)c=base*(.27+power*.9)+vec3(.31,.045,.013)*(1.-power);
  if(floorFace&&reflected>.5){
   vec2 uv=gl_FragCoord.xy/screen;
   vec2 disturbance=(grain.rg-.5)*vec2(.014,.065);
@@ -147,10 +163,12 @@ void main(){
   float wet=smoothstep(.255,.663,damp+.088*grain.b);
   c=mix(c,reflection,ao*wet*(.067+.51*rim)*(tag==4.?1.:.55));
  }
- vec3 haze=mix(vec3(.386,.463,.461),vec3(.1,.16,.2),night);
- float fog=1.-exp(-.025*max(0.,dist-5.));
+ vec3 haze=mix(vec3(.352,.435,.451),vec3(.046,.096,.132),night);
+ float fog=1.-exp(-(.014+.008*night)*max(0.,dist-6.));
  c=mix(c,haze,fog);
- c*=vec3(1.03,1.024,1.012);
+ c*=vec3(1.01,1.02,1.018);
+ c=max(vec3(0.),(c-.16)*1.065+.16);
+ c+=.016*(grain.g-.48);
  gl_FragColor=vec4(c,1.);
 }`;
 export function skyMaterial(night, grit) {
@@ -171,8 +189,8 @@ export function skyMaterial(night, grit) {
   float warmth=pow(max(0.,dot(d,normalize(vec3(.32,.14,-1.)))),9.);
   float clouds=texture2D(grit,d.xz/(.52+abs(d.y))*.39).g;
   vec3 c=mix(vec3(.58,.673,.676),vec3(.071,.15,.193),smoothstep(.04,.84,d.y));
-  c+=vec3(.615,.288,.042)*warmth;
-  c=mix(c,vec3(.064,.11,.157)+.095*warmth,night);
+  c+=vec3(.54,.214,.054)*warmth;
+  c=mix(c,vec3(.037,.076,.116)+vec3(.17,.078,.026)*warmth,night);
   gl_FragColor=vec4(c*(.58+.74*clouds),1.);
  }`,
   });

@@ -8,20 +8,20 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0a100f" />
-    <link rel="license" href="credits.txt" />
-    <title>Afterzero • Sài Gòn 1997</title>
-    <link rel="preload" as="image" href="saigon.webp" />
+    <link rel="license" href="credits.txt?hu97=1" />
+    <title>Afterzero • Huế 1997</title>
+    <link rel="preload" as="image" href="hue.webp" />
     <link rel="preload" as="font" type="font/woff" crossorigin href="../brand.woff" />
-    <link rel="stylesheet" href="screen.css" />
+    <link rel="stylesheet" href="screen.css?hu97=1" />
   </head>
   <body>
     <main>
-      <canvas id="world" aria-label="Thành phố thất thủ"></canvas>
+      <canvas id="world" aria-label="Chuyến cuối qua sông"></canvas>
       <section id="home">
         <div id="intro">
-          <div class="edition"><i></i> SÀI GÒN <span>1997</span></div>
+          <div class="edition"><i></i> HUẾ <span>1997</span></div>
           <h1>AFTER<span>ZERO</span></h1>
-          <div class="chapter">CHƯƠNG 1 <b></b> THÀNH PHỐ THẤT THỦ</div>
+          <div class="chapter">CHƯƠNG 1 <b></b> CHUYẾN CUỐI QUA SÔNG</div>
           <div class="menu">
             <button class="gold" id="start">Bắt đầu</button>
             <button id="restart" hidden>Chơi lại</button>
@@ -29,7 +29,8 @@
           </div>
           <p id="saveLabel"></p>
         </div>
-        <a id="classic" href="../">Afterzero 2091</a>
+        <button id="era" aria-pressed="false">Ngã Sáu · 1997</button>
+        <a id="source" href="credits.txt?hu97=1">© OpenStreetMap và cộng sự</a>
         <div id="options">
           <button id="audio" aria-label="Âm thanh"><canvas></canvas></button>
           <button id="settings" aria-label="Cài đặt"><canvas></canvas></button>
@@ -43,16 +44,12 @@
           <div id="area"></div>
           <strong id="objective"></strong>
         </div>
-        <div id="team"></div>
+        <canvas id="compass" width="220" height="220" aria-label="Đường tới mục tiêu"></canvas>
         <div id="right">
           <button id="torch" class="round" aria-label="Đèn pin"><canvas></canvas></button>
           <button id="pause" class="round" aria-label="Tạm dừng"><canvas></canvas></button>
         </div>
         <div id="waypoint"><i></i><span></span></div>
-        <div id="red">
-          <span>Gã Khổng Lồ</span>
-          <div><i></i></div>
-        </div>
         <div id="labels"></div>
         <div id="sight"></div>
         <div id="tip"></div>
@@ -98,6 +95,6 @@
       </section>
       <div id="rotate">Xoay ngang điện thoại để chơi</div>
     </main>
-    <script type="module" src="main.js"></script>
+    <script type="module" src="main.js?hu97=1"></script>
   </body>
 </html>

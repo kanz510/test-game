@@ -1,6 +1,9 @@
+import { architecture } from './landmarks.js?hu97=1';
+import { atStreet } from './paths.js?hu97=1';
 import * as T from '../three.js';
 
-const cube = new T.BoxGeometry(),
+const leafPlane = new T.PlaneGeometry(),
+  cube = new T.BoxGeometry(),
   round = new T.CylinderGeometry(0.5, 0.5, 1, 12),
   oval = new T.SphereGeometry(0.5, 12, 9);
 const half = Math.PI / 2;
@@ -14,13 +17,15 @@ const dark = 0x222626,
   green = 0x23605c;
 
 // Bake local transforms into static geometry so fixtures share a single draw.
-export function buildBatch(material) {
-  const pos = [],
-    normal = [],
-    tint = [],
-    uv = [],
-    ids = [],
-    indices = [];
+export function buildBatch(material, partition = false) {
+  const chunks = new Map();
+  const foliage = [
+    [0, 19, 512, 432],
+    [515, 0, 508, 470],
+    [1026, 52, 510, 372],
+    [100, 493, 315, 522],
+    [514, 506, 506, 495],
+  ];
   const rot = new T.Euler(),
     matrix = new T.Matrix4(),
     basis = new T.Matrix3(),
@@ -40,6 +45,9 @@ export function buildBatch(material) {
       .makeRotationFromEuler(rot.set(rx, angle + ry, rz, 'YXZ'))
       .scale(v.set(w, h, d))
       .setPosition(ox + cs * x + sn * z, y, oz - sn * x + cs * z);
+    const key = partition ? Math.floor(matrix.elements[14] / 31) : 0;
+    if (!chunks.has(key)) chunks.set(key, { pos: [], normal: [], tint: [], uv: [], ids: [], indices: [] });
+    const { pos, normal, tint, uv, ids, indices } = chunks.get(key);
     basis.getNormalMatrix(matrix);
     const { position, normal: n, uv: tex } = geo.attributes,
       offset = pos.length / 3,
@@ -54,6 +62,11 @@ export function buildBatch(material) {
         top = Math.abs(v.y) > 0.6;
       let u = tex.getX(i),
         t = tex.getY(i);
+      if (tile <= -20) {
+        const [x, y, w, h] = foliage[-20 - tile];
+        u = (x + u * w) / 1536;
+        t = 1 - (y + (1 - t) * h) / 1024;
+      }
       if (repeatable) {
         u *= Math.max(1, (side ? d : w) / repeat);
         t *= Math.max(1, (top ? d : h) / repeat);
@@ -75,7 +88,28 @@ export function buildBatch(material) {
   function ball(x, y, z, w, h, d, c) {
     shape(oval, x, y, z, w, h, d, c, -1, 0, 0, 0);
   }
-  function end() {
+  function beam(p, q, w, h, c) {
+    const [dx, dy, dz] = q.map((v, i) => v - p[i]);
+    box(
+      p[0] + dx * 0.5,
+      p[1] + dy * 0.5,
+      p[2] + dz * 0.5,
+      w,
+      h,
+      Math.hypot(dx, dy, dz) + 0.02,
+      c,
+      -1,
+      0,
+      -Math.atan2(dy, Math.hypot(dx, dz)),
+      Math.atan2(dx, dz),
+    );
+  }
+  function leaf(x, z, height, type, angle) {
+    const [, , w, h] = foliage[type];
+    for (const a of [angle, angle + Math.PI])
+      shape(leafPlane, x, height * 0.5, z, (height * w) / h, height, 1, 0xffffff, -20 - type, 0, 0, a);
+  }
+  function finish({ pos, normal, tint, uv, ids, indices }) {
     const geometry = new T.BufferGeometry();
     for (const [name, arr, n] of [
       ['position', pos, 3],
@@ -88,16 +122,45 @@ export function buildBatch(material) {
     geometry.setIndex(indices);
     return new T.Mesh(geometry, material);
   }
-  return { at, box, cyl, ball, end };
+  function end() {
+    if (!partition) return finish(chunks.get(0));
+    const group = new T.Group();
+    for (const data of chunks.values()) {
+      const mesh = finish(data);
+      mesh.geometry.computeBoundingBox();
+      group.add(mesh);
+    }
+    return group;
+  }
+  return { at, box, cyl, ball, end, beam, leaf };
 }
 export function furnish(level, mat, addMoving) {
-  const batch = buildBatch(mat),
+  const batch = buildBatch(mat, true),
     { at, box, cyl, ball } = batch;
   const signs = level.signs.slice();
   for (const r of level.floors) {
     const x = r.x + r.w / 2,
       z = r.z + r.d / 2;
-    box(x, -0.09, z, r.w, 0.18, r.d, 0xffffff, r.tile);
+    if (r.road) {
+      const start = r.z,
+        end = r.z + r.d;
+      for (let z = start; z < end; z += 8) {
+        const len = Math.min(8, end - z),
+          cz = z + len * 0.5;
+        const x0 = atStreet(r.road, z),
+          x1 = atStreet(r.road, z + len);
+        at((x0 + x1) * 0.5, cz, Math.atan2(x1 - x0, len));
+        box(0, -0.09, 0, r.w, 0.18, Math.hypot(len, x1 - x0) + 0.08, 0xe5e0cc, r.tile);
+        if (level.id !== 0 || cz < 45) {
+          for (let t of [-2, 2]) box(0, 0.003, t, 0.128, 0.004, 2, 0xc5bb8c);
+        }
+      }
+      at();
+    } else {
+      const dy =
+        level.id === 2 ? (r.outdoor ? -0.006 * level.floors.indexOf(r) : 0.007) : level.id === 3 ? -0.008 : 0;
+      box(x, -0.09 + dy, z, r.w, 0.18, r.d, 0xeee8db, r.tile);
+    }
     if (!r.outdoor) box(x, 3.62, z, r.w, 0.24, r.d, 0xcccfc9, 10);
   }
   for (const b of level.solids) {
@@ -113,32 +176,7 @@ export function furnish(level, mat, addMoving) {
     box(b.x, b.h / 2, b.z, b.w, b.h, b.d, 0xffffff, b.tile);
     box(b.x, 0.1, b.z, b.w + 0.04, 0.2, b.d + 0.04, 0x3b413d);
     box(b.x, b.h - 0.075, b.z, b.w + 0.06, 0.15, b.d + 0.06, 0x635f51);
-    if (b.h > 2) box(b.x, 1.06, b.z, b.w + 0.036, 0.092, b.d + 0.036, level.id === 3 ? green : wood);
-  }
-  function tower(w, count, seed) {
-    box(
-      0,
-      3.5 + count * 1.54,
-      -1.68,
-      w,
-      count * 3.08,
-      3.42,
-      seed % 3 ? 0xddd7c3 : 0xacaaa3,
-      seed % 3 ? 0 : 8,
-    );
-    for (let floor = 0; floor < count; floor++) {
-      let y = 3.5 + floor * 3.08;
-      box(0, y, 0.34, w, 0.24, 1.68, 0xbbb7a6, 2);
-      for (const x of [-w * 0.226, w * 0.226]) {
-        box(x, y + 1.45, 0.1, w * 0.32, 2.18, 0.15, 0xffffff, (seed + floor + x * 2) % 3 > 1 ? 1 : 12);
-        box(x, y + 2.62, 0.27, w * 0.39, 0.12, 0.46, 0xc4bda3);
-        if ((floor + seed + Math.round(x)) % 3 === 0) box(x, y + 2.47, 0.49, 0.83, 0.067, 0.11, 0xffc379, -2);
-      }
-      box(0, y + 0.94, 1.14, w, 0.06, 0.055, dark);
-      box(0, y + 0.35, 1.14, w, 0.052, 0.055, dark);
-      for (let x = -w / 2; x <= w / 2; x += 0.35) box(x, y + 0.55, 1.14, 0.026, 0.84, 0.031, dark);
-      if (floor % 2 === 1) box(-0.84, y + 0.55, 1.2, 1.15, 0.92, 0.04, seed % 3 ? 0x824835 : 0x48605f);
-    }
+    if (b.h > 2) box(b.x, 1.06, b.z, b.w + 0.036, 0.092, b.d + 0.036, level.id === 4 ? green : wood);
   }
   function vehicle(type) {
     const bus = type === 'bus',
@@ -200,7 +238,6 @@ export function furnish(level, mat, addMoving) {
     if (bus) {
       box(0, 2.72, 4.41, 2.12, 0.36, 0.14, 0x233029);
       box(0, 1.32, 4.42, 2.45, 0.21, 0.13, white);
-      signs.push({ text: '08    BẾN THÀNH', x: 4.5, y: 2.72, z: 28.52, w: 1.9, angle: 0, color: '#1c382f' });
     }
   }
   function bike() {
@@ -224,51 +261,17 @@ export function furnish(level, mat, addMoving) {
     const { type, x, z, angle, extra } = p;
     at(x, z, angle);
     switch (type) {
-      case 'front':
-        tower(6, 2 + (Math.round(extra) % 3), extra);
-        box(0, 1.39, 0.134, 4.89, 2.77, 0.12, 0xd0d2cd, 3);
-        for (let i = -6; i <= 6; i++)
-          box(
-            i * 0.42,
-            2.87,
-            0.72,
-            0.42,
-            0.09,
-            1.67,
-            i % 2 ? 0xcfbc8c : extra % 2 ? green : red,
-            -1,
-            0,
-            0.218,
-          );
-        box(0, 2.59, 1.51, 5.43, 0.2, 0.079, extra % 2 ? green : red);
-        if (x === 0 || x === 14)
-          signs.push({
-            text: ['BĂNG ĐĨA  97', 'CƠM TẤM', 'TIỆM MAY LAN', 'SỬA XE', 'HỦ TIẾU', 'NHÀ THUỐC'][
-              Math.floor(extra / 6) % 6
-            ],
-            x: x + Math.sin(angle) * 1.54,
-            z,
-            y: 3.13,
-            w: 3.46,
-            angle,
-            color: extra % 2 ? '#88452d' : '#29484a',
-          });
-        break;
-      case 'upper':
-        tower(7.9, 5, 2);
-        break;
       case 'hospital':
-        box(0, 10, -1, 36, 13, 2.2, 0xdbdfd5, 8);
-        for (let y of [7.2, 10.35, 13.5]) {
-          box(0, y + 1.02, 0.31, 36, 0.24, 1.4, 0xc3c9b4);
-          for (let x = -16; x <= 16; x += 3.2) {
-            box(x, y, 0.16, 2.65, 1.66, 0.22, 0x376464, -3);
-            box(x, y, 0.31, 0.091, 1.7, 0.1, white);
-          }
+        for (let j = -2; j <= 2; j++) {
+          box(j * 7.21, 7.43, -2.41, 7.22, 7.97, 5, 0xe0dcbf, -13);
+          box(j * 7.21, 7.34, 0.14, 7.24, 0.29, 1.14, 0x938573);
         }
-        box(0, 3.79, 1.65, 36, 0.34, 4, 0x6b927e);
-        box(0, 10.5, 0.65, 0.92, 3.8, 0.3, red, -2);
-        box(0, 10.5, 0.65, 3.8, 0.92, 0.3, red, -2);
+        box(0, 11.53, -2, 37, 0.42, 6.14, 0x765139);
+        box(0, 3.58, 1.1, 36, 0.35, 4.9, 0x93a19a);
+        box(0, 4.84, 1.76, 15.45, 1.54, 0.2, 0xd2ceb4);
+        box(0, 9.26, 0.36, 0.71, 2.65, 0.3, red, -2);
+        box(0, 9.26, 0.36, 2.65, 0.71, 0.3, red, -2);
+        for (let j of [-14, -9, -2, 5, 9, 15]) box(j, 1.71, 2.7, 0.34, 3.43, 0.37, 0xcac2aa);
         break;
       case 'lintel':
         box(0, 3.06, 0, extra, 0.88, 0.25, 0xcccbb9, 8);
@@ -280,14 +283,6 @@ export function furnish(level, mat, addMoving) {
       case 'door':
         box(0, 1.24, 0, 1.83, 2.48, 0.092, 0xffffff, 14);
         break;
-      case 'shutter': {
-        const gate = buildBatch(mat);
-        gate.box(0, 1.25, 0, 5.8, 2.5, 0.19, white, 3);
-        const o = gate.end();
-        o.position.set(x, 0, z);
-        addMoving(o, 'shutter');
-        break;
-      }
       case 'cables':
         for (let n = 0; n < 7; n++)
           for (let i = -5; i < 5; i++) {
@@ -395,9 +390,6 @@ export function furnish(level, mat, addMoving) {
         box(0, 1.78, 0, 3.75, 1.86, 0.08, white);
         for (let i = -3; i <= 3; i++) box(i * 0.48, 1.8, 0.05, 0.4, 1.3, 0.021, i % 2 ? green : wood);
         break;
-      case 'letter':
-        box(0, 0.09, 0, 0.46, 0.05, 0.37, 0xf2c977, -2);
-        break;
       case 'plant':
         cyl(0, 0.22, 0, 0.43, 0.44, 0.43, 0x976048);
         cyl(0, 0.42, 0, 0.48, 0.08, 0.48, 0xa77658);
@@ -449,6 +441,7 @@ export function furnish(level, mat, addMoving) {
         cyl(0, 1.29, 0, 0.049, 2.5, 0.049, steel);
         break;
       case 'radio':
+        box(0, 0.52, 0, 0.85, 1.04, 0.61, wood, 2);
         box(0.1, 1.24, 0.18, 0.43, 0.43, 0.23, 0x253330);
         box(0.1, 1.32, 0.314, 0.28, 0.101, 0.04, 0xffb959, -2);
         cyl(0.28, 1.86, 0.16, 0.017, 0.92, 0.017, dark);
@@ -523,7 +516,7 @@ export function furnish(level, mat, addMoving) {
     }
   }
   at();
-  if (level.id === 4) {
+  if (level.id === 5) {
     for (let [x, z, w, d] of [
       [6, 19, 0.16, 28],
       [12, 5, 12, 0.16],
@@ -534,42 +527,33 @@ export function furnish(level, mat, addMoving) {
       box(x, 3.05, z, w, 0.18, d, 0xb22e16);
   }
   for (const l of level.lights)
-    if (l.y < 3.6 && level.id !== 5) {
+    if (l.y < 3.6 && level.id !== 7) {
       box(l.x, l.y + 0.11, l.z, 1.6, 0.18, 0.37, dark);
       box(l.x, l.y, l.z, 1.48, 0.043, 0.25, l.color, -2);
     }
-  // Paper, leaves and faded broken road markings.
+  // Debris is kept clear of the playable edges on a winding road.
   for (const r of level.floors) {
-    if (r.outdoor && r.tile === 4)
-      for (let z = r.z + 2; z < r.z + r.d; z += 4) box(r.x + r.w / 2, 0.006, z, 0.116, 0.01, 2.2, 0xd6b785);
-    for (let i = 0; i < Math.floor(r.d * r.w * 0.23); i++)
+    const count = Math.min(460, Math.floor(r.d * r.w * 0.095));
+    for (let i = 0; i < count; i++) {
+      const z = r.z + Math.random() * r.d;
+      const x = (r.road ? atStreet(r.road, z) - r.w * 0.5 : r.x) + Math.random() * r.w;
       box(
-        r.x + Math.random() * r.w,
-        0.016,
-        r.z + Math.random() * r.d,
-        0.07 + Math.random() * 0.22,
-        0.008,
-        0.16,
-        i % 4 ? 0x6b6450 : 0xc2bfae,
+        x,
+        0.019,
+        z,
+        0.08 + Math.random() * 0.18,
+        0.012,
+        0.15,
+        i % 3 ? 0x624735 : 0xb3b092,
         -1,
         0,
         0,
         i * 2.17,
       );
-  }
-  if ([0, 3, 5].includes(level.id)) {
-    for (let i = 0; i < 55; i++) {
-      const a = i * 2.4,
-        r = 47 + (i % 16),
-        h = ((i * 67) % 23) + 12;
-      at(18 + Math.sin(a) * r, 26 + Math.cos(a) * r, a + Math.PI);
-      box(0, h / 2 - 10, 0, 8, h + 9, 6, 0x656864, 2);
-      for (let j = 0; j < 5; j++)
-        for (let k = 0; k < 3; k++)
-          if ((i * j + k) % 3)
-            box((k - 1) * 2, h - 7 - j * 2.8, 3.1, 1.1, 1.28, 0.15, i % 3 ? 0xffae64 : 0x86afaf, -2);
     }
   }
+  architecture(level, batch, signs);
+  at();
   signs.forEach((s, i) => {
     at(s.x, s.z, s.angle);
     box(0, s.y, 0, s.w, Math.min(s.w / 4.6, 1.34), 0.044, 0xffffff, 16 + i);

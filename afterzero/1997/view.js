@@ -1,8 +1,9 @@
+import { impacts } from './impacts.js?hu97=1';
 import * as T from '../three.js';
-import { createCast } from './cast.js';
-import { furnish, buildBatch, helicopter } from './scenery.js';
-import { bake, signage, vertex, fragment, skyMaterial } from './light.js';
-import { limit } from './campaign.js';
+import { createCast } from './cast.js?hu97=1';
+import { furnish, buildBatch, helicopter } from './scenery.js?hu97=1';
+import { bake, signage, vertex, fragment, skyMaterial } from './light.js?hu97=1';
+import { limit } from './campaign.js?hu97=1';
 
 export async function loadArt() {
   const loader = new T.TextureLoader();
@@ -12,6 +13,8 @@ export async function loadArt() {
     weave: '../weave6.jpg',
     faceAtlas: '../face6.jpg',
     surfaces: 'surfaces.webp',
+    fronts: 'fronts.webp',
+    canopy: 'canopy.webp',
     file: '../mesh.bin',
     propFile: '../props-202612145.bin',
     aoFile: '../bake6.bin',
@@ -41,8 +44,15 @@ export function gameView(renderer, assets) {
   for (let t of [assets.grit, assets.streetMap, assets.weave]) t.wrapS = t.wrapT = T.RepeatWrapping;
   assets.surfaces.anisotropy = 4;
   const cast = createCast(scene, cam, hands, assets, renderer.software);
+  const splatter = impacts(scene, renderer.software);
+  let zoom = 0,
+    prev = 0,
+    city;
   const u = {
     surfaces: assets.surfaces,
+    fronts: assets.fronts,
+    canopy: assets.canopy,
+    bounds: new T.Vector4(),
     grit: assets.grit,
     boards: null,
     lightMap: null,
@@ -110,18 +120,15 @@ export function gameView(renderer, assets) {
     lamps.add(sprite);
     return sprite;
   }
-  const kit = [];
-  for (const kind of ['med', 'ammo', 'letter']) {
+  const kit = {};
+  for (const kind of ['med', 'ammo']) {
     const b = buildBatch(mat);
-    if (kind === 'letter') b.box(0, 0.12, 0, 0.37, 0.038, 0.31, 0xfde9b9, -2);
-    else {
-      b.box(0, 0.153, 0, 0.57, 0.29, 0.39, kind === 'med' ? 0xb32d1d : 0x64744d);
-      b.box(0, 0.28, 0, 0.592, 0.034, 0.411, kind === 'med' ? 0xeddacf : 0xdfac44, -2);
-      if (kind === 'med') {
-        b.box(0, 0.31, 0, 0.26, 0.034, 0.086, 0xfff1e5, -2);
-        b.box(0, 0.31, 0, 0.086, 0.034, 0.255, 0xfff1e5, -2);
-      } else for (let s of [-1, 1]) b.box(s * 0.18, 0.16, 0, 0.05, 0.32, 0.42, 0x474938);
-    }
+    b.box(0, 0.153, 0, 0.57, 0.29, 0.39, kind === 'med' ? 0xb32d1d : 0x64744d);
+    b.box(0, 0.28, 0, 0.592, 0.034, 0.411, kind === 'med' ? 0xeddacf : 0xdfac44, -2);
+    if (kind === 'med') {
+      b.box(0, 0.31, 0, 0.26, 0.034, 0.086, 0xfff1e5, -2);
+      b.box(0, 0.31, 0, 0.086, 0.034, 0.255, 0xfff1e5, -2);
+    } else for (let s of [-1, 1]) b.box(s * 0.18, 0.16, 0, 0.05, 0.32, 0.42, 0x474938);
     kit[kind] = b.end();
   }
   const shadeTexture = document.createElement('canvas');
@@ -172,12 +179,14 @@ export function gameView(renderer, assets) {
     stage.clear();
     moving.length = 0;
     const { mesh, signs } = furnish(level, mat, register);
-    stage.add(mesh);
+    city = mesh;
+    stage.add(city);
+    zoom = 0;
     for (const field of ['boards', 'lightMap']) uniforms[field].value?.dispose();
     uniforms.boards.value = signage(signs);
-    uniforms.lightMap.value = bake(level);
-    uniforms.night.value = [0.12, 0.35, 0.58, 0.75, 0.87, 0.94][level.id];
-    for (const l of level.lights) halo(l.x, l.y - 0.1, l.z, l.color, 2.7, 0.23);
+    uniforms.lightMap.value = bake(level, uniforms.bounds.value);
+    uniforms.night.value = level.night;
+    for (const l of level.lights) halo(l.x, l.y - 0.1, l.z, l.color, 3.6, 0.29);
     for (const prop of level.props)
       if (prop.type === 'fire') {
         for (let i = 0; i < 12; i++) {
@@ -192,7 +201,7 @@ export function gameView(renderer, assets) {
           moving.push({ mesh: fire, type: 'fire', data: i });
         }
       }
-    if (level.id === 5) {
+    if (level.id === 7) {
       rotor = helicopter(mat);
       stage.add(rotor.body);
     }
@@ -211,7 +220,7 @@ export function gameView(renderer, assets) {
     }
     for (const { mesh, type, data } of moving) {
       if (type === 'barrier') mesh.visible = !data.open;
-      if (type === 'shutter') mesh.position.y = game.step ? 2.55 * (1 - game.left / 36) : 0;
+
       if (type === 'fire') {
         const t = (game.time * 1.16 + data * 0.148) % 1;
         mesh.position.y = 0.86 + t * 1.97;
@@ -219,14 +228,14 @@ export function gameView(renderer, assets) {
         mesh.scale.set(1.26 - t * 0.8, 2.16, 1);
       }
     }
-    if (level.id === 5) {
-      const arrival = game.step ? limit(game.left / 15, 0, 1) : 1;
+    if (level.id === 7) {
+      const arrival = game.step >= 3 ? limit(game.left / 15, 0, 1) : 1;
       rotor.body.visible = arrival < 1;
-      rotor.body.position.set(19 + arrival * 19, 0.05 + arrival * 17, 11 - arrival * 50);
+      rotor.body.position.set(arrival * 19, 0.05 + arrival * 17, -10 - arrival * 50);
       rotor.body.rotation.y = 1.24;
       rotor.spin.rotation.y = game.time * 36;
     }
-    const bodies = [...game.allies, ...game.enemies];
+    const bodies = game.enemies;
     const m = new T.Matrix4();
     shadow.count = Math.min(26, bodies.length);
     for (let i = 0; i < shadow.count; i++) {
@@ -246,19 +255,28 @@ export function gameView(renderer, assets) {
   function render(game, moving, aiming, torch) {
     if (level !== game.level) rebuild(game.level);
     objects(game);
+    splatter(game);
+    const radius = renderer.software ? 57 : quality === 0 ? 89 : 129;
+    for (const mesh of city.children) {
+      const bounds = mesh.geometry.boundingBox;
+      mesh.visible = game.player.z >= bounds.min.z - radius && game.player.z <= bounds.max.z + radius;
+    }
+    for (const l of lamps.children) l.visible = Math.abs(game.player.z - l.position.z) < 80;
+    zoom += ((aiming ? 1 : 0) - zoom) * (1 - Math.exp(-17 * limit(game.time - prev, 0, 0.1)));
+    prev = game.time;
     const a = game.player,
-      sway = moving ? 0.039 : 0,
+      sway = a.pace * 0.017,
       clock = game.time;
-    cam.position.set(a.x, a.hp ? 1.59 + sway * Math.sin(a.phase * 2) : 0.53, a.z);
+    cam.position.set(a.x, game.eyeHeight, a.z);
     cam.rotation.set(
-      game.pitch + a.flash * 0.203,
+      game.pitch + a.kick,
       -a.yaw,
-      0.33 * a.hurt + sway * 0.37 * Math.cos(a.phase),
+      0.135 * a.hurt + sway * 0.43 * Math.cos(a.phase) + a.kick * 0.22 * Math.sin(game.ammo * 8),
       'YXZ',
     );
-    cam.fov = aiming ? 49 : 66;
+    cam.fov = 66 - 17 * zoom;
     cam.updateProjectionMatrix();
-    eye.fov = aiming ? 55 : 63;
+    eye.fov = 63 - 8 * zoom;
     eye.updateProjectionMatrix();
     cam.getWorldDirection(uniforms.look.value);
     uniforms.clock.value = clock;
@@ -270,12 +288,12 @@ export function gameView(renderer, assets) {
     wind.visible = !!outdoor;
     if (outdoor) {
       wind.position.set(a.x, -((clock * 9) % 7), a.z);
-      rainGeometry.setDrawRange(0, level.id === 0 ? 700 : 2200);
+      rainGeometry.setDrawRange(0, Math.floor(1100 * level.rain) * 2);
     }
-    cast.show(game, moving, aiming);
+    cast.show(game, moving, zoom);
     renderer.autoClear = false;
     const wet = quality > 0 && outdoor;
-    if (wet && frame % 2 === 0) {
+    if (wet && (frame % 2 === 0 || !uniforms.reflected.value)) {
       mirror.copy(cam);
       mirror.position.y *= -1;
       mirror.rotation.x *= -1;

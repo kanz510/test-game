@@ -1,3 +1,4 @@
+import { heightScale } from './campaign.js?hu97=1';
 // Shares Afterzero's Sculta meshes, skinning, material shaders and first-person rig.
 import * as T from '../three.js';
 const V = T.Vector3,
@@ -370,7 +371,7 @@ varying vec3 bindPos,wp,nn;
 varying float part,occ;
 uniform sampler2D faceAtlas;
 uniform vec3 shirt;
-uniform float damage,mutant,variant,ally;
+uniform float damage,mutant,variant;
 void main(){
  vec3 u=bindPos;u.x=abs(u.x);
  vec2 aa=vec2(bindPos.x+bindPos.z*.46,u.y+u.z*.53)+variant*vec2(.343,.67);
@@ -471,22 +472,6 @@ void main(){
   c*=mix(vec3(1.),vec3(.54,.393,.298),decay);
   c+=.036*(pore.r-.5);
  }
- if(ally>.5){
-  if(part<.5){
-   c=vec3(.79,.53,.375)*(.77+.32*fiber.g);
-   if(u.y>1.59){
-    float hair=1.81-.07*step(u.z,.065)-.15*u.x+.011*dust.g;
-    c*=1.-.89*smoothstep(hair-.005,hair+.01,u.y);
-    c*=1.-front*(.56*(1.-smoothstep(.006,.019,eye))+.4*(1.-smoothstep(.003,.014,mouth)));
-   }
-  }
-  if(part>.5&&part<1.5&&u.y>1.04){
-    c=shirt*(.72+.42*fiber.g+.19*dust.r);
-    if(abs(u.y-1.27)<.029&&variant<1.5)c=vec3(.97,.91,.72);
-    if(variant>1.5&&variant<2.5 && abs(bindPos.x-.09)<.036 && abs(u.y-1.36)<.036 && (abs(u.y-1.36)<.011||abs(bindPos.x-.09)<.011))c=vec3(.8,.1,.07);
-   }
-  lightEye=0.;
- }
  vec3 left=normalize(vec3(-.63,.68,.42)),right=normalize(vec3(.71,.25,-.74));
  vec3 R=reflect(-v,n);
  vec3 light=vec3(.325,.345,.366)+vec3(.42,.57,.63)*max(0.,dot(n,left))+vec3(.81,.35,.13)*max(0.,dot(n,right));
@@ -497,8 +482,8 @@ void main(){
  col+=vec3(.59,.21,.075)*(edge*.52+pow(max(dot(R,right),0.),12.)*wet)*max(0.,n.x)*vis;
  col+=vec3(.93,.86,.65)*lightEye;
  if(mutant>.5&&part<.5)col+=vec3(.75,.095,.026)*smoothstep(.67,.78,dirt+.06*pore.r);
- col+=vec3(1.,.27,.08)*damage;
- col*=.43+.57*smoothstep(.016,.73,wp.y);
+ col=col*.84+vec3(.43,.075,.018)*damage;
+ col*=.44+.56*smoothstep(.016,.73,wp.y);
  gl_FragColor=vec4(azFog(col,wp-cameraPosition),1.);
 }`;
   const identity = new M(),
@@ -517,7 +502,7 @@ void main(){
           ...common,
           ...uniforms({
             bones,
-            ally: 0,
+
             jaw: 0,
             variant: i,
             shirt: rgb(fabrics[i % 6]),
@@ -564,7 +549,7 @@ void main(){
       fall = smooth(0, 0.51, down),
       bob = 0.031 * w * w,
       attack = sin(PI * swipe);
-    let limp = e.friendly ? 0 : sin(p * 0.5 + e.id) * 0.075;
+    let limp = sin(p * 0.5 + e.id) * 0.075;
     bend(0, -1, 0, 1, 0, 0, 0.122 * stride, 0.041 * w + limp * 0.22);
     bend(
       1,
@@ -572,7 +557,7 @@ void main(){
       0,
       1.113,
       0,
-      (e.friendly ? 0.055 : 0.266) + 0.063 * w + 0.24 * attack - hit * 0.42,
+      0.266 + 0.063 * w + 0.24 * attack - hit * 0.42,
       -0.235 * stride,
       0.047 * stride + limp * 0.62,
     );
@@ -582,7 +567,7 @@ void main(){
       0,
       1.579,
       0.017,
-      (e.friendly ? -0.06 : -0.238) + sin(p * 1.26) * 0.079,
+      -0.238 + sin(p * 1.26) * 0.079,
       0.114 * stride + 0.057 * sin(p * 0.64),
       0.108 * sin(p * 0.88 + e.id) + 0.04 + hit * 0.39,
     );
@@ -592,7 +577,7 @@ void main(){
         i = 9 + 3 * h,
         a = s * stride,
         t = s * w;
-      let reach = e.friendly ? -0.31 : 0.48 + 0.26 * sin(e.id * 2.8 + 2.35 * h) + 0.53 * attack;
+      let reach = 0.48 + 0.26 * sin(e.id * 2.8 + 2.35 * h) + 0.53 * attack;
       bend(
         k,
         1,
@@ -630,7 +615,7 @@ void main(){
     neck.matrix.multiplyMatrices(bones[1], fromJoint.makeTranslation(0, 1.109, 0.008));
     neck.matrixWorldNeedsUpdate = true;
     const dist = hypot(e.x - cam.position.x, e.z - cam.position.z);
-    neck.visible = e.friendly;
+
     e.skin.geometry = software ? far : dist < 5.66 ? human : dist < 13 ? medium : far;
     root.scale.set(e.scale * (0.946 + 0.052 * (e.id % 3)), e.scale, e.scale);
     root.position.set(e.x, (-0.039 + bob + 0.84 * sin(fall * 1.57) - 0.74 * fall * fall) * e.scale, e.z);
@@ -790,8 +775,8 @@ void main(){
   weaponRig.add(flashSprite);
 
   projectors[0].visible = true;
-  const pool = Array.from({ length: 25 }, (_, i) => actor(i + 1));
-  const teamColors = [0xdb5928, 0xdee4d5, 0x37759c];
+  const pool = Array.from({ length: 24 }, (_, i) => actor(i + 1));
+
   const special = {
     brute: 0x874021,
     spit: 0x83b645,
@@ -800,32 +785,12 @@ void main(){
     boss: 0x9e352a,
     crawl: 0x465f57,
   };
-  const dark = new T.MeshLambertMaterial({ color: 0x211b17 });
-  const patch = new T.SphereGeometry(1, 12, 9);
-  for (let i = 0; i < 3; i++) {
-    const e = pool[i];
-    e.friendly = true;
-    e.material.uniforms.ally.value = 1;
-    e.material.uniforms.shirt.value = rgb(teamColors[i]);
-    const pack = mesh(
-      new T.BoxGeometry(0.29, 0.37, 0.14),
-      new T.MeshLambertMaterial({ color: [0x715134, 0xab2922, 0x30434c][i] }),
-      e.neck,
-      0,
-      0.22,
-      -0.165,
-    );
-    pack.rotation.x = 0.08;
-    const hair = mesh(patch, dark, e.neck, 0, 0.69, 0.025);
-    hair.scale.set(0.11, 0.09, 0.125);
-    if (i === 1) mesh(patch, dark, e.neck, 0, 0.577, -0.106).scale.set(0.069, 0.16, 0.07);
-  }
   function show(game, moving, aiming) {
     const p = game.player,
       clock = game.time,
       step = p.phase,
-      walk = moving ? 1 : 0,
-      aim = aiming ? 1 : 0;
+      walk = p.pace,
+      aim = aiming;
     const kick = p.flash * 10,
       reloading = game.reloadTime,
       index = 0,
@@ -838,10 +803,10 @@ void main(){
     weaponRig.position.set(
       wx + 0.017 * walk * sin(step) + 0.048 * tilt,
       wy + 0.009 * walk * cos(step * 2) - 0.19 * drop - 0.067 * tilt + sin(clock * 2.6) * 0.003,
-      -0.553 + 0.116 * aim + kick * 0.064,
+      -0.553 + 0.116 * aim + kick * 0.097,
     );
     weaponRig.rotation.set(
-      0.084 - 0.086 * aim + kick * (0.061 + index * 0.04) - drop * 0.39 - 0.14 * tilt,
+      0.084 - 0.086 * aim + kick * 0.108 - drop * 0.39 - 0.14 * tilt,
       0.147 * (1 - aim) + drop * 0.45 + 0.28 * tilt,
       -0.042 * (1 - aim) + drop * 0.81 + 0.51 * tilt,
       'YXZ',
@@ -862,7 +827,7 @@ void main(){
 
     flashSprite.position.set(0, 0.012, -propMuzzle[index] - 0.015);
     flashSprite.visible = kick > 0.19;
-    flashSprite.scale.setScalar(kick * (index ? 0.86 : 0.54));
+    flashSprite.scale.setScalar(kick * 0.69);
     flashSprite.material.opacity = kick;
     handMat.uniforms.flash.value = kick;
 
@@ -871,22 +836,26 @@ void main(){
     common.clk.value = clock;
     stageLights.forEach((v) => (v.w = 0));
     stageLights[0].set(p.x, 1.54, p.z, kick * 2 + 0.24);
-    const bodies = [...game.allies, ...game.enemies];
+    const bodies = game.enemies
+      .filter((a) => Math.abs(a.z - p.z) < 88)
+      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
     for (let i = 0; i < pool.length; i++) {
       const e = pool[i],
         a = bodies[i];
       e.root.visible = !!a;
       if (!a) continue;
-      e.scale = a.type === 'boss' ? 1.92 : a.type === 'brute' ? 1.47 : i === 1 ? 0.91 : i === 2 ? 0.964 : 1;
+      e.scale = a.type === 'crawl' ? 1 : heightScale(a.type);
+      e.id = a.id;
+      e.material.uniforms.variant.value = a.id % 17;
       e.x = a.x;
       e.z = a.z;
       e.yaw = PI - a.yaw;
       e.phase = a.phase;
-      e.hit = i < 3 ? a.hurt : a.hit * 4;
-      e.down = a.hp ? 0 : i < 3 ? 0.54 : 1.9 - a.dead;
+      e.hit = a.hit * 3.6;
+      e.down = a.hp ? 0 : 1.9 - a.dead;
       e.swipe = a.swipe || 0;
       e.elite = a.type === 'boss' || a.type === 'brute';
-      if (i >= 3) e.material.uniforms.shirt.value = rgb(special[a.type] || fabrics[a.id % 6]);
+      e.material.uniforms.shirt.value = rgb(special[a.type] || fabrics[a.id % 6]);
       animate(e);
       if (a.type === 'crawl' && a.hp) {
         e.root.scale.y *= 0.44;
@@ -896,8 +865,7 @@ void main(){
         e.root.scale.x *= 1.35;
         e.root.scale.z *= 1.26;
       }
-      if (!a.hp && i >= 3) e.root.position.y -= Math.max(0, 0.6 - a.dead) * 1.2;
-      if (a.flash > 0) stageLights[i + 1].set(a.x, 1.4, a.z, a.flash * 12);
+      if (!a.hp) e.root.position.y -= Math.max(0, 0.6 - a.dead) * 1.2;
     }
   }
   return { show, haloTex, stageLights };

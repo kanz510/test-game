@@ -49,9 +49,9 @@ export class Software {
     this.depth.fill(0);
     const px = this.image.data;
     for (let i = 0; i < px.length; i += 4) {
-      px[i] = 85;
-      px[i + 1] = 110;
-      px[i + 2] = 125;
+      px[i] = 27;
+      px[i + 1] = 44;
+      px[i + 2] = 55;
       px[i + 3] = 255;
     }
   }
@@ -106,7 +106,7 @@ export class Software {
     const on = ids && uniforms.power.value;
     const tint = mat.color;
     const shirt = skin && uniforms.shirt.value;
-    const ally = skin && uniforms.ally.value;
+
     for (let i = 0; i < xyz.length / 3; i++) {
       const k = i * 3,
         v = verts[i] || (verts[i] = { x: 0, y: 0, z: 0, u: 0, v: 0, light: 1 });
@@ -163,9 +163,7 @@ export class Software {
               ? shirt
               : [0.21, 0.235, 0.24]
             : part === 0
-              ? ally
-                ? [0.75, 0.52, 0.37]
-                : [0.595, 0.463, 0.36]
+              ? [0.595, 0.463, 0.36]
               : [0.34, 0.26, 0.21];
         if (xyz[k + 1] < 0.18 || xyz[k + 1] > 1.81) col = [0.135, 0.12, 0.11];
         r = col[0] + uniforms.damage.value;
@@ -180,20 +178,34 @@ export class Software {
       if (ids) {
         const x = xyz[k] + world[12],
           z = xyz[k + 2] + world[14];
-        const ix = 4 * (clamp(Math.floor(z * 6), 383) * 384 + clamp(Math.floor(x * 6), 383));
-        const amb = 0.29 + on * 0.39;
+        const bounds = uniforms.bounds.value,
+          tex = uniforms.lightMap.value.image;
+        const ix =
+          4 *
+          (clamp(Math.floor(((z - bounds.y) * tex.height) / bounds.w), tex.height - 1) * tex.width +
+            clamp(Math.floor(((x - bounds.x) * tex.width) / bounds.z), tex.width - 1));
+        const amb = 0.14 + on * 0.14;
         const flash = 0.35 * uniforms.flash.value;
         if (id === -2 || id >= 16) shade = 1;
         else {
-          r *= amb + map[ix] * 0.004 * on + flash;
-          green *= amb + map[ix + 1] * 0.004 * on + flash;
-          blue *= amb + map[ix + 2] * 0.004 * on + flash;
+          r *= amb + map[ix] * 0.0055 * on + flash;
+          green *= amb + map[ix + 1] * 0.0055 * on + flash;
+          blue *= amb + map[ix + 2] * 0.0055 * on + flash;
         }
       }
       this.red = r * shade;
       this.green = green * shade;
       this.blue = blue * shade;
-      this.texture = id < 0 ? null : id < 16 ? surface : board;
+      this.texture =
+        id <= -20
+          ? sampleSource(uniforms.canopy.value)
+          : id <= -5
+            ? sampleSource(uniforms.fronts.value)
+            : id < 0
+              ? null
+              : id < 16
+                ? surface
+                : board;
       this.tile = id;
       this.torch = flashlight;
       if (a.z >= near && b.z >= near && c.z >= near) this.triangle(a, b, c);
@@ -238,8 +250,8 @@ export class Software {
       t = this.texture,
       tag = this.tile,
       sign = tag >= 16,
-      baseX = tag % 4,
-      baseY = Math.floor((sign ? tag - 16 : tag) / 4);
+      baseX = tag <= -5 ? (-5 - tag) % 3 : tag % 4,
+      baseY = tag <= -5 ? Math.floor((-5 - tag) / 3) : Math.floor((sign ? tag - 16 : tag) / 4);
     for (let y = y1; y <= y2; y++) {
       let u = da * (x1 - cx) + ea * (y - cy),
         v = db * (x1 - cx) + eb * (y - cy);
@@ -251,28 +263,40 @@ export class Software {
           mw = (1 - u - v) * zc,
           z = mu + mv + mw;
         if (depth[i] >= z) continue;
-        depth[i] = z;
+
         let r = 255,
           g = 255,
           bv = 255;
         if (t) {
           let s = (a.u * mu + b.u * mv + c.u * mw) / z,
             l = (a.v * mu + b.v * mv + c.v * mw) / z;
-          const tx = Math.floor((baseX + 0.018 + 0.964 * (s - Math.floor(s))) * t.w * 0.25);
-          const ty = Math.floor((baseY + 0.982 - 0.964 * (l - Math.floor(l))) * t.h * (sign ? 0.125 : 0.25));
+          const tx =
+            tag <= -20
+              ? Math.floor(s * t.w)
+              : Math.floor((baseX + 0.018 + 0.964 * (s - Math.floor(s))) * t.w * (tag <= -5 ? 1 / 3 : 0.25));
+          const ty =
+            tag <= -20
+              ? Math.floor((1 - l) * t.h)
+              : Math.floor(
+                  (baseY + 0.982 - 0.964 * (l - Math.floor(l))) *
+                    t.h *
+                    (tag <= -5 ? 1 / 3 : sign ? 0.125 : 0.25),
+                );
           const offset = 4 * (ty * t.w + tx);
           r = t.data[offset];
           g = t.data[offset + 1];
           bv = t.data[offset + 2];
+          if (tag <= -20 && (Math.min(r, g, bv) > 199 || t.data[offset + 3] < 100)) continue;
         }
+        depth[i] = z;
         const fog = Math.min(0.85, Math.max(0, 0.017 / z - 0.11));
         const illumination = this.torch
           ? Math.max(0, 1 - (((x - w * 0.5) ** 2 + (y - h * 0.5) ** 2) * 8) / (h * h)) * 0.67
           : 0;
         const fade = (1 - fog) * (1 + illumination);
-        out[4 * i] = r * this.red * fade + fog * 69;
-        out[4 * i + 1] = g * this.green * fade + fog * 87;
-        out[4 * i + 2] = bv * this.blue * fade + fog * 94;
+        out[4 * i] = r * this.red * fade + fog * 30;
+        out[4 * i + 1] = g * this.green * fade + fog * 50;
+        out[4 * i + 2] = bv * this.blue * fade + fog * 63;
       }
     }
   }

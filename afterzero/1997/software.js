@@ -28,7 +28,8 @@ function clipPoint(a, b) {
   };
 }
 export class Software {
-  constructor(canvas) {
+  constructor(canvas, daylight = false) {
+    this.daylight = daylight;
     this.software = true;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
@@ -49,9 +50,9 @@ export class Software {
     this.depth.fill(0);
     const px = this.image.data;
     for (let i = 0; i < px.length; i += 4) {
-      px[i] = 27;
-      px[i + 1] = 44;
-      px[i + 2] = 55;
+      px[i] = this.daylight ? 126 : 27;
+      px[i + 1] = this.daylight ? 185 : 44;
+      px[i + 2] = this.daylight ? 225 : 55;
       px[i + 3] = 255;
     }
   }
@@ -99,11 +100,12 @@ export class Software {
     const m = this.mv.elements,
       verts = this.verts;
     const joints = skin && uniforms.bones.value;
-    const map = ids ? uniforms.lightMap.value.image.data : null;
-    const surface = ids ? sampleSource(uniforms.surfaces.value) : null;
-    const board = ids ? sampleSource(uniforms.boards.value) : null;
-    const flashlight = ids && uniforms.torch.value;
-    const on = ids && uniforms.power.value;
+    const lit = ids && !this.daylight;
+    const map = lit ? uniforms.lightMap.value.image.data : null;
+    const surface = ids ? sampleSource(this.daylight ? uniforms.road.value : uniforms.surfaces.value) : null;
+    const board = ids ? sampleSource(this.daylight ? uniforms.details.value : uniforms.boards.value) : null;
+    const flashlight = lit && uniforms.torch.value;
+    const on = lit && uniforms.power.value;
     const tint = mat.color;
     const shirt = skin && uniforms.shirt.value;
 
@@ -175,7 +177,9 @@ export class Software {
         green = tint.g;
         blue = tint.b;
       }
-      if (ids) {
+      if (ids && this.daylight) {
+        shade = id >= 16 ? 1 : shade * 1.063 + 0.19 * uniforms.flash.value;
+      } else if (ids) {
         const x = xyz[k] + world[12],
           z = xyz[k + 2] + world[14];
         const bounds = uniforms.bounds.value,
@@ -204,7 +208,9 @@ export class Software {
             : id < 0
               ? null
               : id < 16
-                ? surface
+                ? this.daylight && id !== 0
+                  ? null
+                  : surface
                 : board;
       this.tile = id;
       this.torch = flashlight;
@@ -271,17 +277,28 @@ export class Software {
           let s = (a.u * mu + b.u * mv + c.u * mw) / z,
             l = (a.v * mu + b.v * mv + c.v * mw) / z;
           const tx =
-            tag <= -20
-              ? Math.floor(s * t.w)
-              : Math.floor((baseX + 0.018 + 0.964 * (s - Math.floor(s))) * t.w * (tag <= -5 ? 1 / 3 : 0.25));
+            this.daylight && tag === 0
+              ? Math.floor((s - Math.floor(s)) * t.w)
+              : tag <= -20
+                ? Math.floor(s * t.w)
+                : Math.floor(
+                    (baseX + 0.018 + 0.964 * (s - Math.floor(s))) * t.w * (tag <= -5 ? 1 / 3 : 0.25),
+                  );
           const ty =
-            tag <= -20
-              ? Math.floor((1 - l) * t.h)
-              : Math.floor(
-                  (baseY + 0.982 - 0.964 * (l - Math.floor(l))) *
-                    t.h *
-                    (tag <= -5 ? 1 / 3 : sign ? 0.125 : 0.25),
-                );
+            this.daylight && tag === 0
+              ? Math.floor((l - Math.floor(l)) * t.h)
+              : this.daylight && sign
+                ? Math.floor(
+                    (baseY < 3 ? baseY * 128 : 384 + (baseY - 3) * 512) +
+                      (0.984 - 0.968 * (l - Math.floor(l))) * (baseY < 3 ? 128 : 512),
+                  )
+                : tag <= -20
+                  ? Math.floor((1 - l) * t.h)
+                  : Math.floor(
+                      (baseY + 0.982 - 0.964 * (l - Math.floor(l))) *
+                        t.h *
+                        (tag <= -5 ? 1 / 3 : sign ? 0.125 : 0.25),
+                    );
           const offset = 4 * (ty * t.w + tx);
           r = t.data[offset];
           g = t.data[offset + 1];
@@ -289,14 +306,16 @@ export class Software {
           if (tag <= -20 && (Math.min(r, g, bv) > 199 || t.data[offset + 3] < 100)) continue;
         }
         depth[i] = z;
-        const fog = Math.min(0.85, Math.max(0, 0.017 / z - 0.11));
+        const fog = this.daylight
+          ? Math.min(0.75, Math.max(0, 0.0031 / z - 0.023))
+          : Math.min(0.85, Math.max(0, 0.017 / z - 0.11));
         const illumination = this.torch
           ? Math.max(0, 1 - (((x - w * 0.5) ** 2 + (y - h * 0.5) ** 2) * 8) / (h * h)) * 0.67
           : 0;
         const fade = (1 - fog) * (1 + illumination);
-        out[4 * i] = r * this.red * fade + fog * 30;
-        out[4 * i + 1] = g * this.green * fade + fog * 50;
-        out[4 * i + 2] = bv * this.blue * fade + fog * 63;
+        out[4 * i] = r * this.red * fade + fog * (this.daylight ? 159 : 30);
+        out[4 * i + 1] = g * this.green * fade + fog * (this.daylight ? 197 : 50);
+        out[4 * i + 2] = bv * this.blue * fade + fog * (this.daylight ? 216 : 63);
       }
     }
   }

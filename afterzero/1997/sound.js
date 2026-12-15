@@ -94,7 +94,7 @@ export function soundscape(caption) {
       buzz.connect(rotor).connect(master);
       buzz.start();
       const decode = async (path) => {
-        const res = await fetch(path);
+        const res = await fetch(new URL(path, import.meta.url));
         if (!res.ok) throw Error(path);
         return ctx.decodeAudioData(await res.arrayBuffer());
       };
@@ -201,7 +201,9 @@ export function soundscape(caption) {
         : 'tile'
       : game.level.id === 0 && p.z > 46
         ? 'steel'
-        : 'wet';
+        : game.level.dry
+          ? 'tile'
+          : 'wet';
     ambient.gain.setTargetAtTime(street ? 0.012 + game.level.rain * 0.021 : 0.007, ctx.currentTime, 0.36);
     rotor.gain.setTargetAtTime(
       game.level.id === 7 && game.step >= 3 && game.left < 17 ? 0.074 : 0,

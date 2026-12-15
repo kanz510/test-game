@@ -58,8 +58,9 @@ export function trace(game) {
   return best;
 }
 export class Campaign {
-  constructor(saved, emit = () => {}, rng = Math.random, modern = false) {
+  constructor(saved, emit = () => {}, rng = Math.random, modern = false, buildLevel = district) {
     this.modern = modern;
+    this.buildLevel = buildLevel;
     this.emit = emit;
     this.random = rng;
     this.time = saved.time;
@@ -82,7 +83,7 @@ export class Campaign {
     };
   }
   enter(id) {
-    this.level = district(id, this.random, this.modern);
+    this.level = this.buildLevel(id, this.random, this.modern);
     this.nav = new Paths(this.level);
     this.enemies = [];
     this.pools = [];
@@ -125,7 +126,7 @@ export class Campaign {
     this.kits = Math.max(id === 7 ? 2 : 1, this.kits);
     for (const e of this.level.threats) this.spawn(e, e.type, false);
     this.emit('enter', this.checkpoint());
-    this.emit('line', chapters[id][2]);
+    if (this.level.intro !== false) this.emit('line', chapters[id][2]);
   }
   get eyeHeight() {
     return 1.565 + this.player.pace * 0.019 * Math.sin(this.player.phase * 2);

@@ -1,0 +1,243 @@
+// Local metres. The origin is Hùng Vương × Lê Lợi. Looking south, +X is to the right.
+// Geometry from © OpenStreetMap contributors, ODbL 1.0. See credits.txt.
+import { Campaign, fresh } from '../1997/campaign.js?morning=1';
+import { atStreet } from '../1997/paths.js?hu97=1';
+import { streets } from '../1997/streets.js?hu97=1';
+
+export const line = streets.bridge.nodes;
+export const center = (z) => atStreet(line, z);
+export const south = line[2][1];
+export const north = line[0][1];
+export const span = (north - south) / 6;
+export const slope = 2.43 / 29.86;
+export const crossings = [
+  [-0.13, 24.6],
+  [-0.1, -25.35],
+  [-27.33, -2.23],
+  [29.86, 2.43],
+];
+export const morin = [
+  [9.06, -24.68],
+  [24.16, -7.93],
+  [71.72, -3.37],
+  [140.18, 3.2],
+];
+export const views = [
+  { name: 'Đầu cầu Bắc', x: 0.45, z: 450, yaw: 0, pitch: 0.035 },
+  { name: 'Giữa cầu', x: 3.72, z: 248.88, yaw: 1.04, pitch: -0.04 },
+  { name: 'Bờ Nam', x: 0.2, z: 56, yaw: 0.02, pitch: 0.058 },
+  { name: 'Ngã tư', x: -0.5, z: 9.2, yaw: 0.585, pitch: 0.18 },
+  { name: 'Nhìn về cầu', x: 1, z: -7, yaw: Math.PI + 0.03, pitch: 0.055 },
+];
+
+// Obstructions use the same dimensions and positions as the street meshes.
+export const parking = [
+  ['scooter', 1.66, 435, 0.18, 0xbe3322],
+  ['car', -1.51, 409, Math.PI - 0.051, 0xc5ccd0],
+  ['scooter', -1.84, 379, -0.31, 0x38514a],
+  ['car', 1.36, 321, -0.055, 0xd9c8a1],
+  ['scooter', -2.21, 291, 0.19, 0x934138],
+  ['scooter', 1.55, 250, -0.33, 0x254460],
+  ['car', -1.76, 198, Math.PI + 0.036, 0x258481],
+  ['scooter', -2.02, 156, -0.19, 0xefebe4],
+  ['scooter', 0.97, 97, -0.27, 0xb32214],
+  ['car', -1.98, 71, Math.PI - 0.024, 0xddd8cf],
+  ['scooter', 3.56, 29, 0.38, 0x273538],
+  ['scooter', -6.9, 18, -0.63, 0xb44333],
+  ['car', -19.7, -4.34, Math.PI / 2 - 0.11, 0x3a4750],
+  ['car', 34.6, 5.68, Math.PI / 2 - 0.07, 0xdfded8],
+  ['scooter', 7.55, -27.2, -0.41, 0xf5edd5],
+  ['scooter', 7.44, -30, -0.34, 0x862222],
+  ['car', -4.15, -36, Math.PI, 0x979d96],
+];
+export const signals = [
+  [7.35, 17.5, 0],
+  [-8.62, -16.7, Math.PI],
+  [-17, 6.85, -Math.PI / 2],
+  [19, -6.35, Math.PI / 2],
+];
+export const trees = [
+  [-10, 43, 15, 0],
+  [10.1, 46.2, 16, 1],
+  [-14.2, 28, 12, 1],
+  [12.6, 29.1, 12, 0],
+  [-25.1, 13.6, 13, 1],
+  [-38, 11, 12, 2],
+  [-52, 9.5, 11, 0],
+  [23.8, 16.1, 12, 1],
+  [36.3, 16.85, 13, 0],
+  [47.1, 18.2, 14, 1],
+  [56.8, 18, 12, 2],
+  [-26, -15.4, 11, 1],
+  [-34.1, -16.5, 12, 0],
+  [-46, -18.3, 14, 2],
+  [-57, -19.1, 10, 1],
+  [34.5, -6.25, 9, 1],
+  [51, -4.47, 10.1, 2],
+  [63.5, -3.6, 9, 0],
+  [-10.1, -24.4, 11, 1],
+  [-10.4, -35.6, 9, 2],
+  [-10.36, -49, 11, 0],
+  [8, -39.8, 9, 1],
+];
+function layout(explore) {
+  const floors = [],
+    solids = [];
+  function rect(name, x, z, w, d) {
+    floors.push({ x, z, w, d, tile: 4, outdoor: true, name });
+  }
+  // Follow the two slightly different bearings of the deck on each side of mid-river.
+  floors.push({
+    name: 'Cầu Trường Tiền',
+    x: -5.6,
+    w: 9.83,
+    z: south,
+    d: north - south,
+    road: line,
+    tile: 4,
+    outdoor: true,
+  });
+  rect('Bờ Bắc', -7, north, 14, 6);
+  rect('Đầu cầu phía Nam', -5.35, 21, 10.44, south - 21 + 0.12);
+  rect('Công viên ven sông', -53, 13, 107, 22);
+  rect('Lê Lợi • Hùng Vương', -20, -13, 40, 28);
+  rect('Đường Hùng Vương', -9.5, -51, 18.2, 39);
+  rect('Khách sạn Morin', 8.4, -21.9, 4.6, 11.2);
+  rect('Khách sạn Morin', 12.5, -16.4, 5.4, 6.5);
+  rect('Đường Lê Lợi', -54, -14.8, 43, 29.8);
+  rect('Đường Lê Lợi', 17, -8.1, 37, 24);
+  const solid = (x, z, w, d, h) => solids.push({ x, z, w, d, h });
+  for (let i = 0; i < 24; i++) {
+    const z = south + ((i + 0.5) * span) / 4;
+    for (let side of [-1, 1]) solid(center(z) + side * 3.11, z, 0.38, span / 4 + 0.02, 1.02);
+  }
+  for (const [type, x, z, a] of parking) {
+    const car = type === 'car',
+      w = car ? 1.82 : 0.71,
+      d = car ? 4.31 : 1.82;
+    solid(
+      x,
+      z,
+      Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * d,
+      Math.abs(Math.cos(a)) * d + Math.abs(Math.sin(a)) * w,
+      car ? 1.47 : 1.15,
+    );
+  }
+  for (const side of [-1, 1])
+    for (let i = 0; i < 6; i++) {
+      const x = side * (19.75 + i * 7.65);
+      solid(x, 13.75 + slope * x, 7.66, 1.75, 0.62);
+    }
+  for (const [x, z] of [...signals, ...trees]) solid(x, z, 0.48, 0.48, 4);
+  // The diagonal corner of Morin, then the rounded curb in front of it.
+  for (let i = 0; i < 17; i++) solid(9 + i, -24.4 + i * 1.1, 1.06, 0.91, 18);
+  for (let i = 0; i < 10; i++) solid(11.3 + i * 0.82, -16.55 + i * 0.9, 0.98, 0.99, 0.52);
+  const goals = explore
+    ? []
+    : [
+        { x: -0.22, z: 376, title: 'Qua nhịp cầu đầu tiên' },
+        { x: 0.05, z: 248.88, title: 'Tới giữa cầu' },
+        {
+          x: 0.26,
+          z: 155,
+          title: 'Lấy tiếp tế bên xe máy',
+          action: 'Lấy tiếp tế',
+          effect: 'search',
+          line: 'alarm',
+        },
+        { x: -0.13, z: 24.6, title: 'Vượt qua đầu cầu phía Nam' },
+        { x: 4.05, z: -1.5, title: 'Đến ngã tư Lê Lợi – Hùng Vương', action: 'Hoàn thành', effect: 'finish' },
+      ];
+  const threats = explore
+    ? []
+    : [
+        [0.19, 432],
+        [-1.32, 419],
+        [1.47, 392, 'runner'],
+        [-1.7, 361],
+        [1.31, 345],
+        [-1.2, 325, 'runner'],
+        [0.37, 305],
+        [-1.3, 280, 'grab'],
+        [0.28, 264],
+        [-1.59, 236],
+        [0.56, 205, 'runner'],
+        [0.21, 179],
+        [-0.75, 141],
+        [0.94, 128, 'runner'],
+        [-1.35, 106],
+        [0.42, 90],
+        [-0.63, 64, 'runner'],
+        [1.7, 46],
+        [-5.3, 22],
+        [-13.2, 6, 'runner'],
+        [11.1, 4],
+        [-1, -14],
+        [1, -27, 'runner'],
+      ].map(([x, z, type = 'walker']) => ({ x, z, type }));
+  const vents = [];
+  for (let z = 54; z < 455; z += 14)
+    vents.push({ x: center(z) + 1.45 * (z === 96 || z === 320 ? -1 : vents.length % 2 ? 1 : -1), z });
+  for (const [x, z] of [
+    [-23, 15.4],
+    [19, 22],
+    [-4, -25],
+    [32, 1],
+    [-29, -6],
+  ])
+    vents.push({ x, z });
+  const loot = explore
+    ? []
+    : [
+        [-1.45, 365, 'ammo'],
+        [1.36, 304, 'med'],
+        [-1.77, 235, 'ammo'],
+        [1.35, 174, 'med'],
+        [0.53, 57, 'ammo'],
+      ].map(([x, z, type = 'walker']) => ({ x, z, type }));
+  return {
+    id: 0,
+    route: streets.bridge,
+    floors,
+    solids,
+    threats,
+    vents,
+    loot,
+    goals,
+    triggers: explore
+      ? []
+      : [
+          { x: 0, z: 251, r: 6, line: 'behind', ambush: 4 },
+          { x: -0.5, z: 34, r: 7, line: 'sirens', ambush: 5 },
+        ],
+    start: explore ? views[2] : views[0],
+    rain: 0,
+    dry: true,
+    intro: false,
+  };
+}
+
+export class Crossing extends Campaign {
+  constructor(explore, emit, random = Math.random) {
+    super(fresh(), emit, random, false, () => layout(explore));
+    this.pitch = this.level.start.pitch;
+    this.explore = explore;
+  }
+
+  get area() {
+    const { x, z } = this.player;
+    if (z <= 21 && z >= -15 && Math.abs(x) < 12) return 'Lê Lợi • Hùng Vương';
+    if (z < 22 && z > -15 && Math.abs(z - x * slope) < 9) return 'Đường Lê Lợi';
+    if (z > 21 && z < south && Math.abs(x) < 5.25) return 'Đầu cầu phía Nam';
+    return super.area;
+  }
+  direct(dt) {
+    if (!this.explore) super.direct(dt);
+  }
+  visit(index) {
+    if (!this.explore || !views[index]) return;
+    const { x, z, yaw, pitch } = views[index];
+    Object.assign(this.player, { x, z, yaw, vx: 0, vz: 0, pace: 0 });
+    this.pitch = pitch;
+  }
+}

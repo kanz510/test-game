@@ -1,0 +1,312 @@
+@import url('../1997/screen.css?hu97=2');
+:root {
+  --accent: #ffc258;
+  --edge: max(4vw, calc(env(safe-area-inset-left) + 1.8vw));
+  --right: max(3.4vw, calc(env(safe-area-inset-right) + 1.5vw));
+  --left: max(6.55vw, calc(env(safe-area-inset-left) + 2.9vw));
+  --bt: max(4vh, env(safe-area-inset-bottom));
+}
+#home {
+  background:
+    linear-gradient(90deg, #08100ff2 0%, #08120ed1 18%, #0a16128c 38%, #06110c14 68%, transparent),
+    linear-gradient(0deg, #040908b8, transparent 23%, transparent 80%, #030e0d49),
+    url('morning.webp') 62% 48% / cover;
+}
+#brand {
+  position: absolute;
+  left: var(--left);
+  top: 6.6vh;
+  display: flex;
+  align-items: center;
+  color: #fffdf5;
+  font:
+    clamp(21px, min(3vw, 6.2vh), 52px) / 1 az,
+    sans-serif;
+  letter-spacing: -0.012em;
+  text-shadow: 0 0.06em 0.1em #0006;
+}
+#brand span {
+  color: var(--accent);
+}
+#brand b {
+  width: 0.23em;
+  height: 0.72em;
+  transform: skew(-19deg);
+  background: var(--accent);
+  box-shadow: 0.31em 0 var(--accent);
+  margin: 0 0.73em 0 0.15em;
+}
+#intro {
+  left: var(--left);
+  top: 50.6%;
+  padding: 0;
+}
+#intro .edition {
+  color: #ffcb69;
+  font-size: clamp(15px, min(2.25vw, 4.65vh), 32px);
+  gap: 0.68em;
+  letter-spacing: 0.165em;
+}
+#intro .edition span {
+  color: #f1f1e6;
+  font-size: 0.86em;
+  letter-spacing: 0.22em;
+  border-left: 1.5px solid #f8f3d881;
+  padding-left: 0.85em;
+  line-height: 0.95;
+}
+h1 {
+  font-size: clamp(52px, min(9.29vw, 19.5vh), 191px);
+  margin: 0.028em 0 0.077em -0.019em;
+  line-height: 1.12;
+  letter-spacing: -0.016em;
+}
+@supports (background-clip: text) {
+  h1 {
+    background-image: linear-gradient(#fffdefef, #f9f7e5c9), url(../grit.jpg);
+  }
+}
+.chapter {
+  font:
+    clamp(13px, min(1.82vw, 4vh), 26px) / 1.25 -apple-system,
+    BlinkMacSystemFont,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.008em;
+  gap: 0.44em;
+  color: #fff9eb;
+  text-shadow: 0 1px 5px #000;
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 1.12em;
+  height: 1.12em;
+  pointer-events: none;
+}
+.chapter svg {
+  stroke: var(--accent);
+  width: 1.24em;
+  height: 1.24em;
+}
+.menu {
+  margin-top: 6.6vh;
+  align-items: stretch;
+  gap: 1.45vw;
+}
+.menu button,
+#guide,
+#right #places {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.58em;
+}
+.menu button {
+  border-radius: 4px;
+  letter-spacing: 0.045em;
+  padding: 0.6em 1.22em;
+  min-width: 15.8vw;
+  min-height: max(46px, 11.76vh);
+  font-size: clamp(18px, min(2.35vw, 5.25vh), 37px);
+}
+#start {
+  min-width: 17.95vw;
+  gap: 1em;
+}
+.gold {
+  background: linear-gradient(100deg, #ffce67, #ffac37);
+  color: #141c1c;
+  border-color: #f7b745;
+}
+#walk {
+  background: #0a17198f;
+  border-color: #ffeec591;
+  color: #fffdf6;
+}
+#walk svg {
+  color: #ffd792;
+}
+.menu button:active,
+#right #places:active {
+  filter: brightness(0.83);
+}
+#guide {
+  position: absolute;
+  left: var(--left);
+  bottom: var(--bt);
+  border: 0;
+  padding: 0;
+  background: none;
+  font-size: clamp(15px, min(1.93vw, 4.48vh), 25px);
+  color: #faf2de;
+}
+#guide svg {
+  width: 1.45em;
+  height: 1.45em;
+  stroke-width: 1.7;
+}
+#status {
+  margin-top: 1vh;
+  position: absolute;
+  font: 16px az;
+}
+#source {
+  bottom: calc(var(--bt) + 4px);
+}
+#options {
+  top: 5vh;
+}
+#options button,
+#right button {
+  background: #081619ab;
+  border-color: #ffeac985;
+}
+#vignette {
+  background: radial-gradient(ellipse farthest-corner at center, transparent 54%, #00151e14 80%, #02111c5c);
+}
+#right {
+  align-items: center;
+}
+#right #places {
+  width: auto;
+  padding: 0 0.8em;
+  font-size: clamp(15px, min(1.9vw, 4vh), 26px);
+  border-radius: 2em;
+  gap: 0.34em;
+}
+#places canvas {
+  width: 1.17em;
+}
+#rate {
+  border-radius: 3px;
+  color: #eefbe4;
+  font: clamp(12px, 1.45vw, 20px) az;
+  letter-spacing: 0.03em;
+  background: #0411119e;
+  padding: 0.3em 0.55em;
+}
+#game:not(.walk) #places,
+#game:not(.walk) #clean,
+#game.walk
+  :is(
+    #wound,
+    #objective,
+    #compass,
+    #sight,
+    #waypoint,
+    #labels,
+    #ammo,
+    #health,
+    #heal,
+    #aim,
+    #fire,
+    #shove,
+    #reload,
+    #use,
+    #subtitle
+  ),
+#game.clean :is(#joystick, #top, #pause, #places, #rate, #tip, #vignette) {
+  display: none;
+}
+#game.walk #look {
+  cursor: grab;
+}
+#game.walk #look:active {
+  cursor: grabbing;
+}
+#game.walk #top {
+  left: var(--edge);
+  transform: none;
+  padding: 0.49em 0.89em;
+  background: #07181999;
+  border-left: 3px solid var(--accent);
+  top: 4.45vh;
+}
+#game.walk #area {
+  font-size: clamp(14px, 1.73vw, 24px);
+  letter-spacing: 0.075em;
+  color: white;
+}
+#game.walk #joystick {
+  bottom: calc(var(--bt) + 4.5vh);
+}
+#game.clean #clean {
+  opacity: 0.27;
+}
+#actions.stops {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+#actions.stops button {
+  padding: 0.5em;
+}
+#panel {
+  background: #061111cd;
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+#prefs label {
+  font-size: clamp(14px, min(2.1vw, 4.4vh), 20px);
+  padding: 0.31em 0;
+}
+.dialog,
+.dialog *:not(input, select, button) {
+  touch-action: pan-y;
+}
+@media (orientation: portrait) {
+  #rotate {
+    background:
+      linear-gradient(to bottom, #09161a44, #061619e8),
+      url(morning.webp) 77% center/cover;
+    letter-spacing: 0.02em;
+  }
+}
+@media (max-height: 385px) {
+  #brand {
+    top: 5vh;
+  }
+  #intro {
+    top: 49%;
+  }
+  .menu {
+    margin-top: 5vh;
+  }
+  #guide {
+    bottom: 1vh;
+  }
+  .dialog {
+    width: 80vw;
+  }
+  #actions button {
+    padding: 0.45em 0.7em;
+  }
+  #actions {
+    margin-top: 1.6vh;
+  }
+}
+@media (max-width: 660px) {
+  #intro .edition {
+    font-size: 14px;
+  }
+  #guide {
+    font-size: 14px;
+  }
+  #source {
+    font-size: 10px;
+  }
+  #game.walk #area {
+    font-size: 13px;
+  }
+  #game.walk #rate {
+    position: absolute;
+    top: 112%;
+    right: 0;
+  }
+  .menu button {
+    padding: 0.48em 0.82em;
+  }
+}

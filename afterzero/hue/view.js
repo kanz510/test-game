@@ -1,0 +1,225 @@
+import * as T from '../three.js';
+import { buildBatch } from '../1997/scenery.js?hu97=1';
+import { createCast } from '../1997/cast.js?morning=1';
+import { impacts } from '../1997/impacts.js?hu97=1';
+import { limit } from '../1997/campaign.js?morning=1';
+import { bridge, bridgeEnds } from './bridge.js';
+import { banks, traffic } from './banks.js';
+import { hotel, city } from './morin.js';
+import { streetscape } from './street.js';
+import { daylight, river } from './materials.js';
+import { bakeSun } from './sun.js';
+
+export async function loadArt(progress) {
+  const loader = new T.TextureLoader();
+  const urls = {
+    grit: '../grit.jpg',
+    streetMap: '../street6.jpg',
+    weave: '../weave6.jpg',
+    faceAtlas: '../face6.jpg',
+    canopy: '../1997/canopy.webp',
+    skyMap: 'sky.webp',
+    road: 'road.webp',
+    grain: 'grain.webp',
+    file: '../mesh.bin',
+    propFile: '../props-202612145.bin',
+    aoFile: '../bake6.bin',
+    details: '../detail6.bin',
+  };
+  let count = 0;
+  return Object.fromEntries(
+    await Promise.all(
+      Object.entries(urls).map(async ([name, url]) => {
+        let data;
+        if (url.endsWith('.bin')) {
+          const r = await fetch(url);
+          if (!r.ok) throw Error('Thiếu dữ liệu ' + name);
+          data = await r.arrayBuffer();
+        } else data = await loader.loadAsync(url);
+        progress(++count / Object.keys(urls).length);
+        return [name, data];
+      }),
+    ),
+  );
+}
+function supply(material, med) {
+  const { box, end } = buildBatch(material);
+  box(0, 0.186, 0, 0.651, 0.339, 0.446, med ? 0xc94025 : 0x475f46);
+  box(0, 0.35, 0, 0.675, 0.062, 0.469, med ? 0x972c19 : 0x2a4534);
+  for (let i of [-1, 1]) box(i * 0.222, 0.212, 0, 0.046, 0.366, 0.48, 0xe7b47a);
+  if (med) {
+    box(0, 0.385, 0, 0.277, 0.023, 0.097, 0xffefda);
+    box(0, 0.385, 0, 0.097, 0.023, 0.277, 0xffefda);
+  }
+  return end();
+}
+function silhouettes(scene) {
+  const mesh = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `varying vec2 co;void main(){co=uv-.5;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 co;void main(){gl_FragColor=vec4(.023,.039,.066,.54*(1.-smoothstep(.086,.506,length(co))));}`,
+    }),
+    48,
+  );
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  const m = new T.Matrix4(),
+    scale = new T.Vector3();
+  return (enemies) => {
+    mesh.count = 0;
+    for (const e of enemies) {
+      if (mesh.count >= 48) break;
+      mesh.setMatrixAt(mesh.count++, m.makeScale(1.3, 1, 1.04).setPosition(e.x, 0.035, e.z));
+      m.makeRotationY(0.508)
+        .scale(scale.set(e.hp ? 2.3 : 1.61, 1, 0.775))
+        .setPosition(e.x + (e.hp ? 0.63 : 0), 0.038, e.z - (e.hp ? 0.36 : 0));
+      mesh.setMatrixAt(mesh.count++, m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+}
+function group(stage, material, draw) {
+  const b = buildBatch(material, true);
+  draw(b);
+  const meshes = b.end();
+  stage.add(meshes);
+  return meshes;
+}
+
+export function gameView(renderer, assets, level, compact = false) {
+  const empty = new T.Scene(),
+    scene = new T.Scene(),
+    stage = new T.Scene(),
+    hands = new T.Scene();
+  const cam = new T.PerspectiveCamera(60, 2, 0.072, 875);
+  const eye = new T.PerspectiveCamera(63, 2, 0.018, 4);
+  const mirror = new T.PerspectiveCamera();
+  const reflection = new T.WebGLRenderTarget(416, 214);
+  for (const t of [assets.grit, assets.weave, assets.streetMap, assets.grain, assets.road])
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+  assets.road.anisotropy = 4;
+  assets.skyMap.wrapS = T.RepeatWrapping;
+  const { mat, sky, uniforms } = daylight(assets, level);
+  const spans = bridge(mat, stage);
+  group(stage, mat, bridgeEnds);
+  group(stage, mat, streetscape);
+  group(stage, mat, hotel);
+  group(stage, mat, city);
+  group(stage, mat, banks);
+  if (!renderer.software) uniforms.sunlight.value = bakeSun(renderer, stage, assets.canopy, compact);
+  const water = river(assets),
+    flow = water.material.uniforms;
+  if (renderer.software) {
+    const flat = new T.Mesh(
+      new T.PlaneGeometry(1270, 410).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ color: 0x7fb6ba, side: T.DoubleSide }),
+    );
+    flat.position.set(0, -4.71, 251);
+    scene.add(stage, flat);
+  } else scene.add(stage, sky, water);
+  const wildlife = traffic(scene, mat);
+  const cast = createCast(scene, cam, hands, assets, !!renderer.software, true);
+  const splatter = impacts(scene, !!renderer.software),
+    shadows = renderer.software ? () => {} : silhouettes(scene);
+  const supplies = { med: supply(mat, true), ammo: supply(mat, false) };
+  const cache = [];
+  const glow = new T.SpriteMaterial({
+    map: cast.haloTex,
+    opacity: 0.72,
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    color: 0xfac948,
+  });
+  let quality = 1,
+    zoom = 0,
+    previous = 0,
+    frame = 0;
+  function resize(w, h, setting = 1, scale = 1) {
+    quality = renderer.software ? 0 : setting;
+    const budget = [590000, 1120000, 1760000][setting];
+    const native = Math.min(globalThis.devicePixelRatio || 1, Math.sqrt(budget / (w * h))) * scale;
+    const width = Math.floor(w * native),
+      height = Math.floor(h * native);
+    renderer.setSize(width, height, false);
+    flow.screen.value.set(width, height);
+    eye.aspect = cam.aspect = w / h;
+    const refWidth = setting === 2 ? 580 : 384;
+    reflection.setSize(refWidth, Math.ceil((refWidth * h) / w));
+    eye.updateProjectionMatrix();
+    cam.updateProjectionMatrix();
+    frame = 0;
+  }
+  function render(game) {
+    const p = game.player;
+    const dt = limit(game.time - previous, 0, 0.1);
+    previous = game.time;
+    zoom += ((game.aiming ? 1 : 0) - zoom) * (1 - Math.exp(-18 * dt));
+    spans(p.z, quality === 0, renderer.software);
+    cast.show(game, !game.explore && p.pace > 0.1, game.explore ? 0 : zoom);
+    shadows(game.enemies);
+    splatter(game);
+    const available = game.level.loot;
+    for (let i = 0; i < Math.max(cache.length, available.length); i++) {
+      const item = available[i];
+      if (!cache[i]) {
+        const marker = new T.Sprite(glow);
+        const model = supplies[item.type].clone();
+        model.add(marker);
+        cache.push(model);
+        scene.add(model);
+      }
+      const model = cache[i];
+      model.visible = !!item && !item.used && Math.abs(item.z - p.z) < 60;
+      if (model.visible) {
+        model.position.set(item.x, 0.03, item.z);
+        model.children[0].position.y = 0.51 + 0.084 * Math.sin(game.time * 2.65);
+      }
+    }
+    cam.position.set(p.x, game.eyeHeight + (game.explore ? 0.055 : 0), p.z);
+    cam.rotation.set(
+      game.pitch + p.kick,
+      -p.yaw,
+      p.hurt * 0.128 + p.pace * 0.005 * Math.cos(p.phase) + p.kick * 0.23 * Math.sin(game.ammo * 8),
+      'YXZ',
+    );
+    cam.fov = 60 - 17 * zoom;
+    cam.updateProjectionMatrix();
+    eye.fov = 63 - 8 * zoom;
+    eye.updateProjectionMatrix();
+    uniforms.flash.value = p.flash * 9;
+    flow.clock.value = game.time;
+    wildlife(game.time);
+    renderer.autoClear = false;
+    // Refresh a small river reflection only when the water is likely to be visible.
+    const riverView =
+      quality > 0 &&
+      p.z > 41 &&
+      (Math.abs(Math.sin(p.yaw)) > 0.37 || Math.abs(p.x) > 2.45 || game.pitch < -0.27);
+    if (riverView && (!flow.useMirror.value || frame % 3 === 0)) {
+      mirror.copy(cam);
+      mirror.position.y = -9.42 - cam.position.y;
+      mirror.rotation.x *= -1;
+      mirror.rotation.z *= -1;
+      water.visible = false;
+      renderer.setRenderTarget(reflection);
+      renderer.clear();
+      renderer.render(scene, mirror);
+      renderer.setRenderTarget(null);
+      water.visible = true;
+    }
+    flow.useMirror.value = riverView ? 1 : 0;
+    flow.mirror.value = reflection.texture;
+    renderer.clear();
+    renderer.render(scene, cam);
+    if (!game.explore || renderer.software) {
+      renderer.clearDepth();
+      renderer.render(game.explore ? empty : hands, eye);
+    }
+    frame++;
+  }
+  return { cam, resize, render };
+}

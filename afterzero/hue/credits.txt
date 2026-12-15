@@ -1,0 +1,18 @@
+AFTERZERO • TRƯỜNG TIỀN
+Bản chơi thử Huế ban ngày
+
+Đoạn cầu Trường Tiền đến ngã tư Lê Lợi – Hùng Vương được phỏng dựng trong không gian 3D. Tim đường, vị trí ngã tư, vạch qua đường và các mốc mặt tiền chính dựa trên bản đồ hiện đại. Hình khối và kích thước chi tiết, biển hiệu, cây, xe và ánh sáng được ước lượng từ ảnh tham khảo. Các chướng ngại, sự kiện và nhân vật trong game là hư cấu.
+
+Bản đồ
+© OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Dữ liệu bản đồ đã chuyển sang hệ tọa độ cục bộ theo mét được phát hành dưới cùng giấy phép tại ../1997/streets.js và route.js.
+
+Đồ họa và âm thanh
+Three.js, Barlow Condensed, mô hình và chuyển động nhân vật của Afterzero. Xem ../CREDITS.txt và ../1997/credits.txt để biết tác giả và giấy phép tài nguyên dùng chung (gồm hiệu ứng âm thanh CC0 và giọng nói Piper VAIS 1000, CC BY 4.0).
+Hình nền menu và tán cây được tạo với OpenAI Image Generation. Cảnh trong game được vẽ theo thời gian thực.
+Ảnh bầu trời và bề mặt đường từ Poly Haven (CC0 1.0), đã chuyển đổi cho game.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/a/asphalt_04
+https://creativecommons.org/publicdomain/zero/1.0/

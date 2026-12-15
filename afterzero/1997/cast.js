@@ -51,7 +51,7 @@ function geom(attrs, ix) {
   return g;
 }
 
-export function createCast(scene, cam, hands, assets, software) {
+export function createCast(scene, cam, hands, assets, software, daylight = false) {
   const { grit, streetMap, weave, faceAtlas, file, propFile, details, aoFile } = assets;
   const models = readModels(file),
     props = readModels(propFile);
@@ -79,6 +79,7 @@ export function createCast(scene, cam, hands, assets, software) {
 
   const common = uniforms({ grit, streetMap, weave, faceAtlas, clk: 0, lights: stageLights });
   const fogCode = `
+${daylight ? '#define SUNNY' : ''}
 uniform sampler2D grit,streetMap,weave;
 uniform vec4 lights[6];
 uniform float clk;
@@ -91,6 +92,9 @@ vec3 fogCol(vec3 d){
 }
 vec3 azFog(vec3 color,vec3 delta){
  float distanceTo=length(delta);
+ #ifdef SUNNY
+ return mix(color,vec3(.765,.834,.865),1.-exp(-distanceTo*.004));
+ #endif
  return mix(color,fogCol(delta),1.-exp(-max(0.,distanceTo-3.)*.0168));
 }
 vec3 flashes(vec3 wp, vec3 n){
@@ -188,6 +192,7 @@ vec3 flashes(vec3 wp, vec3 n){
   c+=vec3(.086,.102,.117)*bevel*steel*(.28+.69*rough);
   c+=vec3(.104,.14,.163)*rim*(.32+.68*steel);
   c+=vec3(1.,.52,.18)*flash*(.27+max(0.,-n.z))*(.32+alb);
+  ${daylight ? 'c=c*1.15+alb*(vec3(.15,.19,.22)+max(0.,dot(n,soft))*.32);' : ''}
   gl_FragColor=vec4(c*ao,1.);
  }`,
   });
@@ -482,6 +487,9 @@ void main(){
  col+=vec3(.59,.21,.075)*(edge*.52+pow(max(dot(R,right),0.),12.)*wet)*max(0.,n.x)*vis;
  col+=vec3(.93,.86,.65)*lightEye;
  if(mutant>.5&&part<.5)col+=vec3(.75,.095,.026)*smoothstep(.67,.78,dirt+.06*pore.r);
+ #ifdef SUNNY
+ col=col*1.05+c*(vec3(.24,.31,.36)+max(0.,dot(n,left))*.54)*vis;
+ #endif
  col=col*.84+vec3(.43,.075,.018)*damage;
  col*=.44+.56*smoothstep(.016,.73,wp.y);
  gl_FragColor=vec4(azFog(col,wp-cameraPosition),1.);

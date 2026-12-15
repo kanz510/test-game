@@ -349,7 +349,7 @@ vec3 flashes(vec3 wp, vec3 n){
   const dressed = tailoredBody && simplify(tailoredBody, 0.0075);
   const nearby = tailoredBody && simplify(tailoredBody, 0.021);
   const skinVS = `
-uniform float jaw,variant;
+uniform float jaw,variant,tailored;
 attribute vec4 skin;
 attribute float occlusion;
 uniform mat4 bones[15];
@@ -360,6 +360,18 @@ void main(){
  mat4 obj=modelMatrix*bone;
  bindPos=position;part=skin.w;occ=occlusion/255.;
  vec3 sculpt=position;
+ if(tailored>1.5){
+  float sleeve=1.-smoothstep(.21,.31,abs(position.x));
+  float mid=smoothstep(.8,1.1,position.y)*(1.-smoothstep(1.41,1.57,position.y));
+  sculpt.x*=1.-.09*mid*sleeve;
+  sculpt.z*=1.-.12*mid*sleeve;
+  if(part>5.5&&part<6.5){
+   float fringe=smoothstep(.074,.151,position.z)*smoothstep(1.772,1.843,position.y);
+   sculpt.x-=.042*fringe;
+   sculpt.y-=.057*fringe*smoothstep(-.01,.067,-position.x);
+   sculpt.z+=.035*fringe;
+  }
+ }
  float skull=smoothstep(1.595,1.674,position.y);
  sculpt.x*=1.+.104*skull*sin(variant*2.07);
  sculpt.y+=skull*(position.y-1.73)*.081*cos(variant*1.72);
@@ -451,7 +463,20 @@ void main(){
   if(tailored>.5 && cut>.5){
    float pattern=mod(variant,3.);
    vec2 weaveUV=vec2(bindPos.x+.24*u.z,u.y)+.011*(dust.xy-.5);
-   if(pattern<.5){
+   if(tailored>1.5){
+    float y=weaveUV.y+.025*sin(weaveUV.x*16.);
+    c=shirt*(.82+.12*sin(weaveUV.x*68.+y*4.)+.055*sin(y*93.));
+    if(u.x>.267)c*=.66;
+    if(u.z>.055){
+     float placket=abs(bindPos.x-.006*sin(y*17.));
+     c*=.47+.53*smoothstep(.001,.005,abs(placket-.012));
+     float button=length(vec2(placket,(fract(y*13.)-.5)/13.));
+     c=mix(c,vec3(.69,.625,.48),1.-smoothstep(.004,.006,button));
+     float pocket=max(abs(bindPos.x+.095)-.047,abs(y-1.34)-.052);
+     c*=.42+.58*smoothstep(.001,.004,abs(pocket));
+     if(pocket<0.&&y>1.37)c*=.7;
+    }
+   }else if(pattern<.5){
     vec2 plaid=abs(fract(weaveUV*13.)-.5);
     c*=.72+.28*smoothstep(.12,.22,min(plaid.x,plaid.y));
     c=mix(c,vec3(.72,.64,.48),.4*(1.-smoothstep(.02,.06,min(plaid.x,plaid.y))));
@@ -671,8 +696,10 @@ void main(){
     neck.matrixWorldNeedsUpdate = true;
     const dist = hypot(e.x - cam.position.x, e.z - cam.position.z);
 
-    const upgraded = dressed && !e.original;
-    e.material.uniforms.tailored.value = upgraded ? 1 : 0;
+    const upgraded = dressed;
+    const civilian = !e.original && upgraded && !e.elite && e.id % 3 === 1;
+    e.material.uniforms.tailored.value = civilian ? 2 : upgraded ? 1 : 0;
+    if (civilian) e.material.uniforms.shirt.value = rgb(0x3a6e6a);
     e.skin.geometry = software
       ? far
       : dist < 5.66

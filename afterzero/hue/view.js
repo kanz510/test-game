@@ -1,6 +1,6 @@
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=8';
+import { createCast } from '../1997/cast.js?day=9';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -9,8 +9,8 @@ import { banks, traffic } from './banks.js?day=5';
 import { hotel, city, hotelDoors } from './morin.js?day=5';
 import { streetscape } from './street.js?day=5';
 import { breeze } from './wind.js?day=5';
-import { parkedVehicles } from './vehicles.js?day=8';
-import { daylight, river } from './materials.js?day=8';
+import { parkedVehicles } from './vehicles.js?day=9';
+import { daylight, river } from './materials.js?day=9';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
@@ -25,6 +25,8 @@ export async function loadArt(progress) {
     canopy: '../1997/canopy.webp',
     skyMap: 'sky.webp',
     road: 'road.webp',
+    scooter: 'scooter9.jpg',
+    scooterFile: 'scooter9.bin',
     grain: 'grain.webp',
     file: '../mesh.bin',
     propFile: '../props-202612145.bin',
@@ -36,11 +38,17 @@ export async function loadArt(progress) {
     await Promise.all(
       Object.entries(urls).map(async ([name, url]) => {
         let data;
-        if (url.endsWith('.bin')) {
-          const r = await fetch(url);
-          if (!r.ok) throw Error('Thiếu dữ liệu ' + name);
-          data = await r.arrayBuffer();
-        } else data = await loader.loadAsync(url);
+        try {
+          if (url.endsWith('.bin')) {
+            const r = await fetch(url);
+            if (!r.ok) throw Error('Thiếu dữ liệu ' + name);
+            data = await r.arrayBuffer();
+          } else data = await loader.loadAsync(url);
+        } catch (error) {
+          if (!['scooter', 'scooterFile'].includes(name)) throw error;
+          // Keep the street playable when the optional near model cannot load.
+          data = null;
+        }
         progress(++count / Object.keys(urls).length);
         return [name, data];
       }),
@@ -132,7 +140,7 @@ export function gameView(renderer, assets, level, compact = false) {
   stage.add(groves);
   const setDetail = prepareStreet(groups, groves);
   const doors = hotelDoors(stage, mat);
-  const parked = renderer.software ? null : parkedVehicles(stage, mat);
+  const parked = renderer.software ? null : parkedVehicles(stage, mat, assets.scooter && assets.scooterFile);
   if (!renderer.software) uniforms.sunlight.value = bakeSun(renderer, stage, assets.canopy, compact);
   const water = river(assets),
     flow = water.material.uniforms;

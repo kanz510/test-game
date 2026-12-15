@@ -66,9 +66,13 @@ const fragment =
 varying vec3 wp,nor,base;
 varying vec2 tc;
 varying float id;
-uniform sampler2D grit,road,grain,details,ground;
+uniform sampler2D grit,road,grain,details,ground,scooter;
 uniform float quick;
 uniform float flash;
+vec3 scooterPaint(){
+ vec3 c=texture2D(scooter,tc).rgb;
+ return mix(c,vec3(.065,.062,.068)+.22*dot(c,vec3(.3,.59,.11)),smoothstep(.18,.84,base.r));
+}
 vec3 signColor(float i){
  if(i==20.)return texture2D(details,vec2((3.+tc.x*506.)/2048.,(3.+tc.y*122.)/1536.)).rgb;
  float row=floor(i*.25);
@@ -92,7 +96,7 @@ void main(){
    if(tile==0.){
     surface=texture2D(road,wp.xz*.222).rgb*vec3(.69,.764,.82);
     surface+=vec3(.078,.098,.124)*pow(max(0.,1.-abs(ray.y)),4.);
-   }else if(tile>=16.)surface=signColor(tile-16.);
+   }else if(tile==14.)surface=scooterPaint();else if(tile>=16.)surface=signColor(tile-16.);
    else if(tile==8.)surface*=.6+.37*texture2D(grit,wp.xz*.38).g;
    else if(dist<52.)surface*=.875+.245*texture2D(grit,(wp.xz+wp.y*.79)*.384).r;
    float ao=1.,sunlit=1.;
@@ -165,6 +169,12 @@ void main(){
      albedo=mix(base*(.945+dust.r*.084),sky,shine);
      spec=tile==12.?.85:.635;
      gloss=105.;
+   }else if(tile==14.){
+   albedo=scooterPaint();
+   float coat=smoothstep(.11,.38,albedo.r-albedo.g);
+   float rim=pow(1.-max(0.,dot(-ray,n)),3.);
+   albedo+=vec3(.13,.17,.22)*rim*(.35+coat);
+   spec=.08+coat*.45;gloss=42.;
    }else if(tile==15.){albedo*=.77+.45*texture2D(grit,tc*3.).g;spec=.13;
 }else if(tile==11.){
      albedo*=.746+.25*dust.r+.17*max(n.y,0.);
@@ -253,6 +263,7 @@ export function daylight(assets, level) {
     sunlight: { value: null },
     flash: { value: 0 },
     details: { value: makeDetails() },
+    scooter: { value: assets.scooter || assets.grit },
   });
   const mat = new T.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: fragment });
   const sky = new T.Mesh(

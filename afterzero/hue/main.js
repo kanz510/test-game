@@ -5,7 +5,7 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=7';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=7';
-import { gameView, loadArt } from './view.js?day=8';
+import { gameView, loadArt } from './view.js?day=9';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -508,7 +508,7 @@ $('compare').onclick = () => {
 };
 if (sampleLink) {
   $('start').firstChild.textContent = 'So sánh ';
-  document.querySelector('.chapter').lastChild.textContent = 'Xe máy và zombie • So mẫu cũ với mẫu mới';
+  document.querySelector('.chapter').lastChild.textContent = 'Xe tay ga và zombie áo xanh • Chạm để so sánh';
 } else if (hotelLink) {
   $('start').firstChild.textContent = 'Vào sảnh ';
   document.querySelector('.chapter').lastChild.textContent = 'Tầng trệt Morin • Thoát qua sân vườn';

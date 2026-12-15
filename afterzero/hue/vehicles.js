@@ -434,7 +434,33 @@ function tinted(source, color) {
   return g;
 }
 
-export function parkedVehicles(stage, mat) {
+// Shared packed model export decoded once for visible near scooters.
+// Layout: count, signed millimetre fractions, UV, normal, padding, indices.
+function readScooter(buffer) {
+  if (!buffer) return null;
+  const n = new DataView(buffer).getUint32(0, true);
+  const g = new T.BufferGeometry();
+  const pos = Float32Array.from(new Int16Array(buffer, 4, n * 3), (x) => x / 16000);
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new T.BufferAttribute(new Uint16Array(buffer, 4 + 6 * n, n * 2), 2, true));
+  g.setAttribute('normal', new T.BufferAttribute(new Int8Array(buffer, 4 + 10 * n, n * 3), 3, true));
+  // Mark the saddle in object space to shade it as leather.
+  const tones = new Uint8Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const y = pos[i * 3 + 1],
+      z = pos[i * 3 + 2];
+    tones[3 * i] = Math.round(
+      255 * Math.min(1, Math.max(0, (y - 0.695 - 0.12 * z) * 24)) * Math.min(1, Math.max(0, (z + 0.05) * 18)),
+    );
+  }
+  g.setAttribute('tone', new T.BufferAttribute(tones, 3, true));
+  g.setAttribute('tile', new T.BufferAttribute(new Float32Array(n).fill(14), 1));
+  g.setIndex(new T.BufferAttribute(new Uint16Array(buffer, 4 + 13 * n + (n % 2)), 1));
+  g.computeBoundingSphere();
+  return g;
+}
+export function parkedVehicles(stage, mat, scooterFile) {
+  const tripo = readScooter(scooterFile);
   const templates = new Map(),
     parked = [];
   function model(type) {
@@ -450,7 +476,8 @@ export function parkedVehicles(stage, mat) {
   for (const [kind, x, z, angle, color] of parking) {
     const type = kind === 'scooter' && color >> 16 > 139 ? 'classic' : kind;
     const style = z === 30.4 || z === 88 ? 'delivery' : x < 0 ? 'helmet' : 'street';
-    const detailed = tinted(model(kind === 'scooter' ? type + '/' + style : type), color);
+    const imported = tripo && kind === 'scooter' && (z === 30.4 || z === 291 || z === 435);
+    const detailed = imported ? tripo : tinted(model(kind === 'scooter' ? type + '/' + style : type), color);
     const b = buildBatch(mat);
     distantVehicle(b, kind, color);
     const mesh = b.end(),
@@ -462,7 +489,7 @@ export function parkedVehicles(stage, mat) {
     mesh.matrixAutoUpdate = false;
     mesh.geometry = detailed;
     stage.add(mesh);
-    parked.push({ type, color, mesh, x, z, detailed, simple, large: kind !== 'scooter' });
+    parked.push({ type, style, imported, color, mesh, x, z, detailed, simple, large: kind !== 'scooter' });
   }
   return (p, quality, original = false) => {
     const reach = [8, 15, 24][quality];
@@ -473,8 +500,8 @@ export function parkedVehicles(stage, mat) {
       if (!mesh.visible) continue;
       const limit = reach * (large ? 1.52 : 1) + (mesh.geometry === detailed ? 2 : 0);
       mesh.geometry = d2 < limit * limit ? detailed : simple;
-      if (original && !large && mesh.geometry === detailed)
-        mesh.geometry = item.old ??= tinted(model(item.type), item.color);
+      if (original && item.imported && mesh.geometry === detailed)
+        mesh.geometry = item.old ??= tinted(model(item.type + '/' + item.style), item.color);
     }
   };
 }

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0a100f" />
+    <link rel="license" href="credits.txt" />
+    <title>Afterzero • Sài Gòn 1997</title>
+    <link rel="preload" as="image" href="saigon.webp" />
+    <link rel="preload" as="font" type="font/woff" crossorigin href="../brand.woff" />
+    <link rel="stylesheet" href="screen.css" />
+  </head>
+  <body>
+    <main>
+      <canvas id="world" aria-label="Thành phố thất thủ"></canvas>
+      <section id="home">
+        <div id="intro">
+          <div class="edition"><i></i> SÀI GÒN <span>1997</span></div>
+          <h1>AFTER<span>ZERO</span></h1>
+          <div class="chapter">CHƯƠNG 1 <b></b> THÀNH PHỐ THẤT THỦ</div>
+          <div class="menu">
+            <button class="gold" id="start">Bắt đầu</button>
+            <button id="restart" hidden>Chơi lại</button>
+            <button id="guide">Cách chơi</button>
+          </div>
+          <p id="saveLabel"></p>
+        </div>
+        <a id="classic" href="../">Afterzero 2091</a>
+        <div id="options">
+          <button id="audio" aria-label="Âm thanh"><canvas></canvas></button>
+          <button id="settings" aria-label="Cài đặt"><canvas></canvas></button>
+        </div>
+      </section>
+      <section id="game" hidden>
+        <div id="look"></div>
+        <div id="vignette"></div>
+        <div id="wound"></div>
+        <div id="top">
+          <div id="area"></div>
+          <strong id="objective"></strong>
+        </div>
+        <div id="team"></div>
+        <div id="right">
+          <button id="torch" class="round" aria-label="Đèn pin"><canvas></canvas></button>
+          <button id="pause" class="round" aria-label="Tạm dừng"><canvas></canvas></button>
+        </div>
+        <div id="waypoint"><i></i><span></span></div>
+        <div id="red">
+          <span>Gã Khổng Lồ</span>
+          <div><i></i></div>
+        </div>
+        <div id="labels"></div>
+        <div id="sight"></div>
+        <div id="tip"></div>
+        <div id="health">
+          <i>+</i> <strong>100</strong><b><em></em></b>
+        </div>
+        <div id="ammo"></div>
+        <div id="joystick"><i></i></div>
+        <button class="round" id="heal" aria-label="Hồi máu"><canvas></canvas><b></b></button>
+        <button class="round" id="aim" aria-label="Ngắm"><canvas></canvas></button>
+        <button class="round" id="shove" aria-label="Đẩy ra"><canvas></canvas></button>
+        <button class="round" id="reload" aria-label="Nạp đạn"><canvas></canvas></button>
+        <button class="round" id="fire" aria-label="Bắn"><canvas></canvas></button>
+        <button id="use" class="gold" hidden></button>
+        <div id="subtitle"><b></b> <span></span></div>
+        <div id="cut" hidden><small></small><strong></strong></div>
+      </section>
+      <section id="panel" hidden>
+        <div class="dialog">
+          <div class="edition"><i></i> AFTERZERO <span>1997</span></div>
+          <h2></h2>
+          <p id="message"></p>
+          <div id="prefs" hidden>
+            <label
+              >Hình ảnh<select id="quality">
+                <option value="0">Nhẹ</option>
+                <option value="1">Cân bằng</option>
+                <option value="2">Chi tiết cao</option>
+              </select></label
+            >
+            <label>Độ nhạy<input id="sensitivity" type="range" min=".4" max="2.4" step=".1" /></label>
+            <label>Âm thanh và giọng nói<input id="volume" type="checkbox" /></label>
+          </div>
+          <section id="console" hidden>
+            <div id="switches" hidden></div>
+            <label id="receiver" hidden
+              ><output></output
+              ><input aria-label="Dò tần số" type="range" min="880" max="1080" step="1" value="883"
+            /></label>
+          </section>
+          <div id="actions"></div>
+        </div>
+      </section>
+      <div id="rotate">Xoay ngang điện thoại để chơi</div>
+    </main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

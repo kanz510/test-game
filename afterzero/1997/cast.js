@@ -1,0 +1,904 @@
+// Shares Afterzero's Sculta meshes, skinning, material shaders and first-person rig.
+import * as T from '../three.js';
+const V = T.Vector3,
+  M = T.Matrix4,
+  PI = Math.PI,
+  TAU = PI * 2,
+  { sin, cos, abs, max, min, atan2, sqrt, hypot, floor, pow, exp } = Math;
+const sat = (x) => max(0, min(1, x)),
+  mix = (a, b, k) => a + (b - a) * k,
+  smooth = (a, b, x) => {
+    let t = sat((x - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  };
+function rgb(c) {
+  return [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+}
+const uniforms = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, { value: v }]));
+function readModels(bytes) {
+  const models = Object.create(null);
+  for (let at = 0; at < bytes.byteLength; ) {
+    if (at + 24 > bytes.byteLength) throw Error('Mesh header incomplete');
+    const name = new TextDecoder().decode(new Uint8Array(bytes, at, 16)).replace(/\0/g, '');
+    const [n, k] = new Uint32Array(bytes, at + 16, 2);
+    at += 24;
+    if (n < 3 || k < 3 || k % 3 !== 0 || at + n * 8 + k * 2 > bytes.byteLength)
+      throw Error('Mesh data incomplete');
+    const p = new Int16Array(bytes, at, 4 * n);
+    at += n * 8;
+    const ix = new Uint16Array(bytes, at, k);
+    at += k * 2;
+    models[name] = { p, ix, n };
+  }
+  return models;
+}
+function canvasTexture(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new T.CanvasTexture(c);
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+function geom(attrs, ix) {
+  let g = new T.BufferGeometry();
+  for (const [k, [a, n]] of Object.entries(attrs)) g.setAttribute(k, new T.Float32BufferAttribute(a, n));
+  if (ix) g.setIndex(new T.BufferAttribute(ix, 1));
+  g.computeVertexNormals();
+  return g;
+}
+
+export function createCast(scene, cam, hands, assets, software) {
+  const { grit, streetMap, weave, faceAtlas, file, propFile, details, aoFile } = assets;
+  const models = readModels(file),
+    props = readModels(propFile);
+  Object.assign(models, readModels(details));
+  const ambient = new Uint8Array(aoFile);
+  let offsetAO = models.infected.n;
+  for (const item of Object.values(props)) {
+    item.ao = ambient.subarray(offsetAO, offsetAO + item.n);
+    offsetAO += item.n;
+  }
+  if (offsetAO !== ambient.length) throw Error('Mismatched lighting data');
+  function mesh(g, m, parent = scene, x = 0, y = 0, z = 0) {
+    let o = new T.Mesh(g, m);
+    o.position.set(x, y, z);
+    parent.add(o);
+    return o;
+  }
+  function group(parent, x = 0, y = 0, z = 0) {
+    let o = new T.Group();
+    parent.add(o);
+    o.position.set(x, y, z);
+    return o;
+  }
+  const stageLights = Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0));
+
+  const common = uniforms({ grit, streetMap, weave, faceAtlas, clk: 0, lights: stageLights });
+  const fogCode = `
+uniform sampler2D grit,streetMap,weave;
+uniform vec4 lights[6];
+uniform float clk;
+vec3 fogCol(vec3 d){
+ vec3 ray=normalize(d);
+ float r=pow(max(0.,dot(ray,normalize(vec3(.32,.165,-1.)))),6.);
+ float c=pow(max(0.,dot(ray,normalize(vec3(-.72,.31,-1.)))),4.);
+ vec3 haze=mix(vec3(.155,.236,.27),vec3(.038,.067,.098),smoothstep(.06,.84,ray.y));
+ return haze+vec3(.55,.235,.107)*r+vec3(.078,.168,.17)*c;
+}
+vec3 azFog(vec3 color,vec3 delta){
+ float distanceTo=length(delta);
+ return mix(color,fogCol(delta),1.-exp(-max(0.,distanceTo-3.)*.0168));
+}
+vec3 flashes(vec3 wp, vec3 n){
+ vec3 fc=vec3(0.);
+ for(int i=0;i<6;i++){
+  vec3 l=lights[i].xyz-wp;
+  fc+=vec3(1.,.39,.095)*lights[i].w*(.16+.84*max(0.,dot(n,normalize(l))))/(1.+dot(l,l)*.35);
+ }
+ return fc;
+}
+`;
+  const handMat = new T.ShaderMaterial({
+    uniforms: { ...common, ...uniforms({ flash: 0, charge: 1, art: 0 }) },
+    side: T.DoubleSide,
+    vertexShader: `
+ attribute vec3 tint;
+ attribute float kind;
+ varying vec3 col,wp,nn,obj,localN;
+ varying float code,occ;
+ void main(){
+  vec4 w=modelMatrix*vec4(position,1.);
+  wp=w.xyz;obj=position;nn=normalize(mat3(modelMatrix)*normal);localN=normal;
+  code=kind;occ=uv.x;col=tint;
+  gl_Position=projectionMatrix*viewMatrix*w;
+ }`,
+    fragmentShader: `
+ varying vec3 col,wp,nn,obj,localN;
+ varying float code,occ;
+ uniform sampler2D weave,grit,streetMap;
+ uniform float flash,charge,art;
+ void main(){
+  vec3 V=normalize(-wp),n=normalize(nn),q=abs(localN);
+  if(dot(n,V)<0.)n=-n;
+  vec2 u=q.z>.74?obj.xy:vec2(obj.z,q.y>q.x?obj.x:obj.y);
+  vec3 raw=texture2D(weave,u*3.6).rgb;
+  vec3 fine=texture2D(weave,u*10.7).rgb;
+  vec3 grain=texture2D(grit,u*7.3).rgb;
+  vec3 fleck=texture2D(streetMap,u*6.4).rgb;
+  float scuff=raw.r*.58+fine.r*.24+grain.g*.18;
+  float rough=clamp(.37+1.73*(scuff-.43),.12,.92);
+  float steel=1.,sheen=1.;
+  vec3 alb=col;
+  if(code>12.5&&code<13.5){
+   gl_FragColor=vec4(col*(.69+.22*charge),1.);return;
+  }
+  if(code>13.5&&localN.y>.75){
+   float z=art<.5?.096:art<1.5?.056:.069;
+   vec2 q=vec2(obj.x/.042,(obj.z-z)/.073)+.5;
+   float ticks=smoothstep(.08,.30,abs(fract(q.x*7.)-.5))*step(.12,q.x)*step(q.x,.89);
+   float fill=step(q.x,charge)*ticks*(1.-smoothstep(.204,.248,abs(q.y-.48)));
+   vec3 pixels=mix(vec3(.82,.49,.19),vec3(.28,.85,.79),step(.28,charge));
+   gl_FragColor=vec4(.024+pixels*(fill*.73+.16*ticks),1.);return;
+  }
+  if(code>10.5){
+   alb*=.62+.71*fine.b+.36*raw.b;
+   if(code>11.5)alb*=.86+.21*grain.b;
+   else{
+    float piping=1.-smoothstep(.0007,.0028,abs(obj.x+obj.z*.422+.175));
+    alb*=.96+.45*piping+.27*(grain.r-.51);
+   }
+   steel=0.;sheen=.17;
+   n=normalize(n+(fine-.5)*.35);
+  }else if(code>3.5&&code<6.5){
+   vec2 wood=vec2(u.x*3.6,u.y*24.+sin(u.x*34.)*.077+raw.r*.075);
+   float knots=texture2D(grit,wood*.55).b;
+   float rings=sin(wood.y*31.+knots*8.+fine.g*1.2);
+   alb=mix(vec3(.18,.078,.032),col,clamp(.39+.59*knots+.72*(raw.r-.5)+.089*rings,0.,1.));
+   alb*=.79+.43*fine.r;
+   steel=.07;sheen=.5;
+  }else{
+   vec2 pin=vec2(u.x*2.6,u.y*31.3);
+   float streak=texture2D(weave,pin).r;
+   float wear=smoothstep(.67,.775,scuff+.086*streak);
+   float chips=smoothstep(.74,.86,raw.r*.6+fleck.r*.3+grain.b*.23);
+   alb=mix(alb,vec3(.62,.576,.494),.55*wear+.57*chips);
+   alb*=.48+.59*raw.r+.27*fine.g+.22*streak;
+   alb+=.073*(streak-.5);
+   n=normalize(n+vec3(fleck.g-.5,fleck.b-.5,raw.r-.5)*.156);
+   if(code>7.5&&code<9.5)alb*=vec3(.89,.84,.79);
+  }
+  vec3 R=reflect(-V,n);
+  float rim=pow(1.-abs(dot(n,V)),3.);
+  float bevel=1.-smoothstep(.868,.997,max(q.x,max(q.y,q.z)));
+  vec3 soft=normalize(vec3(-.65,.59,.45));
+  float slope=.5+.5*n.y;
+  vec3 light=vec3(.264,.287,.302)+vec3(.4,.488,.536)*max(0.,dot(n,soft));
+  light+=vec3(.306,.337,.349)*slope+vec3(.72,.39,.184)*max(0.,dot(n,normalize(vec3(.36,.51,-1.))));
+  float bar=pow(max(0.,1.-abs(R.y-.34-.05*R.x)),13.);
+  float edge=pow(max(0.,1.-abs(R.x+.729)),17.);
+  float sky=max(0.,R.y)*.42+smoothstep(.67,.85,R.y)*.48;
+  vec3 env=vec3(.11,.18,.229)*sky+vec3(.122,.216,.232)*(bar+.55*edge);
+  env+=vec3(.282,.126,.044)*pow(max(0.,dot(R,normalize(vec3(.56,.35,-.84)))),8.);
+  float ao=clamp(occ*1.12,.33,1.);
+  vec3 c=alb*light*.83+env*sheen*(.16+rough*.77+.48*rim);
+  c+=vec3(.086,.102,.117)*bevel*steel*(.28+.69*rough);
+  c+=vec3(.104,.14,.163)*rim*(.32+.68*steel);
+  c+=vec3(1.,.52,.18)*flash*(.27+max(0.,-n.z))*(.32+alb);
+  gl_FragColor=vec4(c*ao,1.);
+ }`,
+  });
+  const palette = [
+    0x0e1823, 0x182433, 0x3e5060, 0x9ea8b3, 0xff8537, 0x162e41, 0xd4e4df, 0xfe3216, 0x939a99, 0xc5eeff,
+    0xff9a28, 0xff1524, 0x18eeff, 0xffbd35, 0x88aabb, 0x44ffff,
+  ];
+  // Merge fixed surfaces and Sculta sub-parts without a draw call per panel.
+  class Batch {
+    constructor() {
+      this.p = [];
+      this.c = [];
+      this.k = [];
+      this.uv = [];
+      this.ix = [];
+    }
+    model(name, x, y, z, a = 0, s = 1, paint = 0xe7af42, beam = 0x77faff) {
+      const { p, ix } = models[name],
+        t = s * 0.001,
+        cs = cos(a) * t,
+        sn = sin(a) * t;
+      for (const i of ix) {
+        let j = i * 4,
+          u = p[j],
+          v = p[j + 1],
+          w = p[j + 2],
+          q = p[j + 3];
+        this.ix.push(this.p.length / 3);
+        this.p.push(x + cs * u + sn * w, y + v * t, z + cs * w - sn * u);
+        this.uv.push(0, 0);
+        this.c.push(...rgb(q === 4 || q === 14 ? paint : q === 15 ? beam : palette[q]));
+        this.k.push(q > 8 && q !== 14 ? 1 : q === 5 ? 0.2 : q === 4 ? 0.3 : 0);
+      }
+    }
+    build() {
+      return geom(
+        { position: [this.p, 3], tint: [this.c, 3], kind: [this.k, 1], uv: [this.uv, 2] },
+        new Uint32Array(this.ix),
+      );
+    }
+  }
+  function anatomy() {
+    const { n, p, ix } = models.infected;
+    const pos = [],
+      data = [];
+    for (let i = 0; i < n; i++) {
+      let k = 4 * i,
+        x = p[k] * 0.0001,
+        y = p[k + 1] * 0.0001,
+        z = p[k + 2] * 0.0001,
+        u = abs(x),
+        part = p[k + 3],
+        side = x > 0 ? 0 : 1;
+      if (part === 4 || part === 5) {
+        z += 0.004;
+        y += part === 4 ? 0.002 : -(0.0045 + 0.0015 * sin(x * 280));
+      } else if (part === 2 || part === 3) {
+        z -= 0.0025;
+      } else if (part === 1) {
+        const hem = smooth(1.11, 1.235, y) * smooth(1.578, 1.405, y);
+        const fold = 0.0047 * sin(y * 94 + 17 * x + 39 * z) + 0.0029 * sin(x * 57 - y * 50);
+        z += Math.sign(z - 0.02) * (0.007 + 0.007 * hem + fold);
+        x += Math.sign(x) * (0.003 + 0.005 * hem + fold * 0.47);
+      } else if (part === 0 && u > 0.48 && z > 0.263) {
+        let curl = smooth(0.266, 0.382, z);
+        y -= 0.041 * curl;
+        z -= 0.025 * curl;
+        x -= Math.sign(x) * 0.018 * curl;
+      }
+      pos.push(x, y, z);
+      let arm = 3 + side * 3,
+        leg = 9 + side * 3,
+        a = 0,
+        b = 1,
+        t = smooth(1.02, 1.38, y);
+      if (y < 1.041 && u < 0.39) {
+        a = 0;
+        b = leg;
+        t = smooth(1.041, 0.919, y);
+        if (y < 0.782) {
+          a = leg;
+          b = leg + 1;
+          t = smooth(0.625, 0.472, y);
+        }
+        if (y < 0.24) {
+          a = leg + 1;
+          b = leg + 2;
+          t = smooth(0.149, 0.053, y);
+        }
+      } else if (u > 0.153 && y > 0.978 && y < 1.607 && u > 0.19 + max(0, 1.44 - y) * 0.28 - 0.038) {
+        a = 1;
+        b = arm;
+        t = smooth(0.157, 0.248, u + min(0, 1.53 - y) * 0.5);
+        if (u > 0.282) {
+          a = arm;
+          b = arm + 1;
+          t = smooth(0.285, 0.479, u + (1.29 - y) * 0.44);
+        }
+        if (u > 0.455 && z > 0.12) {
+          a = arm + 1;
+          b = arm + 2;
+          t = smooth(0.15, 0.28, z);
+        }
+      } else if (y > 1.445) {
+        a = 1;
+        b = 2;
+        t = smooth(1.538, 1.645, y);
+      }
+      data.push(a, b, t, part);
+    }
+    return geom({ position: [pos, 3], skin: [data, 4], occlusion: [ambient.subarray(0, n), 1] }, ix);
+  }
+  const human = anatomy();
+  function simplify(src, step) {
+    const p = src.attributes.position.array,
+      d = src.attributes.skin.array,
+      newPos = [],
+      newData = [],
+      newAO = [],
+      map = [],
+      idx = [],
+      lookup = new Map();
+    for (let i = 0; i < p.length / 3; i++) {
+      const j = 3 * i,
+        k = 4 * i,
+        scale = p[j + 1] > 1.61 ? step * 0.52 : step;
+      const key = [
+        Math.round(p[j] / scale),
+        Math.round(p[j + 1] / scale),
+        Math.round(p[j + 2] / scale),
+        d[k + 3],
+      ].join('_');
+      if (!lookup.has(key)) {
+        lookup.set(key, newPos.length / 3);
+        newAO.push(src.attributes.occlusion.array[i]);
+        newPos.push(p[j], p[j + 1], p[j + 2]);
+        newData.push(d[k], d[k + 1], d[k + 2], d[k + 3]);
+      }
+      map.push(lookup.get(key));
+    }
+    let ix = src.index.array;
+    for (let j = 0; j < ix.length; j += 3) {
+      let a = map[ix[j]],
+        b = map[ix[j + 1]],
+        c = map[ix[j + 2]];
+      if (a !== b && b !== c && a !== c) idx.push(a, b, c);
+    }
+    return geom({ position: [newPos, 3], skin: [newData, 4], occlusion: [newAO, 1] }, new Uint16Array(idx));
+  }
+  const medium = simplify(human, 0.018),
+    far = simplify(human, 0.042);
+  const skinVS = `
+uniform float jaw,variant;
+attribute vec4 skin;
+attribute float occlusion;
+uniform mat4 bones[15];
+varying vec3 bindPos,wp,nn;
+varying float part,occ;
+void main(){
+ mat4 bone=bones[int(skin.x)]*(1.-skin.z)+bones[int(skin.y)]*skin.z;
+ mat4 obj=modelMatrix*bone;
+ bindPos=position;part=skin.w;occ=occlusion/255.;
+ vec3 sculpt=position;
+ float skull=smoothstep(1.595,1.674,position.y);
+ sculpt.x*=1.+.104*skull*sin(variant*2.07);
+ sculpt.y+=skull*(position.y-1.73)*.081*cos(variant*1.72);
+ sculpt.z+=skull*(position.z-.048)*.087*cos(variant*.9);
+ float lip=(1.-smoothstep(1.641,1.663,position.y))*smoothstep(1.575,1.613,position.y);
+ if(part<.5||part>3.5){
+  sculpt.y-=jaw*lip*smoothstep(.047,.119,position.z);
+  sculpt.z-=jaw*.32*lip;
+ }
+ vec4 w=obj*vec4(sculpt,1.);
+ wp=w.xyz;nn=normalize(mat3(obj)*normal);
+ gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+  const skinFS =
+    fogCode +
+    `
+varying vec3 bindPos,wp,nn;
+varying float part,occ;
+uniform sampler2D faceAtlas;
+uniform vec3 shirt;
+uniform float damage,mutant,variant,ally;
+void main(){
+ vec3 u=bindPos;u.x=abs(u.x);
+ vec2 aa=vec2(bindPos.x+bindPos.z*.46,u.y+u.z*.53)+variant*vec2(.343,.67);
+ vec3 dust=texture2D(weave,aa*1.73).rgb;
+ vec3 fiber=texture2D(weave,aa*6.6).rgb;
+ vec3 pore=texture2D(streetMap,aa*3.4).rgb;
+ vec3 f=texture2D(grit,aa*2.1).rgb;
+ float dirt=dust.g*.52+f.b*.32+fiber.r*.16;
+ vec3 n=normalize(nn+(pore-.5)*.29+(fiber-.5)*.11);
+ vec3 v=normalize(cameraPosition-wp);
+ if(dot(n,v)<0.)n=-n;
+ float edge=pow(1.-clamp(dot(n,v),0.,1.),2.8);
+ float eye=length((u.xy-vec2(.032,1.751))*vec2(.85,1.28));
+ float mouth=length((u.xy-vec2(0.,1.656))*vec2(.76,1.12));
+ vec3 c=vec3(.465,.419,.367);
+ float wet=.36;
+ float vis=clamp(.19+occ*.89,0.,1.);
+ float face=smoothstep(1.59,1.628,u.y);
+ float front=smoothstep(.067,.122,u.z);
+ float lightEye=0.;
+ if(part>.5&&part<1.5){
+  float cut=step(1.03+.04*dust.g,u.y);
+  c=mix(vec3(.195,.219,.225),shirt,cut);
+  float cuff=step(.305+.015*dust.r,u.x)*step(1.28,u.y);
+  float seam=abs(u.x-.13+(.875-u.y)*.078);
+  if(cut>.5){
+   if((mod(variant,3.)<1.5||mutant>.5)&&u.y>1.205&&u.x<.18){
+    float seamDist=abs(u.x-(.093+.087*(u.y-1.21)));
+    float strip=1.-smoothstep(.021,.026,seamDist);
+    vec3 webbing=vec3(.069,.084,.087)*(.77+.31*fiber.b);
+    webbing+=.092*step(.017,seamDist)*step(.446,fract(u.y*81.));
+    c=mix(c,webbing,strip);
+    c*=.56+.44*smoothstep(.024,.041,seamDist);
+    if(u.y<1.35)c*=mix(.55,1.,smoothstep(1.3,1.35,u.y));
+   }
+   if(u.x<.008&&u.z>.04)c=mix(vec3(.04,.05,.056),vec3(.5,.46,.37),step(.61,fract(u.y*131.))*.45);
+   if((u.y<1.109&&u.y>1.048)||cuff>.5)c*=.36;
+   if(abs(u.y+u.x*.21-1.527)<.008&&u.x>.117)c=mix(c,vec3(.61,.55,.41),.69);
+   if(bindPos.x<-.177&&u.y>1.343&&u.y<1.412)c*=.54;
+   if(abs(u.y-1.372)<.012&&bindPos.x<-.199)c=mix(c,vec3(.67,.63,.54),.54);
+   if(variant>2.5&&variant<5.5&&u.x>.183&&u.y>1.314){
+    c=mix(c,vec3(.176,.194,.167),.84);
+   }
+   if(abs(bindPos.x-.09)<.057&&abs(u.y-1.318)<.052&&u.z>.07){
+    c*=.77;
+    if(abs(u.y-1.352)<.004)c*=.36;
+   }
+  }else{
+   if(seam<.006||abs(u.y-.18)<.015)c*=.44;
+   if(u.y>.53&&u.y<.81&&abs(u.x-.195)<.069)c*=.75;
+   if(u.y<.225)c*=.46;
+  }
+  c*=(.64+.51*dust.b+.45*fiber.b)*(.65+.52*dirt);
+  c*=.82+.18*sin(68.*u.y+u.x*27.+dust.r*3.4+f.g);
+  float stain=smoothstep(.58,.704,dirt+.09*fiber.g);
+  c=mix(c,vec3(.132,.041,.029),stain*.86);
+  wet=.15;
+ }else if(part>1.5&&part<3.5){
+  float iris=length((u.xy-vec2(.032,1.75))*vec2(1.,.96));
+  c=mix(vec3(.66,.7,.586),vec3(.25,.145,.112),smoothstep(.008,.015,iris));
+  c*=.21+.79*smoothstep(.002,.005,iris);
+  lightEye=(1.-smoothstep(.004,.01,iris))*(.138+.32*mutant);
+  wet=1.65;vis=.82;
+ }else if(part>3.5){
+  float gap=smoothstep(.08,.23,abs(fract((bindPos.x+.003)*112.+.092*fract(fiber.g*2.))-.5));
+  c=mix(vec3(.15,.066,.038),vec3(.62,.53,.368),gap*(.71+.5*dust.g))*(.55+.45*front);
+  wet=.37;vis=.85;lightEye=.053*gap;
+ }else if(u.y<.2){
+  c=vec3(.11,.10,.084)*(.61+f.b);
+ }else{
+  float discolor=.72+.32*f.b+.22*fiber.r+.27*(pore.r-.5);
+  c*=discolor*(.93+.07*sin(variant*8.9));
+  if(u.y>1.59){
+   vec2 chart=vec2(.5+atan(bindPos.x,u.z-.056)*.159155,clamp((u.y-1.585)/.29,0.,1.));
+   vec3 original=texture2D(faceAtlas,chart).rgb;
+   vec3 faceTone=mix(original,vec3(dot(original,vec3(.32,.58,.1))),.72)*vec3(1.03,.948,.861);
+   c=mix(c,faceTone*(.61+.5*discolor+.49*(fiber.r-.5)),face);
+   float hollow=(1.-smoothstep(.006,.028,eye+.009*(fiber.r-.5)+.005*(f.b-.47)))*front;
+   float jaw=(1.-smoothstep(.012,.038,mouth+.043*(dirt-.49)+.018*(pore.r-.48)))*front;
+   c*=mix(vec3(1.),vec3(.41,.227,.227),hollow);
+   c*=mix(vec3(1.),vec3(.53,.205,.17),jaw);
+   float bruise=length((bindPos.xy-vec2(.05,1.71))*vec2(1.42,.66));
+   float patchTone=(1.-smoothstep(.02,.057,bruise+(dirt-.47)*.108))*front;
+   c*=mix(vec3(1.),vec3(.45,.19,.16),patchTone);
+   float broken=(1.-smoothstep(.001,.005,abs(u.x-.029-.006*f.b)))*smoothstep(1.675,1.712,u.y)*(1.-smoothstep(1.714,1.741,u.y));
+   c*=mix(vec3(1.),vec3(.37,.21,.18),front*broken);
+   c*=mix(vec3(.72,.63,.59),vec3(1.),smoothstep(.25,.538,dirt));
+   float hairline=1.833-.10*max(0.,.1-u.z)-.33*u.x+.014*dust.r+.027*cos(variant*2.4);
+   c*=1.-(.27+.61*fract(variant*.71))*smoothstep(hairline-.014,hairline+.011,u.y);
+   if(u.z<.05&&u.y<1.643)c*=.75;
+  }
+  float vein=(1.-smoothstep(.002,.022,abs(dirt-.401)))*smoothstep(.3,.66,f.b);
+  c*=mix(vec3(1.),vec3(.44,.34,.325),vein);
+  float wound=smoothstep(.61,.725,dirt+.065*pore.r+.055*fiber.g);
+  c=mix(c,vec3(.19,.041,.022)*(.46+.73*fiber.g),wound*.94);
+  wet+=wound*.58;
+  float decay=smoothstep(.495,.72,dirt+.18*(fiber.g-.5));
+  c*=mix(vec3(1.),vec3(.54,.393,.298),decay);
+  c+=.036*(pore.r-.5);
+ }
+ if(ally>.5){
+  if(part<.5){
+   c=vec3(.79,.53,.375)*(.77+.32*fiber.g);
+   if(u.y>1.59){
+    float hair=1.81-.07*step(u.z,.065)-.15*u.x+.011*dust.g;
+    c*=1.-.89*smoothstep(hair-.005,hair+.01,u.y);
+    c*=1.-front*(.56*(1.-smoothstep(.006,.019,eye))+.4*(1.-smoothstep(.003,.014,mouth)));
+   }
+  }
+  if(part>.5&&part<1.5&&u.y>1.04){
+    c=shirt*(.72+.42*fiber.g+.19*dust.r);
+    if(abs(u.y-1.27)<.029&&variant<1.5)c=vec3(.97,.91,.72);
+    if(variant>1.5&&variant<2.5 && abs(bindPos.x-.09)<.036 && abs(u.y-1.36)<.036 && (abs(u.y-1.36)<.011||abs(bindPos.x-.09)<.011))c=vec3(.8,.1,.07);
+   }
+  lightEye=0.;
+ }
+ vec3 left=normalize(vec3(-.63,.68,.42)),right=normalize(vec3(.71,.25,-.74));
+ vec3 R=reflect(-v,n);
+ vec3 light=vec3(.325,.345,.366)+vec3(.42,.57,.63)*max(0.,dot(n,left))+vec3(.81,.35,.13)*max(0.,dot(n,right));
+ vec3 fc=flashes(wp,n);
+ light+=min(fc,vec3(.94,.59,.27))+.095*max(0.,n.y);
+ vec3 col=c*light*vis+edge*vec3(.076,.157,.17)*vis;
+ col+=pow(max(dot(R,left),0.),23.)*vec3(.29,.38,.4)*wet*vis;
+ col+=vec3(.59,.21,.075)*(edge*.52+pow(max(dot(R,right),0.),12.)*wet)*max(0.,n.x)*vis;
+ col+=vec3(.93,.86,.65)*lightEye;
+ if(mutant>.5&&part<.5)col+=vec3(.75,.095,.026)*smoothstep(.67,.78,dirt+.06*pore.r);
+ col+=vec3(1.,.27,.08)*damage;
+ col*=.43+.57*smoothstep(.016,.73,wp.y);
+ gl_FragColor=vec4(azFog(col,wp-cameraPosition),1.);
+}`;
+  const identity = new M(),
+    euler = new T.Euler(),
+    toJoint = new M(),
+    fromJoint = new M();
+  const fabrics = [0x6a8082, 0x9e5432, 0xa9a394, 0x435365, 0x455e53, 0x957233];
+  function actor(i) {
+    let bones = Array.from({ length: 15 }, () => new M()),
+      root = group(scene),
+      material = new T.ShaderMaterial({
+        vertexShader: skinVS,
+        fragmentShader: skinFS,
+        side: T.DoubleSide,
+        uniforms: {
+          ...common,
+          ...uniforms({
+            bones,
+            ally: 0,
+            jaw: 0,
+            variant: i,
+            shirt: rgb(fabrics[i % 6]),
+            damage: 0,
+            mutant: 0,
+          }),
+        },
+      });
+    let skin = mesh(human, material, root);
+    skin.frustumCulled = true;
+    human.boundingSphere = medium.boundingSphere = far.boundingSphere = new T.Sphere(new V(0, 0.96, 0), 1.5);
+    let neck = new T.Group();
+    root.add(neck);
+    neck.matrixAutoUpdate = false;
+    root.visible = false;
+    return {
+      root,
+      skin,
+      material,
+      bones,
+      neck,
+      life: 0,
+      x: 0,
+      z: 0,
+      id: i,
+      phase: i,
+      scale: 1,
+      hit: 0,
+      swipe: 0,
+      down: 0,
+      elite: false,
+    };
+  }
+  function animate(e) {
+    const { root, bones, neck, material, phase: p, swipe, hit, down } = e;
+    function bend(i, j, x, y, z, rx, ry, rz) {
+      const rot = toJoint.makeRotationFromEuler(euler.set(rx, ry, rz, 'YXZ')).setPosition(x, y, z);
+      bones[i]
+        .multiplyMatrices(j < 0 ? identity : bones[j], rot)
+        .multiply(fromJoint.makeTranslation(-x, -y, -z));
+    }
+    let stride = sin(p),
+      w = cos(p),
+      fall = smooth(0, 0.51, down),
+      bob = 0.031 * w * w,
+      attack = sin(PI * swipe);
+    let limp = e.friendly ? 0 : sin(p * 0.5 + e.id) * 0.075;
+    bend(0, -1, 0, 1, 0, 0, 0.122 * stride, 0.041 * w + limp * 0.22);
+    bend(
+      1,
+      0,
+      0,
+      1.113,
+      0,
+      (e.friendly ? 0.055 : 0.266) + 0.063 * w + 0.24 * attack - hit * 0.42,
+      -0.235 * stride,
+      0.047 * stride + limp * 0.62,
+    );
+    bend(
+      2,
+      1,
+      0,
+      1.579,
+      0.017,
+      (e.friendly ? -0.06 : -0.238) + sin(p * 1.26) * 0.079,
+      0.114 * stride + 0.057 * sin(p * 0.64),
+      0.108 * sin(p * 0.88 + e.id) + 0.04 + hit * 0.39,
+    );
+    for (let h = 0; h < 2; h++) {
+      let s = h ? -1 : 1,
+        k = 3 + 3 * h,
+        i = 9 + 3 * h,
+        a = s * stride,
+        t = s * w;
+      let reach = e.friendly ? -0.31 : 0.48 + 0.26 * sin(e.id * 2.8 + 2.35 * h) + 0.53 * attack;
+      bend(
+        k,
+        1,
+        s * 0.2,
+        1.493,
+        0.015,
+        -0.459 - reach + 0.49 * a + fall,
+        s * (-0.097 + 0.145 * t),
+        s * (-0.595 + 0.107 * t + 0.58 * fall),
+      );
+      bend(
+        k + 1,
+        k,
+        s * 0.378,
+        1.293,
+        0.018,
+        0.27 - 0.17 * t - 0.193 * attack,
+        s * (-0.133 + 0.092 * a),
+        -0.045 * s,
+      );
+      bend(k + 2, k + 1, s * 0.514, 1.163, 0.211, 0.397 + 0.21 * t, -0.09 * s, 0.142 * s);
+      bend(
+        i,
+        0,
+        s * 0.121,
+        0.99,
+        -0.008,
+        -a * (0.427 + s * 0.065) - 0.097 + 0.14 * fall,
+        0,
+        -s * 0.093 + limp * 0.19,
+      );
+      bend(i + 1, i, s * 0.164, 0.548, 0.028, 0.137 + 0.571 * max(0, t) + 0.26 * fall, 0, 0);
+      bend(i + 2, i + 1, s * 0.202, 0.076, 0.009, -0.13 + 0.22 * a, 0, 0);
+    }
+    neck.matrix.multiplyMatrices(bones[1], fromJoint.makeTranslation(0, 1.109, 0.008));
+    neck.matrixWorldNeedsUpdate = true;
+    const dist = hypot(e.x - cam.position.x, e.z - cam.position.z);
+    neck.visible = e.friendly;
+    e.skin.geometry = software ? far : dist < 5.66 ? human : dist < 13 ? medium : far;
+    root.scale.set(e.scale * (0.946 + 0.052 * (e.id % 3)), e.scale, e.scale);
+    root.position.set(e.x, (-0.039 + bob + 0.84 * sin(fall * 1.57) - 0.74 * fall * fall) * e.scale, e.z);
+    root.rotation.set(-1.53 * fall, e.yaw, 0.21 * fall, 'YXZ');
+    if (down > 0 && e.launch > 0) {
+      const air = sat(down / 0.67),
+        arc = 4 * air * (1 - air);
+      root.position.y += arc * (0.37 + e.launch * 0.96);
+      root.rotation.x -= arc * e.launch * 0.96;
+      root.rotation.z += arc * e.roll * 0.84;
+      root.rotation.y += air * e.roll * 0.63;
+    }
+    material.uniforms.jaw.value = 0.004 * sin(p * 1.7) + 0.009 * attack;
+    material.uniforms.damage.value = hit * 0.85;
+    material.uniforms.mutant.value = e.elite ? 1 : 0;
+  }
+  const devices = [{ name: 'VIPER', max: 36, load: 1.29 }];
+  // Original stylized Sculta exterior props, packed separately from the city assets.
+  const propColors = [
+    0x333a3b, 0x242929, 0x686761, 0x1c2020, 0x87482b, 0x96613d, 0x6b3823, 0x495339, 0x95815d, 0x836c3d,
+    0x282c28,
+  ];
+  function gameProp(name) {
+    const { p, ix } = props[name],
+      b = new Batch();
+    for (const v of ix) {
+      const j = v * 4;
+      b.ix.push(b.p.length / 3);
+      b.p.push(p[j] * 0.001, p[j + 1] * 0.001, p[j + 2] * 0.001);
+      b.c.push(...rgb(propColors[p[j + 3]]));
+      b.k.push(p[j + 3]);
+      b.uv.push(props[name].ao[v] / 255, 1);
+    }
+    // Keep the Sculta engraving, trim and glowing decals in the prop's existing draw.
+    const shell = models[name + 'Trim'];
+    if (shell) {
+      const colors = [
+        0x242829, 0x12191b, 0x444c4b, 0x777871, 0x8e7448, 0x121d22, 0x9c9675, 0x803729, 0xaaa49d, 0xb0e4e3,
+        0xff9237, 0xed4632, 0x84e8ed, 0x8e7245, 0x526142, 0x92eaee,
+      ];
+      for (const v of shell.ix) {
+        const j = v * 4,
+          p = shell.p,
+          k = p[j + 3];
+        b.ix.push(b.k.length);
+        b.p.push(p[j] * 0.001, p[j + 1] * 0.001, p[j + 2] * 0.001);
+        b.c.push(...rgb(colors[k]));
+        b.k.push(k === 10 || k === 12 ? 13 : k === 5 ? 14 : 1);
+        b.uv.push(k === 1 ? 0.55 : k === 3 ? 0.876 : 0.78, 1);
+      }
+    }
+    return new T.Mesh(b.build(), handMat);
+  }
+  const propMuzzle = [0.56],
+    propMountY = [-0.032],
+    propMountZ = [-0.07];
+  const weaponRig = group(hands),
+    projectors = devices.map((d) => {
+      const key = d.name.toLowerCase(),
+        pivot = group(weaponRig);
+      pivot.add(gameProp(key));
+      pivot.reloadProp = gameProp(key + 'feed');
+      pivot.add(pivot.reloadProp);
+      pivot.visible = false;
+      return pivot;
+    });
+  // A continuous rounded sleeve, cuff and finger joints in one indexed draw.
+  function gloveMesh() {
+    const b = new Batch();
+    function form(a, c, rx, rz, tone, mode = 11, ao = 0.96, bead = 0) {
+      const p = new V(...a),
+        d = new V(...c).sub(p),
+        mid = p.clone().addScaledVector(d, 0.5),
+        height = d.length();
+      const rot = new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.normalize());
+      const st = b.k.length,
+        count = 16,
+        rows = 12,
+        flat = bead > 0 ? 0.25 : 0.63;
+      let tint = rgb(tone);
+      for (let j = 0; j <= rows; j++) {
+        const u = j / rows,
+          y = -cos(u * PI),
+          s = pow(max(0.001, sin(u * PI)), flat);
+        let width = s * (1 + bead * sin(22 * u) * sin(PI * u) + bead * 0.74 * y);
+        for (let l = 0; l < count; l++) {
+          const a = (TAU * l) / count,
+            k = st + j * count + l,
+            k1 = st + j * count + ((l + 1) % count);
+          let v = new V(rx * width * cos(a), height * 0.5 * y, rz * width * sin(a))
+            .applyQuaternion(rot)
+            .add(mid);
+          b.p.push(v.x, v.y, v.z);
+          b.k.push(mode);
+          b.c.push(...tint);
+          b.uv.push(ao * (0.72 + 0.28 * s), 1);
+          if (j < rows) b.ix.push(k, k + count, k1, k1, k + count, k1 + count);
+        }
+      }
+    }
+    const a = 0x323836,
+      pad = 0x555442,
+      bone = 0x46483c;
+    form([-0.262, -0.245, 0.17], [-0.092, -0.093, -0.172], 0.082, 0.074, 0x3c4943, 11, 1, 0.112);
+    form([-0.147, -0.147, -0.083], [-0.083, -0.083, -0.176], 0.065, 0.063, 0x26312f, 12, 0.96, 0.08);
+    form([-0.128, -0.127, -0.11], [-0.109, -0.109, -0.139], 0.068, 0.065, 0x545143, 12, 1, 0.061);
+    form([-0.111, -0.111, -0.14], [-0.084, -0.084, -0.177], 0.064, 0.061, 0x17201f, 12, 0.94, 0.048);
+    form([-0.107, -0.091, -0.133], [-0.039, -0.042, -0.276], 0.052, 0.047, a);
+    form([-0.108, -0.052, -0.161], [-0.069, -0.013, -0.232], 0.029, 0.025, bone, 12);
+    form([-0.064, -0.032, -0.183], [-0.067, 0.021, -0.224], 0.024, 0.024, bone, 12);
+    form([-0.067, 0.012, -0.216], [-0.041, 0.031, -0.285], 0.019, 0.018, pad, 12);
+    form([-0.068, 0.025, -0.236], [-0.055, 0.035, -0.264], 0.015, 0.012, 0x33362e);
+    for (let j = 0; j < 4; j++) {
+      const z = -0.282 + j * 0.029;
+      form([-0.074, -0.051, z + 0.013], [0.008, -0.055, z], 0.016, 0.017, bone, 12, 0.86);
+      form([-0.004, -0.057, z], [0.053, -0.032, z], 0.016, 0.016, a, 12);
+      form([0.047, -0.047, z], [0.053, 0.007 - j * 0.004, z], 0.014, 0.015, pad, 12);
+      form([-0.08, -0.044, z + 0.009], [-0.059, -0.063, z - 0.003], 0.017, 0.015, pad, 12);
+    }
+    const tag = new Batch();
+    tag.model('badge', -0.138, -0.091, -0.137, 0.91, 0.366, 0xef6b26);
+    for (let j = 0; j < tag.k.length; j++) {
+      b.ix.push(b.k.length);
+      b.p.push(...tag.p.slice(j * 3, j * 3 + 3));
+      b.c.push(...tag.c.slice(j * 3, j * 3 + 3));
+      b.k.push(1);
+      b.uv.push(0.93, 1);
+    }
+    return b.build();
+  }
+  const reloadHand = mesh(gloveMesh(), handMat, weaponRig);
+  function reloadPose(progress) {
+    const p = sat(progress);
+    const tilt = smooth(0, 0.21, p) * (1 - smooth(0.78, 1, p));
+    const oldOut = smooth(0.08, 0.42, p),
+      newIn = smooth(0.51, 0.88, p);
+    const offset = p < 0.47 ? oldOut : 1 - newIn;
+    return { tilt, offset, prop: p < 0.4 || p > 0.53, hand: p > 0.45 && p < 0.97 };
+  }
+  const haloTex = canvasTexture(96, 96, (ctx) => {
+    let g = ctx.createRadialGradient(48, 48, 0, 48, 48, 47);
+    g.addColorStop(0, '#fffffd');
+    g.addColorStop(0.16, '#fff7b8e2');
+    g.addColorStop(0.4, '#ffa23e83');
+    g.addColorStop(1, '#ff4f0000');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 96, 96);
+  });
+  const flashSprite = new T.Sprite(
+    new T.SpriteMaterial({
+      map: haloTex,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  weaponRig.add(flashSprite);
+
+  projectors[0].visible = true;
+  const pool = Array.from({ length: 25 }, (_, i) => actor(i + 1));
+  const teamColors = [0xdb5928, 0xdee4d5, 0x37759c];
+  const special = {
+    brute: 0x874021,
+    spit: 0x83b645,
+    scream: 0xe4bb6d,
+    grab: 0x905d77,
+    boss: 0x9e352a,
+    crawl: 0x465f57,
+  };
+  const dark = new T.MeshLambertMaterial({ color: 0x211b17 });
+  const patch = new T.SphereGeometry(1, 12, 9);
+  for (let i = 0; i < 3; i++) {
+    const e = pool[i];
+    e.friendly = true;
+    e.material.uniforms.ally.value = 1;
+    e.material.uniforms.shirt.value = rgb(teamColors[i]);
+    const pack = mesh(
+      new T.BoxGeometry(0.29, 0.37, 0.14),
+      new T.MeshLambertMaterial({ color: [0x715134, 0xab2922, 0x30434c][i] }),
+      e.neck,
+      0,
+      0.22,
+      -0.165,
+    );
+    pack.rotation.x = 0.08;
+    const hair = mesh(patch, dark, e.neck, 0, 0.69, 0.025);
+    hair.scale.set(0.11, 0.09, 0.125);
+    if (i === 1) mesh(patch, dark, e.neck, 0, 0.577, -0.106).scale.set(0.069, 0.16, 0.07);
+  }
+  function show(game, moving, aiming) {
+    const p = game.player,
+      clock = game.time,
+      step = p.phase,
+      walk = moving ? 1 : 0,
+      aim = aiming ? 1 : 0;
+    const kick = p.flash * 10,
+      reloading = game.reloadTime,
+      index = 0,
+      drop = Math.max(0, (p.pushTime || 0) - 0.56) * 1.8;
+    const loading = reloading > 0,
+      pose = reloadPose(loading ? 1 - reloading / 1.42 : 0);
+    const tilt = loading ? pose.tilt : 0;
+    const wx = mix(0.242, 0, aim),
+      wy = mix(-0.234, index === 2 ? -0.182 : -0.148, aim);
+    weaponRig.position.set(
+      wx + 0.017 * walk * sin(step) + 0.048 * tilt,
+      wy + 0.009 * walk * cos(step * 2) - 0.19 * drop - 0.067 * tilt + sin(clock * 2.6) * 0.003,
+      -0.553 + 0.116 * aim + kick * 0.064,
+    );
+    weaponRig.rotation.set(
+      0.084 - 0.086 * aim + kick * (0.061 + index * 0.04) - drop * 0.39 - 0.14 * tilt,
+      0.147 * (1 - aim) + drop * 0.45 + 0.28 * tilt,
+      -0.042 * (1 - aim) + drop * 0.81 + 0.51 * tilt,
+      'YXZ',
+    );
+    const part = projectors[index].reloadProp,
+      fall = loading ? pose.offset : 0;
+    part.visible = !loading || pose.prop;
+    part.position.set(0.057 * fall, propMountY[index] - 0.235 * fall, propMountZ[index] + 0.042 * fall);
+    part.rotation.z = 0.38 * fall;
+    reloadHand.visible = true;
+    const travel = loading ? pose.tilt : 0;
+    reloadHand.position.set(
+      -0.008 - 0.011 * (index === 2) - 0.027 * travel,
+      0.014 - 0.007 * (index === 2) - 0.087 * travel - 0.132 * fall,
+      0.121 * travel,
+    );
+    reloadHand.rotation.z = -0.07 * travel + 0.34 * fall;
+
+    flashSprite.position.set(0, 0.012, -propMuzzle[index] - 0.015);
+    flashSprite.visible = kick > 0.19;
+    flashSprite.scale.setScalar(kick * (index ? 0.86 : 0.54));
+    flashSprite.material.opacity = kick;
+    handMat.uniforms.flash.value = kick;
+
+    handMat.uniforms.charge.value = game.ammo / 36;
+    weaponRig.visible = p.hp > 0;
+    common.clk.value = clock;
+    stageLights.forEach((v) => (v.w = 0));
+    stageLights[0].set(p.x, 1.54, p.z, kick * 2 + 0.24);
+    const bodies = [...game.allies, ...game.enemies];
+    for (let i = 0; i < pool.length; i++) {
+      const e = pool[i],
+        a = bodies[i];
+      e.root.visible = !!a;
+      if (!a) continue;
+      e.scale = a.type === 'boss' ? 1.92 : a.type === 'brute' ? 1.47 : i === 1 ? 0.91 : i === 2 ? 0.964 : 1;
+      e.x = a.x;
+      e.z = a.z;
+      e.yaw = PI - a.yaw;
+      e.phase = a.phase;
+      e.hit = i < 3 ? a.hurt : a.hit * 4;
+      e.down = a.hp ? 0 : i < 3 ? 0.54 : 1.9 - a.dead;
+      e.swipe = a.swipe || 0;
+      e.elite = a.type === 'boss' || a.type === 'brute';
+      if (i >= 3) e.material.uniforms.shirt.value = rgb(special[a.type] || fabrics[a.id % 6]);
+      animate(e);
+      if (a.type === 'crawl' && a.hp) {
+        e.root.scale.y *= 0.44;
+        e.root.rotation.x = 0.26;
+      }
+      if (e.elite) {
+        e.root.scale.x *= 1.35;
+        e.root.scale.z *= 1.26;
+      }
+      if (!a.hp && i >= 3) e.root.position.y -= Math.max(0, 0.6 - a.dead) * 1.2;
+      if (a.flash > 0) stageLights[i + 1].set(a.x, 1.4, a.z, a.flash * 12);
+    }
+  }
+  return { show, haloTex, stageLights };
+}

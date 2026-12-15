@@ -1,0 +1,10 @@
+AFTERZERO • Sài Gòn 1997
+
+Chương 1 “Thành phố thất thủ” là câu chuyện hư cấu. Khu phố và bệnh viện được dựng cho trò chơi.
+Dùng lại Three.js, font Barlow Condensed, mô hình Sculta, chuyển động và vật liệu từ Afterzero. Xem ../CREDITS.txt.
+Ảnh nền và bảng vật liệu surfaces.webp được tạo bằng OpenAI Image Generation cho chương này.
+
+Giọng thoại tổng hợp bằng Piper, mô hình vi_VN-vais1000-medium, với lời thoại riêng và xử lý cao độ, tốc độ, hiệu ứng radio.
+Piper contributors, https://huggingface.co/rhasspy/piper-voices/tree/main/vi/vi_VN/vais1000/medium
+VAIS 1000 Vietnamese Speech Synthesis Corpus, VAIS, https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus
+Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/

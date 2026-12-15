@@ -5,7 +5,7 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=5';
 import { soundtrack } from './score.js';
 import { Crossing, views } from './route.js?day=5';
-import { gameView, loadArt } from './view.js?day=5';
+import { gameView, loadArt } from './view.js?day=6';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -116,9 +116,12 @@ function panel(title, description, actions, settings = false) {
     $('actions').append(b);
   }
 }
+// Coalesce viewport changes and apply them just before the next draw.
+let pendingResize = false;
 function resize() {
-  if (innerWidth >= innerHeight && innerHeight > 0)
-    view?.resize(innerWidth, innerHeight, renderer?.software ? 0 : prefs.quality, hardware);
+  if (!view || contextLost || innerWidth < innerHeight || innerHeight <= 0) return;
+  view.resize(innerWidth, innerHeight, renderer.software ? 0 : prefs.quality, hardware);
+  pendingResize = false;
 }
 
 let chosen = -1,
@@ -585,7 +588,8 @@ for (const name of ['look', 'joystick', 'fire']) {
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('resize', () => {
   if (innerHeight > innerWidth && mode === 'play') pause();
-  resize();
+  if (mode === 'play' || mode === 'panel') pendingResize = true;
+  else if (mode === 'loading') resize();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'play') pause();
@@ -799,6 +803,7 @@ function loop(now) {
     budget -= dt;
   }
   if (mode !== 'play') return;
+  if (pendingResize) resize();
   view.render(game);
   hud(now);
   sound.update(game, moving);
@@ -826,7 +831,7 @@ function loop(now) {
     const newScale = capped ? 1 : limit(hardware + adjustment, 0.61, 1);
     if (!renderer.software && Math.abs(newScale - hardware) > 0.01) {
       hardware = newScale;
-      resize();
+      pendingResize = true;
     }
     frameCount = perfTime = 0;
   }

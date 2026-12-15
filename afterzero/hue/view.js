@@ -161,14 +161,37 @@ export function gameView(renderer, assets, level, compact = false) {
     zoom = 0,
     previous = 0,
     frame = 0;
+  let bufferWidth = 0,
+    bufferHeight = 0,
+    preset = -1;
   function resize(w, h, setting = 1, scale = 1) {
     quality = renderer.software || scale < 0.78 ? 0 : setting;
     uniforms.quick.value = quality === 0 ? 1 : 0;
     const budget = [412000, 854000, 1560000][setting];
-    const native = Math.min(globalThis.devicePixelRatio || 1, Math.sqrt(budget / (w * h))) * scale;
-    const width = Math.floor(w * native),
-      height = Math.floor(h * native);
-    renderer.setSize(width, height, false);
+    const native = Math.min(globalThis.devicePixelRatio || 1, Math.sqrt(budget / (w * h)));
+    const fullWidth = Math.max(1, Math.floor(w * native)),
+      fullHeight = Math.max(1, Math.floor(h * native));
+    let width = Math.max(1, Math.floor(fullWidth * scale)),
+      height = Math.max(1, Math.floor(fullHeight * scale));
+    if (renderer.software) renderer.setSize(width, height, false);
+    else {
+      // A new WebGL drawing buffer can flash black on WebKit. Reuse it when
+      // scaling resolution or adjusting for Safari's toolbars, and draw only
+      // the visible lower-left rectangle. The parent clips the unused margin.
+      if (preset !== setting || fullWidth > bufferWidth * 1.22 || fullHeight > bufferHeight * 1.22) {
+        bufferWidth = fullWidth;
+        bufferHeight = fullHeight;
+        preset = setting;
+        renderer.setSize(bufferWidth, bufferHeight, false);
+      }
+      width = Math.min(width, bufferWidth);
+      height = Math.min(height, bufferHeight);
+      renderer.setViewport(0, 0, width, height);
+      const style = renderer.domElement.style;
+      style.inset = 'auto auto 0 0';
+      style.width = (100 * bufferWidth) / width + '%';
+      style.height = (100 * bufferHeight) / height + '%';
+    }
     flow.screen.value.set(width, height);
     eye.aspect = cam.aspect = w / h;
     const refWidth = setting === 2 ? 484 : 320;

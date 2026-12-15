@@ -122,12 +122,12 @@ svg {
   color: #141c1c;
   border-color: #f7b745;
 }
-#walk {
+#full {
   background: #0a17198f;
   border-color: #ffeec591;
   color: #fffdf6;
 }
-#walk svg {
+#full svg {
   color: #ffd792;
 }
 .menu button:active,
@@ -140,7 +140,7 @@ svg {
   bottom: var(--bt);
   display: flex;
   align-items: center;
-  gap: 2.85vw;
+  gap: 2.45vw;
 }
 #homeTools button {
   border: 0;

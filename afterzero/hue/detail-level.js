@@ -1,7 +1,10 @@
+import * as T from '../three.js';
 // The opaque street batches share a single index buffer at every quality.
 // Sort by the shortest triangle edge so we can trim sub-pixel fittings in
 // one draw call. The close-up meshes and the baked sunlight stay unchanged.
-export function prepareStreet(groups) {
+export function prepareStreet(groups, groves) {
+  const frustum = new T.Frustum();
+  const vp = new T.Matrix4();
   const batches = [];
   for (const group of groups)
     for (const mesh of group.children) {
@@ -37,9 +40,21 @@ export function prepareStreet(groups) {
       mesh.matrixAutoUpdate = false;
       batches.push({ geom, counts, min, max, mesh });
     }
-  return (p, quality) => {
+  // Long roads and hotel wings have very loose bounding spheres. Test the
+  // actual static bounds, leaving off-camera casters for the mirror pass.
+  return (p, quality, camera, reflect) => {
+    if (!reflect)
+      frustum.setFromProjectionMatrix(
+        vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+    for (const mesh of groves.children)
+      mesh.visible = reflect || frustum.intersectsBox(mesh.geometry.boundingBox);
     const factor = [0.68, 1, 1.39][quality];
     for (const { geom, counts, min, max, mesh } of batches) {
+      if (!reflect && !frustum.intersectsBox(geom.boundingBox)) {
+        mesh.visible = false;
+        continue;
+      }
       const dx = Math.max(0, min.x - p.x, p.x - max.x);
       const dz = Math.max(0, min.z - p.z, p.z - max.z);
       const d2 = (dx * dx + dz * dz) / (factor * factor);

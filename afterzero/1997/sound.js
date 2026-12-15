@@ -157,6 +157,11 @@ export function soundscape(caption, score = null) {
         burst(0.14, 0.29, 1.2);
         tone(1453, 423, 0.064, 0.18, 'triangle');
         break;
+      case 'horn':
+        tone(399, 392, 0.078, 0.84, 'sawtooth');
+        tone(495, 492, 0.069, 0.86, 'triangle');
+        tone(790, 785, 0.021, 0.67);
+        break;
       case 'item':
         tone(603, 1212, 0.103, 0.18);
         break;

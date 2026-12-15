@@ -1,6 +1,6 @@
 import * as T from '../three.js';
-import { shadows } from './sun.js';
-import { makeDetails } from './details.js';
+import { shadows } from './sun.js?day=5';
+import { makeDetails } from './details.js?day=5';
 
 const lighting = `
 uniform sampler2D skyMap;
@@ -45,6 +45,7 @@ const foliage =
   lighting +
   `
 uniform sampler2D canopy;
+varying vec3 tint;
 varying vec2 tc;
 varying vec3 wp;
 void main(){
@@ -54,7 +55,8 @@ void main(){
  vec3 ray=wp-cameraPosition;
  float d=max(.001,length(ray));
  vec3 leaves=max(vec3(0.),l.rgb-max(.0,key-.27)*.66)*vec3(.773,.847,.725);
- leaves*=mix(.59,1.23,smoothstep(.4,13.,wp.y));
+ leaves*=mix(.69,1.22,smoothstep(.4,12.,wp.y))*tint;
+ leaves=mix(leaves,vec3(dot(leaves,vec3(.22,.56,.22))),.078);
  gl_FragColor=vec4(finish(leaves,d,ray/d),1.);
 }`;
 const fragment =
@@ -84,7 +86,7 @@ void main(){
 
  // Reduced quality avoids normal-map filtering, specular highlights and
  // four-tap shadow filtering. Use the same shortcut on the distant banks.
- if(quick>.5||dist>125.){
+ if(quick>.5||dist>91.){
    vec3 surface=base;
    if(tile==0.){
     surface=texture2D(road,wp.xz*.222).rgb*vec3(.69,.764,.82);
@@ -119,7 +121,7 @@ void main(){
      vec3 pixels=texture2D(road,t).rgb;
      float macro=texture2D(road,street.yx*.046).g;
      vec3 bumps=texture2D(grain,t).rgb*2.-1.;
-     float wet=smoothstep(.59,.77,stain*.9+dust.b*.206);
+     float wet=.35*smoothstep(.59,.77,stain*.9+dust.b*.206);
      float lateral=abs(wp.x-clamp(.00175*wp.z-.795,-.71,0.));
      float track=wp.z>45.5?abs(lateral-1.385):4.;
      float ruts=1.-smoothstep(.1,.49,abs(track-.674));
@@ -132,11 +134,11 @@ void main(){
       if(wp.z<25.)albedo*=1.-.057*(1.-smoothstep(.18,.62,abs(mod(traffic+.69,1.58)-.82)));
       if(wp.z>46.&&wp.z<455.)ao*=1.-.4*smoothstep(2.38,3.,lateral);
      }else{
-      albedo=mix(base*(.794+.301*pixels.r),pixels*.71,smoothstep(.515,.75,dust.g)*.65);
+      albedo=mix(base*(.69+.296*pixels.r),pixels*.65,smoothstep(.472,.69,dust.g)*.76);
      }
      n=normalize(n+bumps.xzy*vec3(.23,.033,.23)*(1.-wet*.77));
      float fresnel=pow(max(0.,1.-abs(dot(n,-ray))),4.);
-     albedo+=vec3(.445,.636,.789)*fresnel*(.196+.48*wet);
+     albedo+=vec3(.445,.636,.789)*fresnel*(.139+.48*wet);
      spec=.123+wet*.7;
      gloss=31.+wet*90.;
    }else if(tile==6.){
@@ -145,11 +147,33 @@ void main(){
      float width=max(fwidth(joint),.005);
      albedo*=.96+.281*(dust.r-.5)-.32*smoothstep(.48-width,.49+width,joint);
      albedo*=.976+.04*cos(floor(wp.x*2.42)*14.+floor(wp.z*2.42)*2.3);
+   }else if(tile==13.){
+     vec2 barkUV=vec2(wp.x*.84+wp.z*.62,wp.y*.217);
+     vec3 bark=texture2D(grit,barkUV*vec2(4.3,1.)).rgb;
+     albedo*=.232+.91*bark.r+.442*dust.g;
+     albedo*=.86+.14*smoothstep(.0,3.,wp.y);
+     n=normalize(n+(bark-.5)*.56);
+     spec=.012;
+   }else if(tile==10.||tile==12.){
+     // Clearcoat and chrome pick up the sky above and a darker tree line below.
+     vec3 reflected=reflect(ray,n);
+     float rim=pow(max(0.,1.-abs(dot(n,ray))),3.);
+     float band=smoothstep(.04,.22,reflected.y+.04*sin(reflected.x*26.+wp.z*.78));
+     vec3 sky=mix(vec3(.19,.208,.18),vec3(.692,.809,.886),band);
+     float shine=tile==12.?.51+.27*rim:.061+.47*rim;
+     albedo=mix(base*(.945+dust.r*.084),sky,shine);
+     spec=tile==12.?.85:.635;
+     gloss=105.;
+   }else if(tile==11.){
+     albedo*=.746+.25*dust.r+.17*max(n.y,0.);
+     spec=.082;gloss=14.;
    }else if(tile==7.){
      vec3 reflection=reflect(ray,n);
      float rim=pow(max(0.,1.-abs(dot(n,ray))),3.);
      vec3 reflected=mix(vec3(.117,.173,.158),vec3(.671,.798,.865),smoothstep(-.05,.29,reflection.y));
-     albedo=mix(base,reflected,.27+.48*rim);spec=.511;gloss=81.;
+     float streetLine=.076+.055*sin(reflection.x*16.+wp.x*.36)+.047*cos(reflection.z*13.);
+     reflected*=.47+.53*smoothstep(streetLine-.03,streetLine+.04,reflection.y);
+     albedo=mix(base,reflected,.26+.56*rim);spec=.511;gloss=81.;
    }else if(tile==8.){
      albedo*=.386+dust.g*.46+stain*.31;spec=.013;
      albedo+=vec3(.083,.026,-.046)*smoothstep(.34,.66,stain+.17*dust.g);
@@ -179,14 +203,14 @@ void main(){
  }
  float diffuse=max(0.,dot(n,sun));
  float irradiance=dist>118.?1.:sunAt(wp,n);
- vec3 ambient=mix(vec3(.301,.337,.373),vec3(.605,.679,.796),.5+.5*n.y);
+ vec3 ambient=mix(vec3(.301,.337,.373),vec3(.596,.65,.737),.5+.5*n.y);
  vec3 bounce=vec3(.088,.068,.057)*(1.-abs(n.y));
  vec3 direct=vec3(.622,.549,.434)*diffuse*irradiance;
  vec3 halfDir=normalize(sun-ray);
  float shine=pow(max(dot(n,halfDir),0.),gloss)*spec*irradiance;
  vec3 color=albedo*(ambient+bounce+direct)*ao+shine*vec3(1.,.92,.84);
 
- if(tile==7.)color+=albedo*.11;
+ if(tile==7.||tile==12.)color+=albedo*.15;
  color+=vec3(1.,.72,.38)*flash/(1.+dist*dist);
  gl_FragColor=vec4(finish(color,dist,ray),1.);
 }`;
@@ -230,7 +254,7 @@ export function daylight(assets, level) {
   });
   const mat = new T.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: fragment });
   const sky = new T.Mesh(
-    new T.SphereGeometry(750, 36, 20),
+    new T.SphereGeometry(750, 22, 12),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
@@ -255,13 +279,17 @@ export function daylight(assets, level) {
   sky.frustumCulled = false;
   sky.renderOrder = 3;
   const leaves = new T.ShaderMaterial({
+    side: T.DoubleSide,
     uniforms,
     vertexShader: `
      uniform float sway;
+     attribute vec3 tone;
+     varying vec3 tint;
      varying vec2 tc;
      varying vec3 wp;
      void main(){
        tc=uv;
+       tint=tone;
        wp=(modelMatrix*vec4(position,1.)).xyz;
        float phase=wp.z*.396+wp.x*.17;
        float amount=smoothstep(2.,12.,wp.y);

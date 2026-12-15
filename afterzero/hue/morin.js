@@ -1,5 +1,7 @@
-import { board } from './details.js';
-import { morin, slope } from './route.js';
+import * as T from '../three.js';
+import { buildBatch } from '../1997/scenery.js?day=5';
+import { board } from './details.js?day=5';
+import { morin, slope } from './route.js?day=5';
 
 const white = 0xf2eee2,
   cornice = 0xfffbf2,
@@ -10,6 +12,8 @@ const half = Math.PI / 2;
 // The long front follows Lê Lợi. The central five bays face the intersection.
 export function hotel(b) {
   const { box, cyl, at } = b;
+  const flower = new T.SphereGeometry(0.5, 5, 3);
+  const hedge = new T.SphereGeometry(0.5, 8, 5);
   function wing(p, q, windows, central = false) {
     const length = Math.hypot(q[0] - p[0], q[1] - p[1]),
       width = length / windows;
@@ -49,10 +53,43 @@ export function hotel(b) {
       box(v, 8.12, 0.048, 0.414, 7.48, 0.387, white, 2);
       box(v, 11.69, 0.136, 0.653, 0.272, 0.431, 0xd7c091);
       box(v, 1.88, 0.24, 0.48, 3.66, 0.793, white);
-      box(u, 1.85, 0.132, width - 0.568, 3.32, 0.107, 0xffffff, central ? board.portal : board.shop);
+      if (central && i === 2) {
+        box(0, 1.78, 0.179, 3.84, 3.21, 0.17, 0x241d19);
+        // Warm timber recess with a transom over the hotel doors.
+        box(0, 1.57, 0.277, 2.82, 2.61, 0.04, 0x302b21);
+        box(0, 0.49, 0.302, 2.73, 0.319, 0.026, 0x9a6635);
+        for (const side of [-1, 1]) {
+          box(side * 1.45, 1.75, 0.39, 0.147, 3.29, 0.342, 0x512f1e);
+          box(side * 1.462, 1.72, 0.572, 0.028, 3.21, 0.038, 0xd9a159);
+          for (let j = 0; j < 3; j++)
+            box(side * (0.47 + j * 0.24), 2.35 - j * 0.069, 0.301, 0.158, 0.046, 0.022, 0xffcc72, -1);
+        }
+        box(0, 2.959, 0.389, 3.31, 0.117, 0.366, 0x713c24);
+        for (let j = -6; j <= 6; j++) box(0.228 * j, 3.21, 0.429, 0.046, 0.384, 0.12, 0x864b29);
+      } else {
+        box(u, 1.85, 0.132, width - 0.568, 3.32, 0.107, 0xffffff, central ? board.portal : board.shop);
+        if (central) {
+          const wood = 0x47271c;
+          for (let j = -2; j <= 2; j++) box(u + j * 0.933, 1.78, 0.242, 0.065, 2.86, 0.091, wood);
+          box(u, 1.25, 0.235, 3.82, 0.06, 0.105, wood);
+          box(u, 2.52, 0.235, 3.82, 0.06, 0.105, wood);
+          box(u, 0.478, 0.213, 3.98, 0.684, 0.247, white, 2);
+          box(u, 0.834, 0.304, 4.02, 0.105, 0.33, cornice);
+        }
+      }
       if (i % 4 === 1 && !central)
         box(u, 2.98, 0.354, width * 0.8, 0.549, 0.149, 0xffffff, i < 4 ? board.cafe : board.coffee);
       if (central) {
+        box(v, 0.536, 0.287, 0.699, 0.937, 0.88, 0xd9cdbb, 2);
+        box(v, 0.98, 0.326, 0.761, 0.099, 0.904, cornice);
+        box(v, 3.234, 0.312, 0.809, 0.167, 0.953, 0xeee5d2);
+        box(v, 3.411, 0.312, 0.907, 0.188, 0.996, cornice);
+        box(v, 2.47, 0.71, 0.093, 0.491, 0.167, 0x423426);
+        box(v, 2.639, 0.889, 0.08, 0.058, 0.417, 0x392e26);
+        cyl(v, 2.442, 1.06, 0.195, 0.34, 0.195, 0xffd588);
+        cyl(v, 2.64, 1.06, 0.288, 0.085, 0.288, 0x3e3127);
+        cyl(v, 2.248, 1.06, 0.222, 0.048, 0.222, 0x3e3127);
+        for (const side of [-1, 1]) box(v + 0.089 * side, 2.45, 1.117, 0.023, 0.342, 0.03, 0x392418);
         box(u, 16.51, 0.118, width, 0.83, 0.286, cornice);
         for (let j = -3; j <= 3; j++) box(u + j * 0.513, 16.57, 0.271, 0.214, 0.57, 0.082, inset);
       }
@@ -68,21 +105,97 @@ export function hotel(b) {
     cyl(0, 18.543, 0.37, 3.37, 0.576, 3.37, white, 0, half);
     box(0, 17.897, 0.683, 3.05, 3.01, 0.035, 0xffffff, board.crest);
     box(0, 16.43, 0.645, 10.2, 0.755, 0.028, 0xffffff, board.morin);
-    for (let i = -2; i <= 2; i++) {
-      const x = i * width;
-      box(x, 0.168, 1.387, 0.616, 0.382, 0.61, 0x905130);
-      for (let j = 0; j < 3; j++)
-        cyl(x, 0.49 + j * 0.325, 1.387, 0.769 - 0.16 * j, 0.35, 0.773 - 0.16 * j, 0x496130);
+    box(0, 0.052, 1.44, length + 0.47, 0.122, 3.18, 0xc4bca8, 6);
+    for (let j = 0; j < 3; j++) {
+      box(0, 0.147 + j * 0.056, 2.326 - j * 0.352, 3.92 - 0.22 * j, 0.09, 0.38, 0xb1a697, 1);
+      box(0, 0.19 + j * 0.056, 2.491 - j * 0.352, 3.91 - 0.22 * j, 0.023, 0.055, 0x5c554a);
     }
-    box(0, 0.148, 3.86, 10.63, 0.271, 0.986, 0x885736);
-    box(0, 0.427, 3.86, 10.5, 0.334, 0.856, 0x7a963b, 8);
-    for (let i = -6; i <= 6; i++) box(i * 0.78, 0.583, 3.85, 0.412, 0.216, 0.44, i % 2 ? 0x973b37 : 0xffac43);
+    box(0, 0.241, 0.826, 3.593, 0.132, 1.223, 0x68473b, 1);
+    box(0, 0.32, 0.864, 2.24, 0.018, 1.14, 0x8a241c, 1);
+    for (const side of [-1, 1]) {
+      const x = side * 3.606;
+      box(x, 0.169, 3.86, 4.08, 0.279, 1.04, 0x825239, 1);
+      box(x, 0.321, 3.86, 4.16, 0.083, 1.148, 0xaf8462, 1);
+      box(x, 0.397, 3.86, 3.955, 0.149, 0.926, 0x4b662a, 8);
+      for (let k = 0; k < 13; k++) {
+        const dx = x + (k - 6) * 0.291;
+        b.shape(
+          hedge,
+          dx,
+          0.482 + 0.046 * Math.sin(13 * k),
+          3.861,
+          0.496,
+          0.27,
+          0.728,
+          k % 2 ? 0x527135 : 0x64813c,
+          8,
+        );
+        for (let j = 0; j < 3; j++)
+          b.shape(
+            flower,
+            dx + 0.088 * Math.cos(k + j),
+            0.594 + 0.051 * Math.sin(k * 93 + j),
+            3.61 + j * 0.247,
+            0.123,
+            0.113,
+            0.117,
+            [0xe7a63b, 0xc5343d, 0xf0db9a, 0xc74a3a][(k + j) % 4],
+          );
+      }
+      for (const u of [2.174, 5.21, 9.79]) {
+        cyl(u * side, 0.313, 1.182, 0.622, 0.459, 0.619, 0x975539);
+        cyl(u * side, 0.521, 1.182, 0.695, 0.116, 0.695, 0xbd774e);
+        cyl(u * side, 0.936, 1.182, 0.073, 0.974, 0.073, 0x573d24);
+        for (let j = 0; j < 3; j++) {
+          const w = 0.84 - 0.173 * j;
+          b.shape(hedge, u * side, 0.729 + j * 0.337, 1.182, w, 0.419, w, 0x55732a + j * 0x050603, 8);
+        }
+      }
+      b.beam([side * 1.671, 2.958, 1.01], [side * 1.671, 2.608, 1.01], 0.026, 0.026, 0x532f1e);
+      b.ball(side * 1.671, 2.413, 1.01, 0.441, 0.39, 0.441, 0xcb2218);
+      for (const band of [2.205, 2.618]) cyl(side * 1.671, band, 1.01, 0.196, 0.055, 0.196, 0xf1ae42);
+      cyl(side * 1.671, 2.078, 1.01, 0.046, 0.26, 0.046, 0xd83c21);
+    }
   }
   wing([10.27, -66.03], morin[0], 10);
   wing(morin[0], morin[1], 5, true);
   wing(morin[1], morin[2], 11);
   wing(morin[2], morin[3], 16);
   at();
+}
+
+// Hinges coincide with the two uprights of the central bay.
+export function hotelDoors(stage, mat) {
+  const [a, b] = morin;
+  const yaw = Math.atan2(a[1] - b[1], b[0] - a[0]);
+  const hinges = [-1, 1].map((side) => {
+    const panel = buildBatch(mat),
+      x = -0.681 * side;
+    const wood = 0x503121;
+    panel.box(x, 1.617, 0, 1.366, 2.609, 0.087, wood);
+    panel.box(x, 1.783, 0.056, 1.169, 2.008, 0.034, 0x2a434a, 7);
+    panel.box(x, 0.532, 0.058, 1.101, 0.233, 0.035, 0x714634);
+    for (const v of [1.39, 2.244]) panel.box(x, v, 0.079, 1.194, 0.055, 0.044, wood);
+    for (const s of [-1, 1]) panel.box(x + s * 0.208, 1.78, 0.084, 0.041, 2.104, 0.039, wood);
+    panel.cyl(-side * 1.207, 1.46, 0.16, 0.049, 0.575, 0.049, 0xeac081);
+    for (const y of [1.206, 1.719]) panel.box(-side * 1.207, y, 0.12, 0.087, 0.08, 0.148, 0xc1893f);
+    const mesh = panel.end();
+    const pivot = side * 1.363;
+    mesh.position.set(
+      (a[0] + b[0]) * 0.5 + Math.cos(yaw) * pivot + Math.sin(yaw) * 0.61,
+      0,
+      (a[1] + b[1]) * 0.5 - Math.sin(yaw) * pivot + Math.cos(yaw) * 0.61,
+    );
+    mesh.rotation.y = yaw;
+    stage.add(mesh);
+    return mesh;
+  });
+  return (game) => {
+    const t = game.morinRun && game.goal?.effect === 'finish' ? Math.max(0, 1 - game.doorTime) : 0;
+    const angle = 1.49 * t * t * (3 - 2 * t);
+    hinges[0].rotation.y = yaw - angle;
+    hinges[1].rotation.y = yaw + angle;
+  };
 }
 
 // Side streets and distant rooflines are kept light enough to draw behind the truss.

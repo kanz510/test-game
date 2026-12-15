@@ -1,6 +1,6 @@
-import { buildBatch } from '../1997/scenery.js?hu97=1';
-import { center, span, south, north } from './route.js';
-import { board } from './details.js';
+import { buildBatch } from '../1997/scenery.js?day=5';
+import { center, span, south, north } from './route.js?day=5';
+import { board } from './details.js?day=5';
 
 const iron = 0xabb1af,
   bright = 0xc4c7c2,

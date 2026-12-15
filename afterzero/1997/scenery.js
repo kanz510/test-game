@@ -17,7 +17,7 @@ const dark = 0x222626,
   green = 0x23605c;
 
 // Bake local transforms into static geometry so fixtures share a single draw.
-export function buildBatch(material, partition = false) {
+export function buildBatch(material, partition = false, doubleSidedLeaves = false) {
   const chunks = new Map();
   const foliage = [
     [0, 19, 512, 432],
@@ -38,7 +38,7 @@ export function buildBatch(material, partition = false) {
     oz = z;
     angle = a;
   }
-  function shape(geo, x, y, z, w, h, d, c, tile, rz, rx, ry) {
+  function shape(geo, x, y, z, w, h, d, c, tile = -1, rz = 0, rx = 0, ry = 0) {
     const cs = Math.cos(angle),
       sn = Math.sin(angle);
     matrix
@@ -106,8 +106,21 @@ export function buildBatch(material, partition = false) {
   }
   function leaf(x, z, height, type, angle) {
     const [, , w, h] = foliage[type];
-    for (const a of [angle, angle + Math.PI])
-      shape(leafPlane, x, height * 0.5, z, (height * w) / h, height, 1, 0xffffff, -20 - type, 0, 0, a);
+    for (let i = 0; i < (doubleSidedLeaves ? 1 : 2); i++)
+      shape(
+        leafPlane,
+        x,
+        height * 0.5,
+        z,
+        (height * w) / h,
+        height,
+        1,
+        0xffffff,
+        -20 - type,
+        0,
+        0,
+        angle + i * Math.PI,
+      );
   }
   function finish({ pos, normal, tint, uv, ids, indices }) {
     const geometry = new T.BufferGeometry();
@@ -132,7 +145,7 @@ export function buildBatch(material, partition = false) {
     }
     return group;
   }
-  return { at, box, cyl, ball, end, beam, leaf };
+  return { at, box, cyl, ball, end, beam, leaf, shape };
 }
 export function furnish(level, mat, addMoving) {
   const batch = buildBatch(mat, true),

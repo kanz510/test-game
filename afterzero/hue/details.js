@@ -13,7 +13,7 @@ export const board = {
   coffee: 23,
   school: 24,
   flag: 25,
-  traffic: 26,
+  bike: 26,
   plate: 27,
   portal: 28,
   balcony: 29,
@@ -42,7 +42,7 @@ export function makeDetails() {
   };
   const text = (s, y, h, color, max = 482, font = 'az, sans-serif') => {
     c.fillStyle = color;
-    c.font = h + 'px ' + font;
+    c.font = (s === 'HOTEL SAIGON MORIN' ? '700 ' : '') + h + 'px ' + font;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(s, 256, y, max);
@@ -81,7 +81,7 @@ export function makeDetails() {
       text(
         label,
         name ? 77 : 64,
-        i === board.morin ? 44 : name ? 66 : 76,
+        i === board.morin ? 76 : name ? 66 : 76,
         fg,
         461,
         [16, 20].includes(i) ? 'Georgia, serif' : 'az, sans-serif',
@@ -100,9 +100,13 @@ export function makeDetails() {
     c.fillStyle = '#ffdb27';
     c.fill();
   });
-  tile(board.traffic, () => {
-    rect(0, 0, 512, 128, '#17342e');
-    text('←    LÊ LỢI          HÙNG VƯƠNG    ↑', 63, 56, '#ffffff');
+  tile(board.bike, () => {
+    rect(0, 0, 512, 128, '#191c20');
+    rect(8, 3, 496, 122, '#f6f3e7');
+    c.scale(3, 1);
+    c.translate(-171, 0);
+    text('75-B1', 37, 64, '#171921', 142);
+    text('036.82', 94, 62, '#171921', 142);
   });
   for (const i of [board.portal, board.balcony, board.attic, board.office, board.hotel, board.shop]) {
     tile(i, () => {

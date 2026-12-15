@@ -50,12 +50,29 @@ export function bakeSun(renderer, stage, canopy, compact) {
   const original = renderer.getRenderTarget(),
     clear = renderer.getClearColor(new T.Color()),
     auto = renderer.autoClear;
-  const culled = [];
-  stage.traverse((o) => {
-    if (o.frustumCulled) {
-      o.frustumCulled = false;
-      culled.push(o);
-    }
+  // The atlas has three disjoint strips. Project each object's world bounds
+  // once so a street object is not drawn into both distant river strips.
+  const casters = [];
+  stage.updateMatrixWorld(true);
+  const bounds = new T.Box3();
+  stage.traverseVisible((mesh) => {
+    if (!mesh.isMesh) return;
+    const geo = mesh.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    bounds.copy(geo.boundingBox).applyMatrix4(mesh.matrixWorld);
+    const { min, max } = bounds;
+    const west = min.x + 0.823 * min.y,
+      east = max.x + 0.823 * max.y;
+    const from = min.z - 0.464 * max.y,
+      to = max.z - 0.464 * min.y;
+    const mask =
+      max.y < 0.235
+        ? 0
+        : (east >= -71 && west <= 71 && to >= -64 && from <= 102 ? 1 : 0) |
+          (east >= -12 && west <= 15 && to >= 85 && from <= 283 ? 2 : 0) |
+          (east >= -12 && west <= 15 && to >= 275 && from <= 473 ? 4 : 0);
+    casters.push({ mesh, mask, culled: mesh.frustumCulled });
+    mesh.frustumCulled = false;
   });
   stage.overrideMaterial = mat;
   renderer.autoClear = false;
@@ -63,6 +80,7 @@ export function bakeSun(renderer, stage, canopy, compact) {
   renderer.setRenderTarget(target);
   renderer.clear();
   for (let i = 0; i < 3; i++) {
+    for (const { mesh, mask } of casters) mesh.visible = !!(mask & (1 << i));
     mat.uniforms.stripIndex.value = i;
     target.viewport.set(!i ? 0 : (0.75 + (i - 1) * 0.125) * side, 0, (!i ? 0.75 : 0.125) * side, side);
     renderer.setRenderTarget(target);
@@ -72,7 +90,10 @@ export function bakeSun(renderer, stage, canopy, compact) {
   renderer.setClearColor(clear);
   renderer.autoClear = auto;
   stage.overrideMaterial = null;
-  for (const obj of culled) obj.frustumCulled = true;
+  for (const { mesh, culled } of casters) {
+    mesh.frustumCulled = culled;
+    mesh.visible = true;
+  }
   mat.dispose();
   return target.texture;
 }

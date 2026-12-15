@@ -1,5 +1,6 @@
-import { south, north, center, crossings, slope, signals, parking, trees } from './route.js';
-import { board } from './details.js';
+import * as T from '../three.js';
+import { south, north, center, crossings, slope, signals, parking, trees } from './route.js?day=5';
+import { board } from './details.js?day=5';
 
 const metal = 0x727a78,
   tyre = 0x212428,
@@ -62,6 +63,17 @@ function sedan(b, color) {
   for (const s of [-1, 1]) box(0, 0.465, s * 2.206, 0.574, 0.14, 0.027, 0xffffff, board.plate);
 }
 
+export function distantVehicle(b, type, color) {
+  if (type === 'car') sedan(b, color);
+  else if (type === 'cyclo') {
+    for (const x of [-0.467, 0.467, 0]) b.cyl(x, 0.34, x ? -0.63 : 0.81, 0.68, 0.067, 0.68, tyre, half);
+    b.box(0, 0.49, -0.28, 0.86, 0.17, 1.28, color);
+    b.box(0, 0.825, 0.08, 0.863, 0.72, 0.128, color);
+    b.box(0, 1.64, -0.31, 1.04, 0.14, 1.04, color);
+    for (const x of [-0.42, 0.42]) b.beam([x, 0.47, 0], [x, 1.66, -0.17], 0.036, 0.036, metal);
+    b.beam([0, 0.52, 0], [0, 0.41, 0.82], 0.11, 0.16, metal);
+  } else scooter(b, color);
+}
 function zebra(b, x, z, a, w) {
   b.at(x, z, a);
   for (let i = -w; i <= w; i++) b.box(i * 0.718, 0.023, 0, 0.38, 0.014, 3.81, 0xf4eee2, 4);
@@ -86,12 +98,26 @@ function signal(b, x, z, a) {
   }
   box(-1.4, 2.876, 0, 2.61, 0.709, 0.089, 0xffffff, Math.abs(Math.sin(a)) > 0.5 ? board.leLoi : board.hung);
 }
+// The footway follows the inner edge of the two curved kerbs at the hotel end.
+function corner(b, side) {
+  const path = new T.Shape();
+  const cx = 19.33 * side,
+    cz = -19.31 + side * 1.1;
+  path.moveTo(cx, -cz);
+  for (let j = 0; j <= 20; j++) {
+    const a = (j * Math.PI) / 40;
+    path.lineTo(cx - 11.53 * side * Math.cos(a), -cz - 11.53 * Math.sin(a));
+  }
+  path.closePath();
+  b.shape(new T.ShapeGeometry(path), 0, 0.084, 0, 1, 1, 1, 0xb7b1a1, 6, 0, -Math.PI * 0.5, 0);
+}
 export function streetscape(b, flagAnchors) {
   const { box, at, cyl, beam } = b;
   // Four real crossing locations. The east-west road bears about five degrees off-axis.
   box(0, -0.202, -66.1, 15.68, 0.395, 182.4, 0xffffff, 0);
   box(0, -0.221, 0, 351, 0.435, 14.8, 0xffffff, 0, 0, 0, -Math.atan(slope));
   box(-0.37, -0.179, 35.47, 10.35, 0.354, 22.36, 0xfdfdfd, 0, 0, 0, -0.024);
+  box(0, -0.23, -1.3, 39, 0.442, 36.8, 0xffffff, 0);
   box(0, -0.523, 6, 450, 0.85, 146, 0x8a9859, 8);
   box(0, -0.451, -103, 356, 0.73, 116, 0xb2aa9a, 1);
   box(0, -0.318, north + 42, 502, 0.594, 84, 0x9bab72, 8);
@@ -114,6 +140,8 @@ export function streetscape(b, flagAnchors) {
   }
   at();
   for (let s of [-1, 1]) {
+    if (b.shape) corner(b, s);
+    box(s * 9.05, 0.025, -20, 2.57, 0.113, 5.92, 0xb7b1a1, 6);
     box(s * 8.992, 0.008, -85, 2.679, 0.19, 126, 0xc7beb0, 6);
     box(s * 7.729, 0.026, -85, 0.264, 0.247, 126, 0xd2cabb, 1);
     for (let j = 0; j < 11; j++) {
@@ -122,6 +150,7 @@ export function streetscape(b, flagAnchors) {
       const z = -19.31 + 11.59 * Math.sin(a) + s * 1.1;
       box(x, 0.066, z, 0.375, 0.184, 1.867, j % 2 ? red : white, 4, 0, 0, a * s);
     }
+    box(s * 12.94, 0.02, 16.84 + s * 0.95, 10.29, 0.123, 8.4, 0xb6b09d, 6);
     box(s * 6.51, 0.019, 33, 2.91, 0.136, 22, 0xcdc6b2, 6);
     box(s * 52, 0.016, 39, 90, 0.125, 4.66, 0xd0c8b6, 6);
     box(s * 49, 0.02, 21, 83, 0.129, 3.13, 0xc6bba8, 6);
@@ -133,12 +162,20 @@ export function streetscape(b, flagAnchors) {
       box(x, 9.46, z - 2.58, 0.41, 0.123, 1.201, 0xb5b4ac);
     }
   }
-  for (const signalPos of signals) signal(b, ...signalPos);
-  for (const [type, x, z, a, color] of parking) {
-    at(x, z, a);
-    if (type === 'car') sedan(b, color);
-    else scooter(b, color);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const x = side * (5.08 + i * 4.91),
+        z = 8.3 + slope * x;
+      box(x, 0.018, z, 0.79, 0.077, 0.429, 0x4f4e46, 1, 0, 0, -Math.atan(slope));
+      for (let j = -4; j <= 4; j++) box(x + j * 0.077, 0.067, z + j * 0.006, 0.033, 0.019, 0.346, 0x171c20);
+    }
   }
+  for (const signalPos of signals) signal(b, ...signalPos);
+  if (!flagAnchors)
+    for (const [type, x, z, a, color] of parking) {
+      at(x, z, a);
+      distantVehicle(b, type, color);
+    }
   // Flag poles and the bridge approach street lights.
   at();
   for (const sign of [-1, 1])
@@ -149,10 +186,11 @@ export function streetscape(b, flagAnchors) {
       if (flagAnchors) flagAnchors.push({ x, z });
       else box(x - 0.813, 5.818, z, 1.68, 1.085, 0.016, 0xffffff, board.flag, 0.057, 0, 0.13);
     }
-  for (const [x, z, h] of trees) {
-    cyl(x, h * 0.185, z, 0.407, h * 0.37, 0.44, 0x665440);
-    cyl(x, 0.537, z, 0.421, 1.1, 0.457, 0xe0d6bc);
-  }
+  if (!flagAnchors)
+    for (const [x, z, h] of trees) {
+      cyl(x, h * 0.185, z, 0.407, h * 0.37, 0.44, 0x665440);
+      cyl(x, 0.537, z, 0.421, 1.1, 0.457, 0xe0d6bc);
+    }
   // Short side streets are closed by low temporary barriers.
   for (const [x, z, angle, w] of [
     [-55, -4, -half, 14],

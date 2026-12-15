@@ -40,10 +40,17 @@ export const parking = [
   ['scooter', 1.55, 250, -0.33, 0x254460],
   ['car', -1.76, 198, Math.PI + 0.036, 0x258481],
   ['scooter', -2.02, 156, -0.19, 0xefebe4],
-  ['scooter', 0.97, 97, -0.27, 0xb32214],
-  ['car', -1.98, 71, Math.PI - 0.024, 0xddd8cf],
-  ['scooter', 3.56, 29, 0.38, 0x273538],
-  ['scooter', -6.9, 18, -0.63, 0xb44333],
+  ['scooter', 1.38, 88, -0.17, 0x245766],
+  ['car', -2.02, 71, Math.PI - 0.072, 0xe4e2d6],
+  ['scooter', -2.56, 51.5, -0.23, 0xebe3c9],
+  ['scooter', 2.49, 30.4, 0.32, 0xae211c],
+  ['scooter', 2.58, 33.1, -0.27, 0x28444e],
+  ['scooter', -5.75, 18, -0.63, 0x356878],
+  ['scooter', -7.55, 17.3, -0.83, 0xd4b785],
+  ['car', -5.4, 6.1, 2.86, 0xf3eee7],
+  ['scooter', 8.29, -4.78, 1.25, 0x222d3a],
+  ['cyclo', 18.35, -5.28, 2.45, 0xad231c],
+  ['scooter', 6.77, -17.9, 0.39, 0x4b2934],
   ['car', -19.7, -4.34, Math.PI / 2 - 0.11, 0x3a4750],
   ['car', 34.6, 5.68, Math.PI / 2 - 0.07, 0xdfded8],
   ['scooter', 7.55, -27.2, -0.41, 0xf5edd5],
@@ -58,9 +65,9 @@ export const signals = [
 ];
 export const trees = [
   [-10, 43, 15, 0],
-  [10.1, 46.2, 16, 1],
+  [10.1, 46.2, 14.4, 1],
   [-14.2, 28, 12, 1],
-  [12.6, 29.1, 12, 0],
+  [10.15, 29.1, 12.6, 0],
   [-25.1, 13.6, 13, 1],
   [-38, 11, 12, 2],
   [-52, 9.5, 11, 0],
@@ -75,6 +82,8 @@ export const trees = [
   [34.5, -6.25, 9, 1],
   [51, -4.47, 10.1, 2],
   [63.5, -3.6, 9, 0],
+  [8.32, -21.75, 10.8, 1],
+  [25.12, -5.98, 9.8, 2],
   [-10.1, -24.4, 11, 1],
   [-10.4, -35.6, 9, 2],
   [-10.36, -49, 11, 0],
@@ -103,7 +112,7 @@ function layout(explore) {
   rect('Lê Lợi • Hùng Vương', -20, -13, 40, 28);
   rect('Đường Hùng Vương', -9.5, -51, 18.2, 39);
   rect('Khách sạn Morin', 8.4, -21.9, 4.6, 11.2);
-  rect('Khách sạn Morin', 12.5, -16.4, 5.4, 6.5);
+  rect('Khách sạn Morin', 12.5, -17.4, 5.4, 7.5);
   rect('Đường Lê Lợi', -54, -14.8, 43, 29.8);
   rect('Đường Lê Lợi', 17, -8.1, 37, 24);
   const solid = (x, z, w, d, h) => solids.push({ x, z, w, d, h });
@@ -113,14 +122,14 @@ function layout(explore) {
   }
   for (const [type, x, z, a] of parking) {
     const car = type === 'car',
-      w = car ? 1.82 : 0.71,
-      d = car ? 4.31 : 1.82;
+      w = car ? 1.82 : type === 'cyclo' ? 1.04 : 0.71,
+      d = car ? 4.31 : type === 'cyclo' ? 2.36 : 1.87;
     solid(
       x,
       z,
       Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * d,
       Math.abs(Math.cos(a)) * d + Math.abs(Math.sin(a)) * w,
-      car ? 1.47 : 1.15,
+      car ? 1.47 : type === 'cyclo' ? 1.76 : 1.15,
     );
   }
   for (const side of [-1, 1])
@@ -131,7 +140,12 @@ function layout(explore) {
   for (const [x, z] of [...signals, ...trees]) solid(x, z, 0.48, 0.48, 4);
   // The diagonal corner of Morin, then the rounded curb in front of it.
   for (let i = 0; i < 17; i++) solid(9 + i, -24.4 + i * 1.1, 1.06, 0.91, 18);
-  for (let i = 0; i < 10; i++) solid(11.3 + i * 0.82, -16.55 + i * 0.9, 0.98, 0.99, 0.52);
+  // Two low flower beds leave the steps in the middle free.
+  for (const side of [-1, 1])
+    for (let i = 0; i < 5; i++) {
+      const u = side * (1.99 + i * 0.81);
+      solid(13.74 + u * 0.67, -13.72 + u * 0.743, 1, 1, 0.51);
+    }
   const goals = explore
     ? []
     : [
@@ -217,14 +231,86 @@ function layout(explore) {
   };
 }
 
+// The short mission shares the same pavement, vehicle positions and collisions
+// as the long crossing. The supply case is an objective, not loose loot.
+function lastSpan() {
+  const level = layout(false);
+  level.start = { x: -0.46, z: 101, yaw: 0.005, pitch: 0.027 };
+  level.threats = [
+    { x: -1.55, z: 82, type: 'walker' },
+    { x: 0.62, z: 65, type: 'runner' },
+    { x: -1.49, z: 60, type: 'walker' },
+    { x: -9.6, z: 13.5, type: 'walker' },
+    { x: 12.7, z: 6.25, type: 'walker' },
+    { x: -2.7, z: -12.7, type: 'runner' },
+  ];
+  level.vents = level.vents.filter((v) => v.z < 120);
+  level.vents.push(
+    { x: -10.45, z: 19.45 },
+    { x: 11.4, z: 19.55 },
+    { x: 22, z: -3.2 },
+    { x: 3.2, z: -21.6 },
+    { x: -7.3, z: 4.4 },
+  );
+  level.triggers = [];
+  level.loot = [
+    { x: -1.47, z: 54.1, type: 'med' },
+    { x: 6.06, z: 14.7, type: 'ammo' },
+    { x: 11.1, z: -6.9, type: 'med' },
+  ];
+  level.goals = [
+    { x: -0.19, z: 48.5, title: 'Qua nhịp cầu cuối' },
+    {
+      x: 1.47,
+      z: 30.86,
+      title: 'Lấy tiếp tế cạnh xe đỏ',
+      action: 'Lấy tiếp tế',
+      effect: 'search',
+      line: 'alarm',
+    },
+    { x: 3.14, z: 10.5, title: 'Băng qua đường Lê Lợi', effect: 'alarm', line: 'sirens' },
+    { x: 13.47, z: -13.44, title: 'Tới cửa khách sạn Morin', action: 'Gọi cửa', effect: 'door' },
+    { x: 15.29, z: -15.12, title: 'Vào khách sạn Morin', action: 'Vào Morin', effect: 'finish' },
+  ];
+  level.supply = { ...level.goals[1], type: 'ammo' };
+  level.cases = [...level.loot, level.supply];
+  return level;
+}
+
 export class Crossing extends Campaign {
-  constructor(explore, emit, random = Math.random) {
-    super(fresh(), emit, random, false, () => layout(explore));
+  constructor(explore, emit, random = Math.random, shortRoute = false) {
+    const morinRun = shortRoute && !explore;
+    super(fresh(), emit, random, false, morinRun ? lastSpan : () => layout(explore));
+    this.morinRun = morinRun;
+    this.doorTime = 0;
     this.pitch = this.level.start.pitch;
     this.explore = explore;
   }
 
+  get waiting() {
+    return this.doorTime > 0 || super.waiting;
+  }
+  get target() {
+    if (this.doorTime > 0 && !this.player.pin) return 'Chờ mở cửa · ' + Math.ceil(this.doorTime) + ' s';
+    return super.target;
+  }
+  advance() {
+    const effect = this.goal.effect;
+    super.advance();
+    if (!this.morinRun) return;
+    if (effect === 'search') {
+      this.level.supply.used = true;
+      this.emit('sound', 'horn');
+    }
+    if (effect === 'door') {
+      this.doorTime = 12;
+      this.emit('sound', 'tick');
+      this.emit('line', 'behind');
+      this.horde(6, 'runner');
+    }
+  }
   get area() {
+    if (this.morinRun && this.player.z < -7 && this.player.x > 7) return 'Khách sạn Morin';
     const { x, z } = this.player;
     if (z <= 21 && z >= -15 && Math.abs(x) < 12) return 'Lê Lợi • Hùng Vương';
     if (z < 22 && z > -15 && Math.abs(z - x * slope) < 9) return 'Đường Lê Lợi';
@@ -232,7 +318,16 @@ export class Crossing extends Campaign {
     return super.area;
   }
   direct(dt) {
-    if (!this.explore) super.direct(dt);
+    if (this.explore) return;
+    if (this.doorTime > 0) {
+      if (this.doorTime > 1 && this.doorTime - dt <= 1) this.emit('sound', 'gate');
+      this.doorTime = Math.max(0, this.doorTime - dt);
+      if (!this.doorTime) {
+        this.emit('sound', 'tick');
+        this.emit('tip', 'Cửa đã mở');
+      }
+    }
+    super.direct(dt);
   }
   visit(index) {
     if (!this.explore || !views[index]) return;

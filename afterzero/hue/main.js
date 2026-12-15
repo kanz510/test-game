@@ -2,10 +2,10 @@ import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
 import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.js?morning=1';
 import { distance } from '../1997/paths.js?hu97=1';
-import { soundscape } from '../1997/sound.js?day=4';
+import { soundscape } from '../1997/sound.js?day=5';
 import { soundtrack } from './score.js';
-import { Crossing, views } from './route.js';
-import { gameView, loadArt } from './view.js?day=4';
+import { Crossing, views } from './route.js?day=5';
+import { gameView, loadArt } from './view.js?day=5';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -255,7 +255,7 @@ function instructions(back) {
   panel(
     'Cách chơi',
     move +
-      '\n\nSinh tồn · Theo hình thoi vàng, lấy tiếp tế cạnh xe máy rồi đến ngã tư.\nDạo phố · Chọn Đổi điểm để đến một trong năm góc nhìn. Chạm biểu tượng con mắt để ẩn nút.',
+      '\n\nSinh tồn · Lấy tiếp tế cạnh xe đỏ, tới Morin và sống sót cho đến khi cửa mở.\nCả tuyến · Từ đầu cầu Bắc tới ngã tư Lê Lợi – Hùng Vương.\nDạo phố · Chọn Đổi điểm để đến một trong năm góc nhìn. Chạm biểu tượng con mắt để ẩn nút.',
     [['Đã hiểu', back]],
   );
 }
@@ -309,8 +309,8 @@ function event(type, value) {
     case 'won':
       sound.pause();
       panel(
-        'Đã qua cầu',
-        'Ngã tư Lê Lợi – Hùng Vương\n' +
+        game.morinRun ? 'Đã tới Morin' : 'Đã qua cầu',
+        (game.morinRun ? 'Cầu Trường Tiền – Morin\n' : 'Ngã tư Lê Lợi – Hùng Vương\n') +
           game.kills +
           ' xác sống  ·  ' +
           Math.floor(game.time / 60) +
@@ -318,8 +318,8 @@ function event(type, value) {
           Math.floor(game.time % 60) +
           ' giây',
         [
-          ['Dạo quanh ngã tư', () => start(true, 3)],
-          ['Chơi lại', () => start(false)],
+          ['Chơi lại', () => start(false, game.morinRun)],
+          [game.morinRun ? 'Cả tuyến' : 'Nhịp cầu cuối', () => start(false, !game.morinRun)],
           ['Về menu', showTitle],
         ],
       );
@@ -327,7 +327,7 @@ function event(type, value) {
     case 'lost':
       sound.pause();
       panel('Đã gục ngã', game.area + '  ·  ' + game.kills + ' xác sống', [
-        ['Thử lại', () => start(false)],
+        ['Thử lại', () => start(false, game.morinRun)],
         ['Về menu', showTitle],
       ]);
   }
@@ -417,14 +417,14 @@ function menuMeter(delta) {
 }
 
 let contextLost = false;
-async function start(explore, spot = 2) {
+async function start(explore, shortRoute = true) {
   if (mode === 'loading') return;
   sound.init();
   panel('Trường Tiền', 'Đang tải cảnh…', []);
   mode = 'loading';
   try {
     await paintLoading();
-    game = new Crossing(explore, event);
+    game = new Crossing(explore, event, Math.random, shortRoute);
     if (!art) {
       [art] = await Promise.all([
         loadArt((frac) => {
@@ -438,14 +438,17 @@ async function start(explore, spot = 2) {
     }
     selectGraphics();
     if (contextLost) return;
-    if (explore) game.visit(spot);
+    if (explore) game.visit(2);
     cleanUI(false);
     $('rate').textContent = '';
     $('game').classList.toggle('walk', explore);
     $('home').hidden = true;
+    // Keep the loading panel over the first frame while WebKit compiles the shaders.
+    view.render(game);
+    await paintLoading();
+    if (contextLost) return;
     $('game').hidden = false;
     resume();
-    view.render(game);
     hud(performance.now());
     if (renderer.software && prefs.quality !== 3) notify('Đang dùng đồ họa tối giản');
     last = performance.now();
@@ -459,6 +462,7 @@ async function start(explore, spot = 2) {
   }
 }
 $('start').onclick = () => start(false);
+$('full').onclick = () => start(false, false);
 $('walk').onclick = () => start(true);
 $('places').onclick = places;
 $('clean').onclick = () => cleanUI(!$('game').classList.contains('clean'));
@@ -470,7 +474,7 @@ $('audio').onclick = () => {
   volume();
 };
 $('pause').onclick = pause;
-$('start').disabled = $('walk').disabled = false;
+$('start').disabled = $('full').disabled = $('walk').disabled = false;
 $('status').hidden = true;
 
 let joyX = 0,
@@ -717,7 +721,7 @@ function drawCompass(now) {
   const ctx = dial,
     p = game.player,
     level = game.level;
-  const radius = level.route ? 64 : level.id === 2 ? 70 : 33;
+  const radius = game.morinRun ? 38 : level.route ? 64 : level.id === 2 ? 70 : 33;
   ctx.clearRect(0, 0, 220, 220);
   ctx.save();
   ctx.translate(110, 110);

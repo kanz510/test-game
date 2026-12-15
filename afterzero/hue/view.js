@@ -1,16 +1,17 @@
 import * as T from '../three.js';
-import { buildBatch } from '../1997/scenery.js?hu97=1';
-import { createCast } from '../1997/cast.js?morning=1';
+import { buildBatch } from '../1997/scenery.js?day=5';
+import { createCast } from '../1997/cast.js?day=5';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
-import { bridge, bridgeEnds } from './bridge.js?day=2';
-import { banks, traffic } from './banks.js';
-import { hotel, city } from './morin.js';
-import { streetscape } from './street.js?day=4';
-import { breeze } from './wind.js';
-import { daylight, river } from './materials.js?day=4';
-import { bakeSun } from './sun.js';
-import { prepareStreet } from './detail-level.js';
+import { bridge, bridgeEnds } from './bridge.js?day=5';
+import { banks, traffic } from './banks.js?day=5';
+import { hotel, city, hotelDoors } from './morin.js?day=5';
+import { streetscape } from './street.js?day=5';
+import { breeze } from './wind.js?day=5';
+import { parkedVehicles } from './vehicles.js?day=5';
+import { daylight, river } from './materials.js?day=5';
+import { bakeSun } from './sun.js?day=5';
+import { prepareStreet } from './detail-level.js?day=5';
 
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
@@ -110,12 +111,13 @@ export function gameView(renderer, assets, level, compact = false) {
   const groups = [bridgeEnds, (b) => streetscape(b, flagAnchors), hotel, city].map((draw) =>
     group(stage, mat, draw),
   );
-  const plants = buildBatch(leaves, true);
+  const plants = buildBatch(leaves, true, !renderer.software);
   groups.push(
     group(stage, mat, (solid) =>
       banks({
         ...solid,
         leaf: plants.leaf,
+        crown: renderer.software ? null : plants.shape,
         at(...args) {
           solid.at(...args);
           plants.at(...args);
@@ -126,7 +128,9 @@ export function gameView(renderer, assets, level, compact = false) {
   const groves = plants.end();
   for (const mesh of groves.children) mesh.renderOrder = 1;
   stage.add(groves);
-  const setDetail = prepareStreet(groups);
+  const setDetail = prepareStreet(groups, groves);
+  const doors = hotelDoors(stage, mat);
+  const parked = renderer.software ? null : parkedVehicles(stage, mat);
   if (!renderer.software) uniforms.sunlight.value = bakeSun(renderer, stage, assets.canopy, compact);
   const water = river(assets),
     flow = water.material.uniforms;
@@ -160,14 +164,14 @@ export function gameView(renderer, assets, level, compact = false) {
   function resize(w, h, setting = 1, scale = 1) {
     quality = renderer.software || scale < 0.78 ? 0 : setting;
     uniforms.quick.value = quality === 0 ? 1 : 0;
-    const budget = [465000, 1000000, 1760000][setting];
+    const budget = [412000, 854000, 1560000][setting];
     const native = Math.min(globalThis.devicePixelRatio || 1, Math.sqrt(budget / (w * h))) * scale;
     const width = Math.floor(w * native),
       height = Math.floor(h * native);
     renderer.setSize(width, height, false);
     flow.screen.value.set(width, height);
     eye.aspect = cam.aspect = w / h;
-    const refWidth = setting === 2 ? 580 : 384;
+    const refWidth = setting === 2 ? 484 : 320;
     reflection.setSize(refWidth, Math.ceil((refWidth * h) / w));
     eye.updateProjectionMatrix();
     cam.updateProjectionMatrix();
@@ -179,18 +183,21 @@ export function gameView(renderer, assets, level, compact = false) {
     previous = game.time;
     zoom += ((game.aiming ? 1 : 0) - zoom) * (1 - Math.exp(-18 * dt));
     spans(p.z, quality, renderer.software);
-    setDetail(p, quality);
+    parked?.(p, quality);
+    doors(game);
     cast.show(game, !game.explore && p.pace > 0.1, game.explore ? 0 : zoom);
     shadows(game.enemies);
     splatter(game);
-    const available = game.level.loot;
+    const available = game.level.cases ?? game.level.loot;
     for (let i = 0; i < Math.max(cache.length, available.length); i++) {
       const item = available[i];
-      if (!cache[i]) {
+      if (item && cache[i]?.userData.type !== item.type) {
+        if (cache[i]) scene.remove(cache[i]);
         const marker = new T.Sprite(glow);
         const model = supplies[item.type].clone();
         model.add(marker);
-        cache.push(model);
+        model.userData.type = item.type;
+        cache[i] = model;
         scene.add(model);
       }
       const model = cache[i];
@@ -220,9 +227,12 @@ export function gameView(renderer, assets, level, compact = false) {
     // Refresh a small river reflection only when the water is likely to be visible.
     const riverView =
       quality > 0 &&
-      p.z > 41 &&
+      p.z > 64 &&
       (Math.abs(Math.sin(p.yaw)) > 0.37 || Math.abs(p.x) > 2.45 || game.pitch < -0.27);
-    if (riverView && (!flow.useMirror.value || frame % 3 === 0)) {
+    const reflect = riverView && (!flow.useMirror.value || frame % 4 === 0);
+    cam.updateMatrixWorld();
+    setDetail(p, quality, cam, reflect);
+    if (reflect) {
       mirror.copy(cam);
       mirror.position.y = -9.42 - cam.position.y;
       mirror.rotation.x *= -1;

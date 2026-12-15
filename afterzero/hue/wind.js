@@ -1,6 +1,6 @@
 import * as T from '../three.js';
-import { board } from './details.js';
-import { trees } from './route.js';
+import { board } from './details.js?day=5';
+import { trees } from './route.js?day=5';
 
 // Each row is a chain of equal-length links pinned to the pole. Integrating
 // the angles keeps the fabric from visibly stretching as the ripples pass.

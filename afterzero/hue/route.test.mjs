@@ -31,58 +31,86 @@ test('All campaign items, entrances and objectives are reachable', () => {
   game.visit(3);
   assert.equal(game.player.z, views[0].z);
 });
-for (const seed of [1, 2])
-  test('Walk from the north bank to the intersection, seed ' + seed, () => {
-    const rng = seeded(seed);
-    const g = new Crossing(
-      false,
-      (e, a) => {
-        if (e === 'line' || e === 'aside') assert(dialogue[a] && clips[a], 'missing ' + a);
-      },
-      rng,
-    );
-    let last = '',
-      began = 0;
-    for (let i = 0; i < 50000 && g.mode === 'play'; i++) {
-      let p = g.player,
-        goal = g.goal,
-        mark = g.level.id + '-' + g.step;
-      if (last !== mark) {
-        last = mark;
-        began = i;
+for (const short of [false, true])
+  for (const seed of [1, 2]) {
+    const description = short
+      ? 'Survive the last span and enter Morin'
+      : 'Walk from the north bank to the intersection';
+    test(description + ', seed ' + seed, () => {
+      const events = [];
+      const rng = seeded(seed);
+      const g = new Crossing(
+        false,
+        (e, a) => {
+          events.push(a);
+          if (e === 'line' || e === 'aside') assert(dialogue[a] && clips[a], 'missing ' + a);
+        },
+        rng,
+        short,
+      );
+      if (short) {
+        const level = g.level;
+        assert.ok(g.player.z > 46.6 && g.player.z < 114.62);
+        assert.ok(g.nav.free(g.player.x, g.player.z));
+        const flow = g.nav.field(g.player);
+        for (const p of [...level.goals, ...level.loot, ...level.vents, ...level.threats])
+          assert.ok(g.nav.free(p.x, p.z) && flow[g.nav.nearest(p)] >= 0, JSON.stringify(p));
       }
-      let next = g.nav.towards(p, goal);
-      assert.ok(next && i - began <= 30 * 154, 'Stuck at ' + mark + ' ' + goal.title);
-      if (p.hp < 58 && g.kits) g.heal();
-      if (g.action?.goal || (g.action?.item && g.action.item.type === 'ammo')) {
-        g.use();
-        continue;
-      }
-      let near = 13,
-        enemy = null;
-      for (let e of g.enemies) {
-        const d = distance(p, e);
-        if (e.hp && d < near && g.nav.visible(p, e, 1.565, heightScale(e.type) * 1.3)) {
-          enemy = e;
-          near = d;
+      let wait = 0;
+      let last = '',
+        began = 0;
+      for (let i = 0; i < 50000 && g.mode === 'play'; i++) {
+        let p = g.player,
+          goal = g.goal,
+          mark = g.level.id + '-' + g.step;
+        if (last !== mark) {
+          last = mark;
+          began = i;
         }
+        let next = g.nav.towards(p, goal);
+        assert.ok(next && i - began <= 30 * 154, 'Stuck at ' + mark + ' ' + goal.title);
+        if (g.waiting) {
+          wait += 1 / 30;
+          assert.ok(!g.action?.goal);
+        }
+        if (p.hp < 58 && g.kits) g.heal();
+        if (g.action?.goal || (g.action?.item && g.action.item.type === 'ammo')) {
+          g.use();
+          continue;
+        }
+        let near = 13,
+          enemy = null;
+        for (let e of g.enemies) {
+          const d = distance(p, e);
+          if (e.hp && d < near && g.nav.visible(p, e, 1.565, heightScale(e.type) * 1.3)) {
+            enemy = e;
+            near = d;
+          }
+        }
+        if (p.pin || near < 1.65) g.push();
+        const aim = enemy ? heading(p, enemy) : heading(p, next);
+        p.yaw = aim;
+        g.pitch = enemy
+          ? Math.atan2((near > 3 && i % 6 < 2 ? 1.71 : 1.32) * heightScale(enemy.type) - g.eyeHeight, near)
+          : -0.015;
+        const angle = heading(p, next) - aim;
+        const forward = !g.waiting && distance(p, goal) > 1 ? 1 : 0;
+        g.update(1 / 30, {
+          side: Math.sin(angle) * forward,
+          forward: Math.cos(angle) * forward,
+          run: true,
+          fire: !!enemy,
+        });
       }
-      if (p.pin || near < 1.65) g.push();
-      const aim = enemy ? heading(p, enemy) : heading(p, next);
-      p.yaw = aim;
-      g.pitch = enemy
-        ? Math.atan2((near > 3 && i % 6 < 2 ? 1.71 : 1.32) * heightScale(enemy.type) - g.eyeHeight, near)
-        : -0.015;
-      const angle = heading(p, next) - aim;
-      const forward = !g.waiting && distance(p, goal) > 1 ? 1 : 0;
-      g.update(1 / 30, {
-        side: Math.sin(angle) * forward,
-        forward: Math.cos(angle) * forward,
-        run: true,
-        fire: !!enemy,
-      });
-    }
-    assert.equal(g.step, 4);
-    assert.ok(distance(g.player, g.goal) < 2.12);
-    assert.equal(g.mode, 'won');
-  });
+      if (short) {
+        assert.ok(wait >= 11.95);
+        assert.ok(g.level.supply.used);
+        assert.equal(events.filter((name) => name === 'horn').length, 1);
+        assert.ok(events.includes('sirens'));
+        assert.equal(g.area, 'Khách sạn Morin');
+      }
+      assert.equal(g.step, g.level.goals.length - 1);
+      assert.ok(distance(g.player, g.goal) < 2.12);
+      assert.equal(g.mode, 'won');
+    });
+  }

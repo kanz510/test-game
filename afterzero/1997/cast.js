@@ -344,6 +344,7 @@ vec3 flashes(vec3 wp, vec3 n){
   }
   const medium = simplify(human, 0.018),
     far = simplify(human, 0.042);
+  const distant = daylight && !software ? simplify(human, 0.089) : far;
   const skinVS = `
 uniform float jaw,variant;
 attribute vec4 skin;
@@ -521,7 +522,11 @@ void main(){
       });
     let skin = mesh(human, material, root);
     skin.frustumCulled = true;
-    human.boundingSphere = medium.boundingSphere = far.boundingSphere = new T.Sphere(new V(0, 0.96, 0), 1.5);
+    human.boundingSphere =
+      medium.boundingSphere =
+      far.boundingSphere =
+      distant.boundingSphere =
+        new T.Sphere(new V(0, 0.96, 0), 1.5);
     let neck = new T.Group();
     root.add(neck);
     neck.matrixAutoUpdate = false;
@@ -624,7 +629,7 @@ void main(){
     neck.matrixWorldNeedsUpdate = true;
     const dist = hypot(e.x - cam.position.x, e.z - cam.position.z);
 
-    e.skin.geometry = software ? far : dist < 5.66 ? human : dist < 13 ? medium : far;
+    e.skin.geometry = software ? far : dist < 5.66 ? human : dist < 13 ? medium : dist < 31 ? far : distant;
     root.scale.set(e.scale * (0.946 + 0.052 * (e.id % 3)), e.scale, e.scale);
     root.position.set(e.x, (-0.039 + bob + 0.84 * sin(fall * 1.57) - 0.74 * fall * fall) * e.scale, e.z);
     root.rotation.set(-1.53 * fall, e.yaw, 0.21 * fall, 'YXZ');

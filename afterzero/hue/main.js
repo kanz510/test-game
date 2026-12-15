@@ -3,7 +3,7 @@ import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.j
 import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?morning=1';
 import { Crossing, views } from './route.js';
-import { gameView, loadArt } from './view.js';
+import { gameView, loadArt } from './view.js?day=2';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -277,7 +277,7 @@ async function start(explore, spot = 2) {
       const gl = canvas.getContext('webgl2', {
         alpha: false,
         stencil: false,
-        antialias: true,
+        antialias: prefs.quality === 2 || (prefs.quality === 1 && devicePixelRatio > 1.4),
         powerPreference: 'high-performance',
       });
       if (gl) renderer = new T.WebGLRenderer({ canvas, context: gl });
@@ -658,7 +658,11 @@ function loop(now) {
   if (perfTime >= 1550) {
     const fps = (frameCount * 1000) / perfTime;
     if (prefs.counter) text($('rate'), Math.round(fps) + ' FPS');
-    const newScale = limit(hardware + (fps < 29 ? -0.14 : fps < 41 ? -0.06 : fps > 56 ? 0.035 : 0), 0.62, 1);
+    // Avoid repeatedly reallocating buffers on a capped 30 Hz display.
+    // Use a cheaper lighting pass before reducing the number of pixels further.
+    const adjustment =
+      fps < 20 ? -0.21 : fps < 28 ? -0.115 : fps > 34 && fps < 42 ? -0.055 : fps > 56 ? 0.04 : 0;
+    const newScale = limit(hardware + adjustment, 0.61, 1);
     if (!renderer.software && Math.abs(newScale - hardware) > 0.01) {
       hardware = newScale;
       resize();

@@ -3,12 +3,13 @@ import { buildBatch } from '../1997/scenery.js?hu97=1';
 import { createCast } from '../1997/cast.js?morning=1';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
-import { bridge, bridgeEnds } from './bridge.js';
+import { bridge, bridgeEnds } from './bridge.js?day=2';
 import { banks, traffic } from './banks.js';
 import { hotel, city } from './morin.js';
 import { streetscape } from './street.js';
-import { daylight, river } from './materials.js';
+import { daylight, river } from './materials.js?day=2';
 import { bakeSun } from './sun.js';
+import { prepareStreet } from './detail-level.js';
 
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
@@ -100,15 +101,28 @@ export function gameView(renderer, assets, level, compact = false) {
   const reflection = new T.WebGLRenderTarget(416, 214);
   for (const t of [assets.grit, assets.weave, assets.streetMap, assets.grain, assets.road])
     t.wrapS = t.wrapT = T.RepeatWrapping;
-  assets.road.anisotropy = 4;
+  assets.road.anisotropy = 2;
   assets.skyMap.wrapS = T.RepeatWrapping;
-  const { mat, sky, uniforms } = daylight(assets, level);
+  const { mat, leaves, sky, uniforms } = daylight(assets, level);
   const spans = bridge(mat, stage);
-  group(stage, mat, bridgeEnds);
-  group(stage, mat, streetscape);
-  group(stage, mat, hotel);
-  group(stage, mat, city);
-  group(stage, mat, banks);
+  const groups = [bridgeEnds, streetscape, hotel, city].map((draw) => group(stage, mat, draw));
+  const plants = buildBatch(leaves, true);
+  groups.push(
+    group(stage, mat, (solid) =>
+      banks({
+        ...solid,
+        leaf: plants.leaf,
+        at(...args) {
+          solid.at(...args);
+          plants.at(...args);
+        },
+      }),
+    ),
+  );
+  const groves = plants.end();
+  for (const mesh of groves.children) mesh.renderOrder = 1;
+  stage.add(groves);
+  const setDetail = prepareStreet(groups);
   if (!renderer.software) uniforms.sunlight.value = bakeSun(renderer, stage, assets.canopy, compact);
   const water = river(assets),
     flow = water.material.uniforms;
@@ -139,8 +153,9 @@ export function gameView(renderer, assets, level, compact = false) {
     previous = 0,
     frame = 0;
   function resize(w, h, setting = 1, scale = 1) {
-    quality = renderer.software ? 0 : setting;
-    const budget = [590000, 1120000, 1760000][setting];
+    quality = renderer.software || scale < 0.78 ? 0 : setting;
+    uniforms.quick.value = quality === 0 ? 1 : 0;
+    const budget = [465000, 1000000, 1760000][setting];
     const native = Math.min(globalThis.devicePixelRatio || 1, Math.sqrt(budget / (w * h))) * scale;
     const width = Math.floor(w * native),
       height = Math.floor(h * native);
@@ -158,7 +173,8 @@ export function gameView(renderer, assets, level, compact = false) {
     const dt = limit(game.time - previous, 0, 0.1);
     previous = game.time;
     zoom += ((game.aiming ? 1 : 0) - zoom) * (1 - Math.exp(-18 * dt));
-    spans(p.z, quality === 0, renderer.software);
+    spans(p.z, quality, renderer.software);
+    setDetail(p, quality);
     cast.show(game, !game.explore && p.pace > 0.1, game.explore ? 0 : zoom);
     shadows(game.enemies);
     splatter(game);

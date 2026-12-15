@@ -137,9 +137,9 @@ export function bridge(material, stage) {
     silhouette.visible = false;
     sections.push({ z: z + 0.5 * span, detail, silhouette });
   }
-  return (z, light, cpu) => {
+  return (z, quality, cpu) => {
     for (const s of sections) {
-      s.detail.visible = !cpu && Math.abs(z - s.z) < (light ? 59 : 96);
+      s.detail.visible = !cpu && Math.abs(z - s.z) < [38, 50, 79][quality];
       s.silhouette.visible = !s.detail.visible;
     }
   };

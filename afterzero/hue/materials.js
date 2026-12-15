@@ -39,6 +39,24 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
 
+// Keep alpha discard away from opaque objects so mobile GPUs can reject
+// hidden fragments before sampling the road, metal and shadow textures.
+const foliage =
+  lighting +
+  `
+uniform sampler2D canopy;
+varying vec2 tc;
+varying vec3 wp;
+void main(){
+ vec4 l=texture2D(canopy,tc);
+ float key=min(l.r,min(l.g,l.b));
+ if(key>.56||l.a<.46)discard;
+ vec3 ray=wp-cameraPosition;
+ float d=max(.001,length(ray));
+ vec3 leaves=max(vec3(0.),l.rgb-max(.0,key-.27)*.66)*vec3(.773,.847,.725);
+ leaves*=mix(.59,1.23,smoothstep(.4,13.,wp.y));
+ gl_FragColor=vec4(finish(leaves,d,ray/d),1.);
+}`;
 const fragment =
   lighting +
   shadows +
@@ -46,7 +64,8 @@ const fragment =
 varying vec3 wp,nor,base;
 varying vec2 tc;
 varying float id;
-uniform sampler2D grit,road,grain,canopy,details,ground;
+uniform sampler2D grit,road,grain,details,ground;
+uniform float quick;
 uniform float flash;
 vec3 signColor(float i){
  float row=floor(i*.25);
@@ -62,18 +81,35 @@ void main(){
  float dist=max(.01,length(ray));
  ray/=dist;
  float tile=floor(id+.5);
- bool leaf=tile< -19.5;
+
+ // Reduced quality avoids normal-map filtering, specular highlights and
+ // four-tap shadow filtering. Use the same shortcut on the distant banks.
+ if(quick>.5||dist>125.){
+   vec3 surface=base;
+   if(tile==0.){
+    surface=texture2D(road,wp.xz*.222).rgb*vec3(.69,.764,.82);
+    surface+=vec3(.078,.098,.124)*pow(max(0.,1.-abs(ray.y)),4.);
+   }else if(tile>=16.)surface=signColor(tile-16.);
+   else if(tile==8.)surface*=.6+.37*texture2D(grit,wp.xz*.38).g;
+   else if(dist<52.)surface*=.875+.245*texture2D(grit,(wp.xz+wp.y*.79)*.384).r;
+   float ao=1.,sunlit=1.;
+   if(dist<82.){
+     vec2 q=solar(wp+n*.059);
+     float strip=q.y<94.?0.:q.y<279.?1.:2.;
+     vec2 uv=tileUV(q,strip);
+     if(min(uv.x,uv.y)>0.&&max(uv.x,uv.y)<1.){
+       uv.x=strip<.5?uv.x*.75:.75+.125*(uv.x+strip-1.);
+       sunlit=step(texture2D(sunlight,uv).r*26.,wp.y+.16);
+     }
+     if(wp.y<1.)ao=mix(texture2D(ground,vec2((wp.x+64.)/128.,(wp.z+56.)/526.)).r,1.,smoothstep(.0,1.,wp.y));
+   }
+   vec3 light=vec3(.54,.58,.63)+.11*n.y+max(0.,dot(n,sun))*sunlit*vec3(.64,.55,.42);
+   gl_FragColor=vec4(finish(surface*light*ao+vec3(1.,.72,.38)*flash/(1.+dist*dist),dist,ray),1.);
+   return;
+ }
  vec3 albedo=base;
  float ao=1., spec=.04,gloss=19.;
- if(leaf){
-   vec4 l=texture2D(canopy,tc);
-   float key=min(l.r,min(l.g,l.b));
-   if(key>.56||l.a<.46)discard;
-   albedo=max(vec3(.0),l.rgb-max(.0,key-.27)*.66)*vec3(.772,.841,.717);
-   albedo*=mix(.72,1.15,smoothstep(2.,13.,wp.y));
-   // Irregular crown normals give transmitted sunlight at the outer leaves.
-   n=normalize(vec3(-.22,.51,.03)+texture2D(grit,wp.xz*.16+wp.y*.078).rgb-.38);
- }else{
+ { 
    vec2 u=abs(n.y)>.74?wp.xz:vec2(abs(n.x)>.69?wp.z:wp.x,wp.y);
    vec3 dust=texture2D(grit,u*.394).rgb;
    float stain=texture2D(grit,u*.102).r;
@@ -142,14 +178,14 @@ void main(){
   ao*=mix(texture2D(ground,guv).r,1.,smoothstep(0.,1.,wp.y));
  }
  float diffuse=max(0.,dot(n,sun));
- float irradiance=sunAt(wp,n);
+ float irradiance=dist>118.?1.:sunAt(wp,n);
  vec3 ambient=mix(vec3(.301,.337,.373),vec3(.605,.679,.796),.5+.5*n.y);
  vec3 bounce=vec3(.088,.068,.057)*(1.-abs(n.y));
  vec3 direct=vec3(.622,.549,.434)*diffuse*irradiance;
  vec3 halfDir=normalize(sun-ray);
  float shine=pow(max(dot(n,halfDir),0.),gloss)*spec*irradiance;
  vec3 color=albedo*(ambient+bounce+direct)*ao+shine*vec3(1.,.92,.84);
- if(leaf)color=albedo*(.791+.274*irradiance+.09*diffuse)*ao;
+
  if(tile==7.)color+=albedo*.11;
  color+=vec3(1.,.72,.38)*flash/(1.+dist*dist);
  gl_FragColor=vec4(finish(color,dist,ray),1.);
@@ -185,6 +221,7 @@ export function daylight(assets, level) {
   const uniforms = {};
   for (const key of ['grit', 'grain', 'road', 'canopy', 'skyMap']) uniforms[key] = { value: assets[key] };
   Object.assign(uniforms, {
+    quick: { value: 0 },
     ground: { value: contactMap(level) },
     sunlight: { value: null },
     flash: { value: 0 },
@@ -216,7 +253,8 @@ export function daylight(assets, level) {
   );
   sky.frustumCulled = false;
   sky.renderOrder = 3;
-  return { mat, sky, uniforms };
+  const leaves = new T.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: foliage });
+  return { mat, leaves, sky, uniforms };
 }
 
 export function river(assets) {

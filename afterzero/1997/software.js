@@ -133,7 +133,8 @@ export class Software {
     }
     const clipX = (this.width * 0.5) / this.f,
       clipY = (this.height * 0.5) / this.f;
-    for (let i = 0; i < indices.length; i += 3) {
+    const end = Math.min(indices.length, g.drawRange.start + g.drawRange.count);
+    for (let i = g.drawRange.start; i < end; i += 3) {
       const j = indices[i],
         a = verts[j],
         b = verts[indices[i + 1]],

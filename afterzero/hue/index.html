@@ -12,12 +12,13 @@
     <title>Afterzero • Trường Tiền, Huế</title>
     <link rel="preload" as="image" href="morning.webp" />
     <link rel="preload" as="font" type="font/woff" crossorigin href="../brand.woff" />
-    <link rel="stylesheet" href="screen.css" />
+    <link rel="stylesheet" href="screen.css?day=3" />
   </head>
   <body>
     <main>
       <canvas id="world" aria-label="Cầu Trường Tiền, Huế"></canvas>
 
+      <canvas id="lite" aria-label="Cầu Trường Tiền, Huế" hidden></canvas>
       <section id="home">
         <div id="brand"><b aria-hidden="true"></b>AFTER<span>ZERO</span></div>
         <div id="intro">
@@ -45,6 +46,7 @@
           <p id="status" role="status">Đang tải…</p>
         </div>
         <div id="options">
+          <span id="menuRate" hidden></span>
           <button id="audio" aria-label="Âm thanh"><canvas></canvas></button>
           <button id="settings" aria-label="Cài đặt"><canvas></canvas></button>
         </div>
@@ -97,6 +99,7 @@
           <div id="prefs" hidden>
             <label
               >Hình ảnh<select id="quality">
+                <option value="3">Tối giản</option>
                 <option value="0">Nhẹ</option>
                 <option value="1">Cân bằng</option>
                 <option value="2">Chi tiết cao</option>
@@ -111,6 +114,6 @@
       </section>
       <div id="rotate">Xoay ngang điện thoại để chơi</div>
     </main>
-    <script type="module" src="main.js?day=2"></script>
+    <script type="module" src="main.js?day=3"></script>
   </body>
 </html>

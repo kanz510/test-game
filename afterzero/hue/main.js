@@ -1,3 +1,4 @@
+import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
 import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.js?morning=1';
 import { distance } from '../1997/paths.js?hu97=1';
@@ -112,7 +113,7 @@ function panel(title, description, actions, settings = false) {
 }
 function resize() {
   if (innerWidth >= innerHeight && innerHeight > 0)
-    view?.resize(innerWidth, innerHeight, prefs.quality, hardware);
+    view?.resize(innerWidth, innerHeight, renderer?.software ? 0 : prefs.quality, hardware);
 }
 function options(back) {
   $('counter').checked = !!prefs.counter;
@@ -126,6 +127,7 @@ function options(back) {
       [
         'Lưu',
         () => {
+          const changed = Number($('quality').value) !== prefs.quality;
           prefs = {
             quality: Number($('quality').value),
             sensitivity: Number($('sensitivity').value),
@@ -133,9 +135,11 @@ function options(back) {
             counter: $('counter').checked,
           };
           write('.prefs', prefs);
-          hardware = 1;
           volume();
-          resize();
+          if (changed) {
+            autoLite = false;
+            if (game && !$('game').hidden) selectGraphics();
+          }
           back();
         },
       ],
@@ -147,6 +151,8 @@ function options(back) {
 
 function showTitle() {
   mode = 'home';
+  $('menuRate').hidden = !prefs.counter;
+  menuElapsed = menuFrames = 0;
   $('home').hidden = false;
   $('game').hidden = $('panel').hidden = true;
   clear();
@@ -263,6 +269,64 @@ function places() {
 function paintLoading() {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
+let art,
+  gpu,
+  cpu,
+  autoLite = false,
+  slowWindows = 0,
+  menuFps = 0;
+function selectGraphics() {
+  if (!art || !game) return;
+  // Keep one scene per backend. Menus and mode changes never reload textures,
+  // restart the simulation or discard the current camera position.
+  const wantCPU = prefs.quality === 3 || autoLite;
+  if (!wantCPU && gpu === undefined) {
+    const canvas = $('world');
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      stencil: false,
+      antialias: prefs.quality === 2 || (prefs.quality === 1 && devicePixelRatio > 1.4),
+      powerPreference: 'high-performance',
+    });
+    if (gl) {
+      const device = new T.WebGLRenderer({ canvas, context: gl });
+      gpu = {
+        renderer: device,
+        view: gameView(
+          device,
+          art,
+          game.level,
+          gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096 || prefs.quality === 0,
+        ),
+      };
+    } else gpu = null;
+  }
+  if ((wantCPU || !gpu) && !cpu) {
+    const device = new Software($('lite'), true);
+    cpu = { renderer: device, view: gameView(device, art, game.level, true) };
+  }
+  const active = wantCPU || !gpu ? cpu : gpu;
+  view = active.view;
+  renderer = active.renderer;
+  $('lite').hidden = !renderer.software;
+  $('world').hidden = !!renderer.software;
+  $('rate').textContent = '';
+  hardware = 1;
+  slowWindows = 0;
+  resize();
+}
+let menuElapsed = 0,
+  menuFrames = 0;
+function menuMeter(delta) {
+  if (delta <= 0 || document.hidden) return;
+  menuFrames++;
+  menuElapsed += delta;
+  if (menuElapsed < 1200) return;
+  menuFps = (1000 * menuFrames) / menuElapsed;
+  if (prefs.counter) text($('menuRate'), 'Menu · ' + Math.round(menuFps) + ' FPS');
+  menuElapsed = menuFrames = 0;
+}
+
 let contextLost = false;
 async function start(explore, spot = 2) {
   if (mode === 'loading') return;
@@ -272,20 +336,8 @@ async function start(explore, spot = 2) {
   try {
     await paintLoading();
     game = new Crossing(explore, event);
-    if (!view) {
-      const canvas = $('world');
-      const gl = canvas.getContext('webgl2', {
-        alpha: false,
-        stencil: false,
-        antialias: prefs.quality === 2 || (prefs.quality === 1 && devicePixelRatio > 1.4),
-        powerPreference: 'high-performance',
-      });
-      if (gl) renderer = new T.WebGLRenderer({ canvas, context: gl });
-      else {
-        const { Software } = await import('../1997/software.js?morning=1');
-        renderer = new Software(canvas, true);
-      }
-      const [art] = await Promise.all([
+    if (!art) {
+      [art] = await Promise.all([
         loadArt((frac) => {
           $('message').textContent = 'Đang tải cảnh… ' + Math.round(frac * 100) + '%';
         }),
@@ -294,14 +346,8 @@ async function start(explore, spot = 2) {
       ]);
       $('message').textContent = 'Đang dựng ánh nắng trên cầu…';
       await paintLoading();
-      view = gameView(
-        renderer,
-        art,
-        game.level,
-        !gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096 || prefs.quality === 0,
-      );
-      resize();
     }
+    selectGraphics();
     if (contextLost) return;
     if (explore) game.visit(spot);
     cleanUI(false);
@@ -312,7 +358,7 @@ async function start(explore, spot = 2) {
     resume();
     view.render(game);
     hud(performance.now());
-    if (renderer.software) notify('WebGL 2 tắt · Đang dùng đồ họa tối giản');
+    if (renderer.software && prefs.quality !== 3) notify('Đang dùng đồ họa tối giản');
     last = performance.now();
   } catch (error) {
     console.error(error);
@@ -631,6 +677,7 @@ function drawCompass(now) {
 function loop(now) {
   requestAnimationFrame(loop);
   if (mode !== 'play') {
+    if (mode === 'home' && last > 0) menuMeter(now - last);
     last = now;
     return;
   }
@@ -657,12 +704,24 @@ function loop(now) {
   perfTime += delta;
   if (perfTime >= 1550) {
     const fps = (frameCount * 1000) / perfTime;
-    if (prefs.counter) text($('rate'), Math.round(fps) + ' FPS');
+    if (prefs.counter) text($('rate'), Math.round(fps) + ' FPS' + (renderer.software ? ' · CPU' : ''));
+    // A browser-wide frame cap is not a GPU problem. Compare against the
+    // menu before dropping to the optional CPU path. High stays on WebGL.
+    const capped = menuFps > 0 && menuFps < 13 && fps >= menuFps * 0.62;
+    slowWindows = !capped && menuFps > 15 && fps < 9 && hardware < 0.8 ? slowWindows + 1 : 0;
+    if (!renderer.software && prefs.quality !== 2 && slowWindows >= 2) {
+      autoLite = true;
+      selectGraphics();
+      notify('Máy đang chậm · Chuyển sang đồ họa tối giản');
+      last = performance.now();
+      perfTime = frameCount = 0;
+      return;
+    }
     // Avoid repeatedly reallocating buffers on a capped 30 Hz display.
     // Use a cheaper lighting pass before reducing the number of pixels further.
     const adjustment =
       fps < 20 ? -0.21 : fps < 28 ? -0.115 : fps > 34 && fps < 42 ? -0.055 : fps > 56 ? 0.04 : 0;
-    const newScale = limit(hardware + adjustment, 0.61, 1);
+    const newScale = capped ? 1 : limit(hardware + adjustment, 0.61, 1);
     if (!renderer.software && Math.abs(newScale - hardware) > 0.01) {
       hardware = newScale;
       resize();

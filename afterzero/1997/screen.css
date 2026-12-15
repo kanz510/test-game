@@ -190,10 +190,6 @@ h1 span {
 #era {
   position: absolute;
   left: max(6.5vw, calc(var(--edge) + 1vw));
-  bottom: 5%;
-  opacity: 0.83;
-  border-bottom: 1px solid #deb26a75;
-  padding-bottom: 0.15em;
   letter-spacing: 0.07em;
 }
 #options,
@@ -219,10 +215,6 @@ h1 span {
 #right button {
   width: max(43px, var(--b) * 0.86);
   height: max(43px, var(--b) * 0.86);
-}
-#options {
-  top: auto;
-  bottom: var(--bt);
 }
 #options button {
   background: #07100ec2;
@@ -669,7 +661,7 @@ input[type='checkbox'] {
 
 #era {
   border: 1px solid #b8d3d247;
-  bottom: 4vh;
+  bottom: max(var(--bt), 4vh);
   padding: 0.48em 0.85em;
   opacity: 1;
   font-size: clamp(13px, 1.66vw, 22px);
@@ -690,7 +682,8 @@ input[type='checkbox'] {
 #source {
   position: absolute;
   right: var(--right);
-  bottom: 4vh;
+  bottom: max(var(--bt), 4vh);
+  padding: 8px 0;
   text-transform: none;
   letter-spacing: 0.02em;
   font:
@@ -770,12 +763,6 @@ input[type='checkbox'] {
 @media (max-height: 390px) {
   .menu {
     margin-top: 4vh;
-  }
-  #era {
-    bottom: 2.3vh;
-  }
-  #source {
-    bottom: 3vh;
   }
   #intro {
     top: 44%;

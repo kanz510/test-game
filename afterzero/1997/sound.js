@@ -1,9 +1,10 @@
 import { samples } from './audio.js?hu97=1';
 import { dialogue, clips } from './talk.js?hu97=1';
 
-export function soundscape(caption) {
+export function soundscape(caption, score = null) {
   let ctx,
     master,
+    output,
     noise,
     voices,
     foley,
@@ -41,7 +42,7 @@ export function soundscape(caption) {
     play(node, volume, length, pitch);
   }
   function sample(key, level, rate = 1, pan = 0) {
-    if (!foley) return false;
+    if (!foley || muted || !samples[key]) return false;
     const source = ctx.createBufferSource(),
       gain = ctx.createGain();
     source.buffer = foley;
@@ -64,9 +65,12 @@ export function soundscape(caption) {
       }
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       ctx.resume();
+      output = ctx.createGain();
+      output.gain.value = muted ? 0 : 0.76;
+      output.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 0.76;
-      master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+      master.connect(output);
+      score?.connect(ctx, output, master, sample);
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const buffer = noise.getChannelData(0);
       for (let i = 0; i < buffer.length; i++) buffer[i] = Math.random() * 2 - 1;
@@ -119,6 +123,7 @@ export function soundscape(caption) {
         active.stop();
       } catch {}
     }
+    score?.cue('radio', duration);
     const src = ctx.createBufferSource();
     src.buffer = voices;
     src.connect(master);
@@ -127,6 +132,7 @@ export function soundscape(caption) {
   }
   function fx(name) {
     if (!ctx || muted) return;
+    score?.cue(name);
     switch (name) {
       case 'tick':
         tone(617, 613, 0.037, 0.07);
@@ -214,6 +220,7 @@ export function soundscape(caption) {
       fx('step');
       last = p.phase;
     }
+    score?.update(game);
     if (game.time > groan) {
       groan = game.time + 4 + Math.random() * 8;
       if (game.enemies.some((a) => a.hp && Math.hypot(a.x - p.x, a.z - p.z) < 9)) fx('moan');
@@ -230,15 +237,18 @@ export function soundscape(caption) {
     },
     setMute(value) {
       muted = value;
-      if (master) master.gain.value = value ? 0 : 0.76;
+      if (output) output.gain.value = value ? 0 : 0.76;
     },
     pause() {
       ctx?.suspend();
     },
     resume() {
+      score?.play();
       ctx?.resume();
     },
     reset() {
+      score?.stop();
+      until = 0;
       last = 0;
       groan = 5;
       if (active) {

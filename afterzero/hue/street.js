@@ -86,7 +86,7 @@ function signal(b, x, z, a) {
   }
   box(-1.4, 2.876, 0, 2.61, 0.709, 0.089, 0xffffff, Math.abs(Math.sin(a)) > 0.5 ? board.leLoi : board.hung);
 }
-export function streetscape(b) {
+export function streetscape(b, flagAnchors) {
   const { box, at, cyl, beam } = b;
   // Four real crossing locations. The east-west road bears about five degrees off-axis.
   box(0, -0.202, -66.1, 15.68, 0.395, 182.4, 0xffffff, 0);
@@ -146,7 +146,8 @@ export function streetscape(b) {
       let x = sign * (8.47 + i * 0.56),
         z = 39.8 - i * 6.2;
       cyl(x, 3.24, z, 0.076, 6.48, 0.076, metal);
-      box(x - 0.813, 5.818, z, 1.68, 1.085, 0.016, 0xffffff, board.flag, 0.057, 0, 0.13);
+      if (flagAnchors) flagAnchors.push({ x, z });
+      else box(x - 0.813, 5.818, z, 1.68, 1.085, 0.016, 0xffffff, board.flag, 0.057, 0, 0.13);
     }
   for (const [x, z, h] of trees) {
     cyl(x, h * 0.185, z, 0.407, h * 0.37, 0.44, 0x665440);

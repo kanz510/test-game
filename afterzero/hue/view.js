@@ -6,8 +6,9 @@ import { limit } from '../1997/campaign.js?morning=1';
 import { bridge, bridgeEnds } from './bridge.js?day=2';
 import { banks, traffic } from './banks.js';
 import { hotel, city } from './morin.js';
-import { streetscape } from './street.js';
-import { daylight, river } from './materials.js?day=2';
+import { streetscape } from './street.js?day=4';
+import { breeze } from './wind.js';
+import { daylight, river } from './materials.js?day=4';
 import { bakeSun } from './sun.js';
 import { prepareStreet } from './detail-level.js';
 
@@ -105,7 +106,10 @@ export function gameView(renderer, assets, level, compact = false) {
   assets.skyMap.wrapS = T.RepeatWrapping;
   const { mat, leaves, sky, uniforms } = daylight(assets, level);
   const spans = bridge(mat, stage);
-  const groups = [bridgeEnds, streetscape, hotel, city].map((draw) => group(stage, mat, draw));
+  const flagAnchors = renderer.software ? null : [];
+  const groups = [bridgeEnds, (b) => streetscape(b, flagAnchors), hotel, city].map((draw) =>
+    group(stage, mat, draw),
+  );
   const plants = buildBatch(leaves, true);
   groups.push(
     group(stage, mat, (solid) =>
@@ -134,6 +138,7 @@ export function gameView(renderer, assets, level, compact = false) {
     flat.position.set(0, -4.71, 251);
     scene.add(stage, flat);
   } else scene.add(stage, sky, water);
+  const wind = flagAnchors ? breeze(scene, mat, flagAnchors) : null;
   const wildlife = traffic(scene, mat);
   const cast = createCast(scene, cam, hands, assets, !!renderer.software, true);
   const splatter = impacts(scene, !!renderer.software),
@@ -208,6 +213,8 @@ export function gameView(renderer, assets, level, compact = false) {
     eye.updateProjectionMatrix();
     uniforms.flash.value = p.flash * 9;
     flow.clock.value = game.time;
+    uniforms.sway.value = game.time;
+    wind?.(game.time, p, quality);
     wildlife(game.time);
     renderer.autoClear = false;
     // Refresh a small river reflection only when the water is likely to be visible.

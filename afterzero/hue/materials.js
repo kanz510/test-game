@@ -222,6 +222,7 @@ export function daylight(assets, level) {
   for (const key of ['grit', 'grain', 'road', 'canopy', 'skyMap']) uniforms[key] = { value: assets[key] };
   Object.assign(uniforms, {
     quick: { value: 0 },
+    sway: { value: 0 },
     ground: { value: contactMap(level) },
     sunlight: { value: null },
     flash: { value: 0 },
@@ -253,7 +254,22 @@ export function daylight(assets, level) {
   );
   sky.frustumCulled = false;
   sky.renderOrder = 3;
-  const leaves = new T.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: foliage });
+  const leaves = new T.ShaderMaterial({
+    uniforms,
+    vertexShader: `
+     uniform float sway;
+     varying vec2 tc;
+     varying vec3 wp;
+     void main(){
+       tc=uv;
+       wp=(modelMatrix*vec4(position,1.)).xyz;
+       float phase=wp.z*.396+wp.x*.17;
+       float amount=smoothstep(2.,12.,wp.y);
+       wp.xz+=amount*vec2(-.134*sin(sway*1.61+phase*.45)-.046*cos(3.38*sway+phase),.091*sin(phase+sway*1.9));
+       gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+     }`,
+    fragmentShader: foliage,
+  });
   return { mat, leaves, sky, uniforms };
 }
 

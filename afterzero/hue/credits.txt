@@ -12,6 +12,7 @@ Dữ liệu bản đồ đã chuyển sang hệ tọa độ cục bộ theo mét
 Đồ họa và âm thanh
 Three.js, Barlow Condensed, mô hình và chuyển động nhân vật của Afterzero. Xem ../CREDITS.txt và ../1997/credits.txt để biết tác giả và giấy phép tài nguyên dùng chung (gồm hiệu ứng âm thanh CC0 và giọng nói Piper VAIS 1000, CC BY 4.0).
 Hình nền menu và tán cây được tạo với OpenAI Image Generation. Cảnh trong game được vẽ theo thời gian thực.
+Nhạc nền Sông Hương (36 giây) và Vòng vây (24 giây) được sáng tác cho bản Huế. Mã nguồn tổng hợp tiếng nhạc cụ trong compose.py. Game phối hai bản theo diễn biến trong màn chơi bằng Web Audio.
 Ảnh bầu trời và bề mặt đường từ Poly Haven (CC0 1.0), đã chuyển đổi cho game.
 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 https://polyhaven.com/a/asphalt_04

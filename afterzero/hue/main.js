@@ -2,9 +2,10 @@ import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
 import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.js?morning=1';
 import { distance } from '../1997/paths.js?hu97=1';
-import { soundscape } from '../1997/sound.js?morning=1';
+import { soundscape } from '../1997/sound.js?day=4';
+import { soundtrack } from './score.js';
 import { Crossing, views } from './route.js';
-import { gameView, loadArt } from './view.js?day=2';
+import { gameView, loadArt } from './view.js?day=4';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -38,11 +39,13 @@ let tipEnd = 0,
 const buttons = new Set(),
   pointers = new Map(),
   vector = new T.Vector3();
+prefs.music ??= 56;
+const score = soundtrack();
 const sound = soundscape((who, line, duration) => {
   $('subtitle').firstElementChild.textContent = who;
   $('subtitle').lastElementChild.textContent = line;
   subEnd = performance.now() + duration * 1000;
-});
+}, score);
 
 function icon(id, draw) {
   const c = $(id).querySelector('canvas');
@@ -88,6 +91,7 @@ icon('shove', (_, line) =>
 );
 function volume() {
   sound.setMute(prefs.muted);
+  score.setVolume(prefs.music / 100, prefs.muted);
   icon('audio', (_, line) => {
     line('M3 9H7L12 5V19L7 15H3Z');
     line(prefs.muted ? 'M16 9L22 15 M22 9L16 15' : 'M16 8Q20 12 16 16 M19 5Q26 12 19 19');
@@ -102,6 +106,7 @@ function panel(title, description, actions, settings = false) {
   $('actions').className = '';
   $('message').textContent = description;
   $('prefs').hidden = !settings;
+  $('listening').hidden = true;
   $('actions').replaceChildren();
   for (const [name, fn] of actions) {
     const b = document.createElement('button');
@@ -115,7 +120,89 @@ function resize() {
   if (innerWidth >= innerHeight && innerHeight > 0)
     view?.resize(innerWidth, innerHeight, renderer?.software ? 0 : prefs.quality, hardware);
 }
+
+let chosen = -1,
+  audition = 0;
+const clips = [$('calm'), $('danger')];
+function showLevels() {
+  $('mixLevel').value = $('musicLevel').value = prefs.music;
+  $('mixNumber').textContent = $('musicNumber').textContent = prefs.music + '%';
+}
+function endPreview() {
+  audition++;
+  chosen = -1;
+  score.stop();
+  sound.pause();
+  for (const btn of clips) btn.setAttribute('aria-pressed', 'false');
+}
+async function listen(index) {
+  const version = ++audition;
+  chosen = index;
+  for (let i = 0; i < clips.length; i++) clips[i].setAttribute('aria-pressed', String(i === index));
+  if (prefs.muted || !prefs.music) {
+    $('trackState').textContent = prefs.muted ? 'Âm thanh đang tắt' : 'Kéo thanh âm lượng để nghe thử';
+    return;
+  }
+  sound.init();
+  $('trackState').textContent = 'Đang tải nhạc…';
+  const ok = await score.preview(index);
+  if (version !== audition) return;
+  $('trackState').textContent = ok
+    ? index
+      ? 'Trống và dây trầm khi bị vây'
+      : 'Đàn tranh và sáo khi qua cầu'
+    : 'Chưa tải được nhạc. Mở lại để thử tiếp.';
+}
+function musicPanel() {
+  const actions = [
+    [
+      'Xong',
+      () => {
+        endPreview();
+        showTitle();
+      },
+    ],
+  ];
+  if (prefs.muted)
+    actions.push([
+      'Bật âm thanh',
+      () => {
+        prefs.muted = false;
+        write('.prefs', prefs);
+        volume();
+        $('actions').lastElementChild.remove();
+        listen(Math.max(0, chosen));
+      },
+    ]);
+  panel('Nhạc nền', '', actions);
+  $('listening').hidden = false;
+  showLevels();
+  listen(0);
+}
+$('music').onclick = musicPanel;
+clips.forEach(
+  (btn, i) =>
+    (btn.onclick = () => {
+      if (chosen === i) {
+        endPreview();
+        $('trackState').textContent = 'Chọn một bản để nghe thử';
+      } else listen(i);
+    }),
+);
+$('mixLevel').oninput = () => {
+  const silent = prefs.music === 0;
+  prefs.music = Number($('mixLevel').value);
+  score.setVolume(prefs.music / 100, prefs.muted);
+  $('mixNumber').textContent = prefs.music + '%';
+  if (chosen >= 0 && (silent || !prefs.music)) listen(chosen);
+};
+$('mixLevel').onchange = () => write('.prefs', prefs);
+$('musicLevel').oninput = () => {
+  $('musicNumber').textContent = $('musicLevel').value + '%';
+};
+
 function options(back) {
+  showLevels();
   $('counter').checked = !!prefs.counter;
   $('quality').value = prefs.quality;
   $('sensitivity').value = prefs.sensitivity;
@@ -131,6 +218,7 @@ function options(back) {
           prefs = {
             quality: Number($('quality').value),
             sensitivity: Number($('sensitivity').value),
+            music: Number($('musicLevel').value),
             muted: !$('volume').checked,
             counter: $('counter').checked,
           };
@@ -155,6 +243,7 @@ function showTitle() {
   menuElapsed = menuFrames = 0;
   $('home').hidden = false;
   $('game').hidden = $('panel').hidden = true;
+  score.stop();
   clear();
   sound.pause();
 }
@@ -415,6 +504,11 @@ for (const [id, fn] of Object.entries(acts))
 const keys = { KeyE: 'use', KeyH: 'heal', KeyR: 'reload', KeyQ: 'shove', KeyC: 'aim' };
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (e.code === 'Escape' && mode === 'panel' && !$('listening').hidden) {
+    endPreview();
+    showTitle();
+    return;
+  }
   if (e.code === 'Escape' && mode === 'play') {
     pause();
     return;
@@ -491,6 +585,10 @@ window.addEventListener('resize', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'play') pause();
+  if (document.hidden && !$('panel').hidden && !$('listening').hidden) {
+    endPreview();
+    $('trackState').textContent = 'Chọn một bản để nghe thử';
+  }
 });
 window.addEventListener('blur', () => {
   if (mode === 'play') pause();

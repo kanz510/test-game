@@ -98,7 +98,7 @@ svg {
   gap: 1.45vw;
 }
 .menu button,
-#guide,
+#homeTools button,
 #right #places {
   display: flex;
   align-items: center;
@@ -134,17 +134,22 @@ svg {
 #right #places:active {
   filter: brightness(0.83);
 }
-#guide {
+#homeTools {
   position: absolute;
   left: var(--left);
   bottom: var(--bt);
+  display: flex;
+  align-items: center;
+  gap: 2.85vw;
+}
+#homeTools button {
   border: 0;
   padding: 0;
   background: none;
   font-size: clamp(15px, min(1.93vw, 4.48vh), 25px);
   color: #faf2de;
 }
-#guide svg {
+#homeTools svg {
   width: 1.45em;
   height: 1.45em;
   stroke-width: 1.7;
@@ -278,7 +283,7 @@ svg {
   .menu {
     margin-top: 5vh;
   }
-  #guide {
+  #homeTools {
     bottom: 1vh;
   }
   .dialog {
@@ -295,7 +300,7 @@ svg {
   #intro .edition {
     font-size: 14px;
   }
-  #guide {
+  #homeTools button {
     font-size: 14px;
   }
   #source {
@@ -324,4 +329,158 @@ svg {
 }
 #menuRate:empty {
   display: none;
+}
+
+#music svg {
+  color: var(--accent);
+}
+#listening {
+  padding-top: 0.8vh;
+}
+.tracks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2vw;
+}
+.tracks button {
+  display: flex;
+  align-items: center;
+  gap: 0.78em;
+  padding: 0.78em;
+  border-radius: 5px;
+  text-align: left;
+  font-size: clamp(17px, min(2.4vw, 5vh), 28px);
+  background: #0b191b88;
+}
+.tracks small {
+  display: block;
+  font:
+    clamp(12px, min(1.55vw, 3.6vh), 17px) / 1.35 Arial,
+    sans-serif;
+  color: #e7e6d9;
+  letter-spacing: 0;
+  text-transform: none;
+  margin-top: 0.27em;
+}
+.tracks button[aria-pressed='true'] {
+  background: #c4822626;
+  color: #ffca65;
+  border-color: #ffbe54;
+}
+.beats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.52em;
+  height: 1.52em;
+  gap: 0.114em;
+}
+.beats i {
+  width: 0.135em;
+  height: 70%;
+  border-radius: 0.1em;
+  background: currentColor;
+  transform: scaleY(0.42);
+}
+.beats i:nth-child(2) {
+  transform: scaleY(1);
+  animation-delay: -0.48s;
+}
+.beats i:nth-child(3) {
+  transform: scaleY(0.76);
+  animation-delay: -0.22s;
+}
+.beats i:nth-child(4) {
+  transform: scaleY(0.57);
+  animation-delay: -0.39s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [aria-pressed='true'] .beats i {
+    animation-name: meter;
+    animation-duration: 0.65s;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+  }
+}
+@keyframes meter {
+  0% {
+    transform: scaleY(0.17);
+  }
+  48% {
+    transform: scaleY(0.97);
+  }
+  100% {
+    transform: scaleY(0.42);
+  }
+}
+.musicSlider {
+  display: flex;
+  align-items: center;
+  font-size: clamp(14px, 1.85vw, 20px);
+  gap: 1vw;
+}
+.musicSlider input {
+  margin-left: auto;
+  min-height: 30px;
+  cursor: pointer;
+}
+.musicSlider output {
+  font: clamp(16px, 2vw, 23px) az;
+  min-width: 2.45em;
+  text-align: right;
+  color: var(--accent);
+}
+#listening .musicSlider {
+  margin: 3vh 0 1.6vh;
+  gap: 1.6vw;
+}
+#mixLevel {
+  flex: 1;
+  margin-left: 1vw;
+}
+#trackState {
+  color: #dddfda;
+  font:
+    clamp(12px, 1.58vw, 17px) / 1.35 Arial,
+    sans-serif;
+}
+@media (max-height: 425px) {
+  #prefs label {
+    padding: 0.1em 0;
+    min-height: 32px;
+  }
+  #prefs select {
+    min-height: 36px;
+  }
+  #prefs:not([hidden]) + #actions {
+    margin-top: 2vh;
+  }
+}
+@media (max-height: 335px) {
+  .dialog .edition {
+    display: none;
+  }
+  #prefs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 4vw;
+  }
+  #prefs label {
+    gap: 0.4em;
+  }
+  #prefs input[type='range'] {
+    max-width: 14vw;
+  }
+}
+@media (max-width: 660px) {
+  .tracks button {
+    padding: 0.5em;
+    gap: 0.35em;
+  }
+  #homeTools svg {
+    width: 1.2em;
+  }
+  #homeTools {
+    gap: 2.2vw;
+  }
 }

@@ -4,6 +4,7 @@ import { Campaign, fresh } from '../1997/campaign.js?morning=1';
 import { atStreet } from '../1997/paths.js?hu97=1';
 import { streets } from '../1997/streets.js?hu97=1';
 
+import { interior, hotelEvents } from './interior.js?day=7';
 export const line = streets.bridge.nodes;
 export const center = (z) => atStreet(line, z);
 export const south = line[2][1];
@@ -280,13 +281,54 @@ function lastSpan() {
 export class Crossing extends Campaign {
   constructor(explore, emit, random = Math.random, shortRoute = false) {
     const morinRun = shortRoute && !explore;
-    super(fresh(), emit, random, false, morinRun ? lastSpan : () => layout(explore));
+    super(
+      fresh(),
+      emit,
+      random,
+      false,
+      morinRun ? (id) => (id === 1 ? interior() : lastSpan()) : () => layout(explore),
+    );
     this.morinRun = morinRun;
     this.doorTime = 0;
     this.pitch = this.level.start.pitch;
     this.explore = explore;
   }
 
+  enterHotel() {
+    this.street = this.level;
+    this.arrival = {
+      hp: this.player.hp,
+      ammo: this.ammo,
+      reserve: this.reserve,
+      kits: this.kits,
+      kills: this.kills,
+      time: this.time,
+    };
+    const { hp, reserve, kits } = this.arrival;
+    this.enter(1);
+    Object.assign(this, { reserve, kits });
+    this.player.hp = hp;
+    if (!this.ammo && this.reserve) this.reload();
+    this.emit('sound', 'gate');
+  }
+  damage(enemy, amount, impact) {
+    super.damage(enemy, amount, impact);
+    if (!impact || !enemy.hp) return;
+    enemy.twist = 0;
+    const p = this.player;
+    if (impact.zone === 'leg') {
+      enemy.stun = Math.max(enemy.stun, 0.32);
+      enemy.buckle = 0.42;
+    } else if (impact.zone === 'body' || impact.zone === 'arm') {
+      const side = (impact.x - enemy.x) * Math.cos(p.yaw) + (impact.z - enemy.z) * Math.sin(p.yaw);
+      enemy.twist = Math.max(-1, Math.min(1, side * 4));
+      this.nav.slide(enemy, 0.13 * Math.sin(p.yaw), -0.13 * Math.cos(p.yaw));
+    }
+  }
+  infected(e, dt) {
+    if (e.buckle) e.buckle = Math.max(0, e.buckle - dt);
+    super.infected(e, dt);
+  }
   get waiting() {
     return this.doorTime > 0 || super.waiting;
   }
@@ -296,7 +338,18 @@ export class Crossing extends Campaign {
   }
   advance() {
     const effect = this.goal.effect;
+    if (this.morinRun && !this.level.hotel && effect === 'finish') return this.enterHotel();
     super.advance();
+    if (effect === 'drawer') {
+      const found = Math.min(324 - this.reserve, 30);
+      this.reserve += found;
+      if (!this.ammo) this.reload();
+      this.emit('tip', (found ? '+' + found + ' đạn' : 'Đã đầy đạn') + ' • Rẽ phải vào phòng ăn lấy thêm');
+    }
+    if (effect === 'unlock') {
+      this.level.gate.since = this.elapsed;
+      this.open();
+    }
     if (!this.morinRun) return;
     if (effect === 'search') {
       this.level.supply.used = true;
@@ -310,6 +363,7 @@ export class Crossing extends Campaign {
     }
   }
   get area() {
+    if (this.level.hotel) return super.area;
     if (this.morinRun && this.player.z < -7 && this.player.x > 7) return 'Khách sạn Morin';
     const { x, z } = this.player;
     if (z <= 21 && z >= -15 && Math.abs(x) < 12) return 'Lê Lợi • Hùng Vương';
@@ -318,6 +372,7 @@ export class Crossing extends Campaign {
     return super.area;
   }
   direct(dt) {
+    if (this.level.hotel) return hotelEvents(this);
     if (this.explore) return;
     if (this.doorTime > 0) {
       if (this.doorTime > 1 && this.doorTime - dt <= 1) this.emit('sound', 'gate');

@@ -870,6 +870,12 @@ void main(){
       e.elite = a.type === 'boss' || a.type === 'brute';
       e.material.uniforms.shirt.value = rgb(special[a.type] || fabrics[a.id % 6]);
       animate(e);
+      if (a.hp && a.twist && a.hit > 0) e.root.rotation.y += a.twist * a.hit * 2;
+      if (a.hp && a.buckle) {
+        const bend = Math.sin((Math.PI * a.buckle) / 0.42);
+        e.root.scale.y *= 1 - 0.17 * bend;
+        e.root.rotation.x += 0.19 * bend;
+      }
       if (a.type === 'crawl' && a.hp) {
         e.root.scale.y *= 0.44;
         e.root.rotation.x = 0.26;

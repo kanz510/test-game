@@ -41,7 +41,7 @@ export function soundscape(caption, score = null) {
     node.loop = true;
     play(node, volume, length, pitch);
   }
-  function sample(key, level, rate = 1, pan = 0) {
+  function sample(key, level, rate = 1, pan = 0, delay = 0) {
     if (!foley || muted || !samples[key]) return false;
     const source = ctx.createBufferSource(),
       gain = ctx.createGain();
@@ -54,7 +54,7 @@ export function soundscape(caption, score = null) {
       stereo.pan.value = pan;
       gain.connect(stereo).connect(master);
     } else gain.connect(master);
-    source.start(0, ...samples[key]);
+    source.start(ctx.currentTime + delay, ...samples[key]);
     return true;
   }
   function init() {
@@ -223,6 +223,7 @@ export function soundscape(caption, score = null) {
     );
     if (p.pace > 0.1 && p.phase - last > Math.PI) {
       fx('step');
+      if (game.level.hotel && inside) sample(surface + stepIndex, 0.105, 0.92, 0, 0.072);
       last = p.phase;
     }
     score?.update(game);
@@ -236,6 +237,12 @@ export function soundscape(caption, score = null) {
     fx,
     talk,
     update,
+    warning(pan) {
+      if (!ctx || muted) return;
+      sample('wood2', 0.85, 0.58, pan);
+      sample('impact1', 0.56, 0.65, pan, 0.17);
+      sample('tile1', 0.42, 0.82, pan, 0.37);
+    },
     async prepare() {
       if (!ctx) return;
       await Promise.race([loading, new Promise((done) => setTimeout(done, 4200))]);
@@ -250,6 +257,11 @@ export function soundscape(caption, score = null) {
     resume() {
       score?.play();
       ctx?.resume();
+    },
+    changeRoom() {
+      last = 0;
+      inside = true;
+      groan = 0;
     },
     reset() {
       score?.stop();

@@ -221,15 +221,12 @@ export function soundtrack(fetchFile = (path) => fetch(new URL(path, import.meta
       if (prev === undefined || prev === beat || now - lastStep < 0.085) return;
       const { pan, gain } = direction(p, e);
       const steel = e.z > 46.6;
+      const area = game.level?.hotel ? game.nav.floor(e.x, e.z) : null;
+      const surface = steel ? 'steel' : area?.outdoor ? 'wet' : area?.tile === 5 ? 'wood' : 'tile';
       const rate = e.type === 'runner' ? 1.08 : 0.78;
       const strength = (steel ? 0.33 : 0.24) * gain;
       if (strength < 0.012) return;
-      sample(
-        (steel ? 'steel' : 'tile') + ((beat + e.id) % 4),
-        strength,
-        rate + 0.036 * ((beat + e.id) % 3),
-        pan,
-      );
+      sample(surface + ((beat + e.id) % 4), strength, rate + 0.036 * ((beat + e.id) % 3), pan);
       lastStep = now;
     }
     step(first);

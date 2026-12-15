@@ -1,0 +1,394 @@
+import * as T from '../three.js';
+import { buildBatch } from '../1997/scenery.js?day=5';
+import { streetTree } from './trees.js?day=5';
+
+const ivory = 0xf7e6bf,
+  wood = 0x67351f,
+  brass = 0xd3a054,
+  black = 0x251816,
+  green = 0x154239;
+const fragment = `
+varying vec3 wp,nor,base;
+varying float id;
+uniform sampler2D grit,grain,shade;
+uniform float sway,flash;
+void main(){
+ vec3 n=normalize(nor),c=base;
+ float tag=floor(id+.5);
+ vec2 p=wp.xz;
+ float outside=1.-smoothstep(-2.,3.,wp.z);
+ float cloud=texture2D(grain,p*.094).r;
+ float shadeTree=smoothstep(4.,11.,abs(p.x));
+ float dapples=texture2D(grit,p*.36).r;
+ float sun=outside*(.28+.68*smoothstep(.34,.6,cloud+cos(p.x*.48)*.14));
+ sun*=1.-shadeTree*.8;
+ float spots=mix(.66,1.,smoothstep(.4,.62,dapples+.12*sin(p.y*3.4)+.07*cos(p.x*5.)));
+ float awning=length(vec2(abs(p.x+1.)-7.8,abs(p.y+10.4)-4.6));
+ float occlusion=mix(.55,1.,smoothstep(1.9,2.4,awning)+smoothstep(2.35,2.7,wp.y)*(1.-smoothstep(1.9,2.4,awning)));
+ occlusion*=mix(1.,spots,shadeTree*outside);
+ occlusion*=.65+.35*smoothstep(0.,1.45,min(15.-abs(p.x),p.y+25.));
+ if(wp.z>2.)occlusion=1.;
+ float glow=1./(1.+.14*dot(p-vec2(0.,25.),p-vec2(0.,25.)));
+ vec2 uv=p*abs(n.y)+wp.xy*abs(n.z)+wp.zy*abs(n.x);
+ float gritValue=texture2D(grit,uv*.45).r;
+ if(id>19.5 && id<23.5){
+   vec2 grid=fract(p*(id>21.5?2.3:1.3));
+   vec2 edge=min(grid,1.-grid);
+   c*=.76+.24*smoothstep(.0,.023,min(edge.x,edge.y));
+   if(id<20.5){
+    vec2 a=abs(p-vec2(0.,25.));
+    float r=length(a);
+    float angle=atan(a.y,a.x+.0001);
+    float spoke=cos(16.*angle);
+    if(abs(r-3.22)<.09 || abs(r-3.48)<.04 || r<1.85+spoke*.92)c=mix(vec3(.14,.09,.06),vec3(.78,.51,.22),step(.0,sin(16.*angle)));
+    if(edge.x+edge.y<.105 && r>3.55)c*=.28;
+   }
+   if(id>20.5 && id<21.5)c*=.68+.38*texture2D(grain,vec2(uv.x*1.5,uv.y*.16)).r;
+   c*=texture2D(shade,(p+vec2(16.,32.))/vec2(32.,66.)).r;
+ }
+ vec3 light=mix(vec3(.64,.56,.5)+vec3(.35,.25,.15)*glow,vec3(.62,.73,.84),outside);
+ light+=max(dot(n,normalize(vec3(-.45,.8,.3))),0.)*(.18+.65*sun);
+ light+=.13*n.y;
+ if(n.y<.5 && wp.z>2.){
+   float h=1.-smoothstep(.0,.66,abs(wp.y-4.9));
+   light*=.92-.26*h+.14*cos(wp.x*1.45+wp.z*1.35);
+ }
+ if(wp.z>2. && wp.y<.03)light*=.79+.21*smoothstep(0.,1.7,wp.z>18.?10.-abs(p.x):min(abs(p.x-3.),abs(p.x+3.)));
+ if(outside>.5 && wp.y>4.9)light*=.74+.24*smoothstep(.0,1.,mod(13.28-wp.y,4.1));
+ c*=occlusion*light*(.87+.23*gritValue)*(.72+.28*smoothstep(0.,.48,wp.y+abs(n.y)));
+ vec3 ray=wp-cameraPosition;
+ vec3 ref=reflect(normalize(ray),n);
+ if(tag==20. || tag==21.) c+=vec3(.27,.205,.15)*pow(max(0.,dot(ref,normalize(vec3(-p.x,3.9,25.-p.y)))),26.);
+ if(tag==26.)c=vec3(.58,.74,.75)+.15*cloud;
+ if(tag==24.)c=base*1.35;
+ if(tag==25.)c=vec3(.04,.21,.31)+vec3(.17,.21,.22)*(.5+.5*sin(length(p-vec2(0.,-11.))*19.-sway*4.+cloud*6.))+.12*gritValue;
+ gl_FragColor=vec4(c+vec3(1.,.68,.3)*flash/(1.+dot(ray,ray)),1.);
+}`;
+function contact(level) {
+  const data = new Uint8Array(256 * 528).fill(255);
+  for (const o of level.solids) {
+    if (o.kind === 'gate') continue;
+    const x = (o.x + 16) * 8,
+      z = (o.z + 32) * 8;
+    for (let j = Math.max(0, Math.floor(z - o.d * 4 - 10)); j < Math.min(528, z + o.d * 4 + 10); j++)
+      for (let i = Math.max(0, Math.floor(x - o.w * 4 - 10)); i < Math.min(256, x + o.w * 4 + 10); i++) {
+        const d = Math.hypot(Math.max(0, Math.abs(i - x) - o.w * 4), Math.max(0, Math.abs(j - z) - o.d * 4));
+        data[j * 256 + i] = Math.min(data[j * 256 + i], 255 - 150 * Math.exp(-d * 0.35));
+      }
+  }
+  const map = new T.DataTexture(data, 256, 528, T.RedFormat);
+  map.minFilter = map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+export function salon(level, street, leaves, software) {
+  const group = new T.Group();
+  const mat = software
+    ? street
+    : new T.ShaderMaterial({
+        uniforms: { ...street.uniforms, shade: { value: contact(level) } },
+        vertexShader: street.vertexShader,
+        fragmentShader: fragment,
+      });
+  const b = buildBatch(mat, true),
+    plants = buildBatch(leaves, true, true);
+  const { box, cyl, beam, at } = b;
+  const crystal = new T.SphereGeometry(0.5, 6, 4);
+  const ball = (x, y, z, w, h, d, c) => b.shape(crystal, x, y, z, w, h, d, c);
+  const cone = new T.CylinderGeometry(0.05, 0.5, 1, 12);
+  const ring = new T.TorusGeometry(0.5, 0.029, 4, 16);
+  const circle = (x, y, z, size, c) => b.shape(ring, x, y, z, size, size, size, c, -1, 0, Math.PI / 2);
+  function sign(label, x, y, z, w, h) {
+    if (software) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 768;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#123c34';
+    ctx.fillRect(0, 0, 768, 128);
+    ctx.strokeStyle = '#ccac68';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(8, 8, 752, 112);
+    ctx.fillStyle = '#ffe6af';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 64px Georgia, serif';
+    ctx.fillText(label, 384, 86, 720);
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    const plaque = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }));
+    plaque.position.set(x, y, z);
+    group.add(plaque);
+  }
+  for (const floor of level.floors) {
+    const { x, z, w, d, outdoor, tile } = floor;
+    box(
+      x + w / 2,
+      -0.08,
+      z + d / 2,
+      w,
+      0.16,
+      d,
+      outdoor ? 0xbc7450 : tile ? 0xa86c47 : 0xede2c9,
+      outdoor ? 22 : tile ? 21 : 20,
+    );
+    if (!outdoor || z === -2) box(x + w / 2, 5.12, z + d / 2, w, 0.24, d, ivory);
+  }
+  function cabinet(x, z, width) {
+    box(x, 0.58, z, width, 1.16, 1.1, wood);
+    box(x, 1.15, z, width + 0.22, 0.105, 1.28, black);
+    for (const height of [0.1, 1.04]) box(x, height, z, width + 0.05, 0.07, 1.14, brass);
+    const count = Math.round(width);
+    for (let i = 0; i < count; i++)
+      box(x - width / 2 + (width * (i + 0.5)) / count, 0.56, z, width / count - 0.11, 0.74, 1.14, 0x48271c);
+  }
+  function table(x, z, garden) {
+    const frame = garden ? 0xfaf5ec : wood;
+    cyl(x, 0.35, z, 0.18, 0.7, 0.18, frame);
+    cyl(x, 0.06, z, 0.73, 0.08, 0.73, frame);
+    cyl(x, 0.78, z, 1.7, 0.1, 1.7, 0xf5ece0);
+    cyl(x, 0.92, z, 0.17, 0.24, 0.17, brass);
+    if (garden) {
+      cyl(x, 1.63, z, 0.072, 2.85, 0.072, wood);
+      b.shape(cone, x, 2.97, z, 4.3, 0.82, 4.3, 0xbe3026);
+      cyl(x, 2.53, z, 4.29, 0.13, 4.29, 0x9e2219);
+    }
+    for (let i = 0; i < 4; i++) {
+      at(x, z, (i * Math.PI) / 2);
+      for (const s of [-1, 1]) {
+        for (const t of [0.91, 1.37]) box(0.215 * s, 0.23, t, 0.04, 0.46, 0.04, frame);
+        box(s * 0.21, 0.71, 1.37, 0.04, 0.56, 0.04, frame);
+      }
+      box(0, 0.46, 1.14, 0.54, 0.09, 0.54, 0x93293c);
+      if (garden && !software) b.shape(ring, 0, 0.91, 1.37, 0.46, 0.48, 0.63, frame);
+      else box(0, 0.86, 1.37, 0.47, 0.41, 0.06, frame);
+      cyl(0, 0.85, 0.57, 0.307, 0.025, 0.307, 0xffffff);
+      cyl(0.26, 0.925, 0.52, 0.09, 0.16, 0.09, 0xc4d9d3);
+    }
+    at();
+  }
+  for (const o of level.solids) {
+    const { kind, x, z, w, d, h } = o;
+    if (kind === 'wall') {
+      box(x, h / 2, z, w, h, d, ivory);
+      for (const y of [0.15, 1.04, 4.75])
+        box(x, y, z, w + 0.09, y === 0.15 ? 0.3 : 0.1, d + 0.09, y > 4 ? 0xd4b885 : wood);
+      box(x, 0.58, z, w + 0.04, 0.88, d + 0.04, 0x915338);
+    } else if (kind === 'column') {
+      cyl(x, 2.5, z, 0.58, 5, 0.58, ivory);
+      for (const y of [0.22, 4.78]) box(x, y, z, 0.84, 0.44, 0.84, ivory);
+      for (const y of [0.5, 4.5]) cyl(x, y, z, 0.77, 0.13, 0.77, brass);
+    } else if (kind === 'desk') cabinet(x, z, w);
+    else if (kind === 'bar') {
+      at(x, z, Math.PI / 2);
+      cabinet(0, 0, d);
+      at();
+    } else if (kind === 'dinner' || kind === 'cafe') table(x, z, kind === 'cafe');
+    else if (kind === 'screen') {
+      box(x, h / 2, z, w, h, d, wood);
+      for (let k = -1; k <= 1; k++) box(x + (k * w) / 3, 1.2, z, w / 3 - 0.07, 1.88, d + 0.05, green);
+    } else if (kind === 'tree') {
+      cyl(x, 0.14, z, 3.15, 0.28, 3.15, 0x668738);
+      if (software) plants.leaf(x, z, 10, 1, 0);
+      else
+        streetTree(
+          {
+            ...b,
+            at(...args) {
+              at(...args);
+              plants.at(...args);
+            },
+            crown: plants.shape,
+          },
+          x,
+          z,
+          12,
+          1,
+          () => 0.47 + 0.23 * Math.sin(x * z),
+        );
+      at();
+      plants.at();
+    } else if (kind === 'vase' || kind === 'pot') {
+      cyl(x, 0.08, z, w, 0.16, w, wood);
+      ball(x, 0.61, z, 0.83, 1.15, 0.83, 0xf3efdf);
+      cyl(x, 1.17, z, 0.4, 0.4, 0.4, 0xe4eef3);
+      for (const y of [0.3, 0.67, 0.98, 1.34])
+        cyl(x, y, z, y > 1 ? 0.51 : 0.84, 0.055, y > 1 ? 0.51 : 0.84, 0x244675);
+      for (let i = 0; i < 15; i++) {
+        const a = i * 2.4,
+          tip = [x + 0.68 * Math.cos(a), 1.65 + (i % 4) * 0.18, z + 0.61 * Math.sin(a)];
+        beam([x, 1.18, z], tip, 0.023, 0.023, green);
+        ball(...tip, 0.17, 0.24, 0.16, i % 3 ? 0xed98a7 : 0xfaf0dc);
+      }
+    }
+  }
+  // Blue basin, raised bowls, rippling water and arcing jets.
+  for (const [y, size, h, c] of [
+    [0.16, 7, 0.32, 0x203f89],
+    [0.37, 7.1, 0.11, 0x252635],
+    [0.45, 6.67, 0.075, 0x134f97],
+    [0.6, 2.4, 0.32, 0x8e8770],
+    [1, 0.55, 1, ivory],
+    [1.3, 1.65, 0.16, ivory],
+    [1.7, 0.22, 0.73, ivory],
+  ]) {
+    if (y === 0.45) b.shape(new T.CylinderGeometry(0.5, 0.5, 1, 40), 0, y, -11, size, h, size, c, 25);
+    else cyl(0, y, -11, size, h, size, c);
+  }
+  for (let i = 0; i < 8; i++) {
+    at(0, -11, (i * Math.PI) / 4);
+    for (let k = 0; k < 8; k++) {
+      const point = (t) => [0, 0.48 + 3.9 * t * (1 - t), 2.85 - 1.45 * t];
+      beam(point(k / 8), point((k + 1) / 8), 0.029, 0.029, 0xbdebff);
+    }
+  }
+  at();
+  // Courtyard balconies, shutters and balustrades on three wings.
+  for (const [x, z, a] of [
+    [0, -25.28, 0],
+    [-15.27, -11, Math.PI / 2],
+    [15.27, -11, -Math.PI / 2],
+    [0, 2.25, Math.PI],
+  ]) {
+    at(x, z, a);
+    box(0, 9.25, 0, 30, 0.3 + 8.5, 0.4, ivory);
+    for (const y of [5, 9.1, 13.2]) {
+      box(0, y, 0.56, 30, 0.28, 1.73, 0xeadabb);
+      if (y > 12) continue;
+      box(0, y + 1.1, 1.37, 30, 0.08, 0.1, green);
+      for (let j = -49; j <= 49; j++) box(j * 0.3, y + 0.57, 1.37, 0.04, 1.1, 0.04, green);
+      for (let j = -4; j <= 4; j++) {
+        box(j * 3.33, y + 1.64, 0.26, 1.67, 2.98, 0.12, 0x273e40);
+        for (let s of [-1, 1]) box(j * 3.33 + s * 0.94, y + 1.61, 0.39, 0.29, 3, 0.22, green);
+        box(j * 3.33, y + 1.6, 0.38, 0.09, 3, 0.1, ivory);
+        box(j * 3.33, y + 2.36, 0.38, 1.7, 0.09, 0.1, ivory);
+      }
+    }
+    if (z !== 2.25)
+      for (let j = -3; j <= 3; j++) {
+        if (!j && !x) continue;
+        box(4 * j, 2.3, 0.53, 2.35, 3.12, 0.08, green);
+        for (let k = 0; k < 8; k++) box(4 * j, 1.05 + k * 0.37, 0.59, 2.19, 0.048, 0.1, 0x447069);
+      }
+  }
+  at();
+  for (const x of [-6, 6]) {
+    for (const z of [20, 25, 30]) {
+      box(x, 4.92, z, 7, 0.16, 0.22, 0xb48751);
+    }
+    for (let j = -1; j <= 1; j++) {
+      box(x + j * 2.3, 2.48, 18.22, 1.93, 2.31, 0.13, wood);
+      box(x + j * 2.3, 2.48, 18.3, 1.73, 2.12, 0.08, green);
+    }
+  }
+  // Painted shutters, glazed timber frames and brass sconces.
+  function windowBay(x, z, angle) {
+    at(x, z, angle);
+    box(0, 2.54, 0, 2.24, 2.92, 0.12, wood);
+    box(0, 2.54, 0.08, 1.96, 2.68, 0.08, 0xacd0cd, 26);
+    for (const k of [-1, 0, 1]) {
+      box(k * 0.49, 2.54, 0.17, 0.052, 2.7, 0.07, wood);
+      box(0, 2.54 + k * 0.67, 0.17, 2.03, 0.053, 0.07, wood);
+    }
+    box(0, 1.12, 0.12, 2.46, 0.14, 0.39, wood);
+    for (const side of [-1, 1]) {
+      box(side * 1.32, 2.6, 0.14, 0.46, 2.86, 0.13, green);
+      for (let j = 0; j < 10; j++) box(side * 1.32, 1.37 + j * 0.264, 0.23, 0.4, 0.1, 0.06, 0x376452);
+    }
+    at();
+  }
+  for (const z of [20.55, 25, 29.45]) windowBay(-9.76, z, Math.PI / 2);
+  for (const z of [4.18, 8, 11.82]) windowBay(14.76, z, -Math.PI / 2);
+  for (const x of [5.45, 9, 12.55]) windowBay(x, 13.73, Math.PI);
+  for (const x of [-1.1, 1.1]) windowBay(x, 31.72, Math.PI);
+  for (const z of [4.4, 8.2, 12.4, 16.1]) {
+    at(-2.75, z, Math.PI / 2);
+    box(0, 2.35, 0, 1.95, 1.48, 0.08, wood);
+    box(0, 2.35, 0.05, 1.77, 1.32, 0.06, brass);
+    box(0, 2.35, 0.1, 1.68, 1.23, 0.06, 0xc6aa7b);
+    for (let j = 0; j < 4; j++) {
+      const x = j * 0.38 - 0.58;
+      box(x, 2.27, 0.145, 0.34, 0.46, 0.016, 0x77533b);
+      for (let s of [-1, 1]) box(x + s * 0.09, 2.54, 0.15, 0.24, 0.035, 0.02, wood, -1, -s * 0.48);
+      box(x, 2.23, 0.16, 0.12, 0.28, 0.02, black);
+    }
+    box(0, 3.4, 0.15, 0.42, 0.11, 0.47, brass);
+    ball(0, 3.59, 0.18, 0.29, 0.38, 0.29, 0xffdc8c);
+    at();
+  }
+  for (const x of [-8.1, -6, -3.9]) {
+    cyl(x, 3.63, 18.46, 0.64, 0.12, 0.64, brass, 0, Math.PI / 2);
+    cyl(x, 3.63, 18.54, 0.55, 0.075, 0.55, ivory, 0, Math.PI / 2);
+    box(x, 3.73, 18.59, 0.023, 0.215, 0.021, black);
+    box(x + 0.075, 3.65, 18.59, 0.18, 0.026, 0.022, black, -1, x * 0.57);
+  }
+  for (let k = 0; k < 3; k++) {
+    const x = -7.8 + 2.22 * k;
+    box(x, 1.44, 22.02, 0.075, 0.6, 0.06, black);
+    box(x, 1.68, 22.1, 0.87, 0.48, 0.08, black);
+    box(x, 1.68, 22.15, 0.81, 0.41, 0.025, 0x21343b);
+    const y = 1.26;
+    for (let j = 0; j < 3; j++)
+      box(x + 0.68, y + j * 0.035, 22.63, 0.37, 0.033, 0.5, j === 1 ? wood : ivory, -1, 0, 0, 0.2 * j);
+  }
+  for (let k = 0; k < 4; k++) {
+    box(9.64, 1.4 + k * 0.62, 24.6, 0.45, 0.09, 6.6, wood);
+    for (let i = 0; i < 12; i++) {
+      const z = 21.7 + i * 0.51;
+      cyl(9.55, 1.61 + k * 0.62, z, 0.14, 0.34, 0.14, (i + k) % 2 ? green : 0x71381b);
+      cyl(9.55, 1.84 + k * 0.62, z, 0.063, 0.15, 0.063, brass);
+    }
+  }
+  for (const z of [25, 11, 5]) {
+    const r = z === 25 ? 1.52 : 0.78;
+    cyl(0, 4.55, z, 0.075, 0.9, 0.075, brass);
+    for (let i = 0; i < 2; i++) circle(0, 4.1 - i * 0.37, z, r * (1.6 - i * 0.7), brass);
+    for (let j = 0; j < 14; j++) {
+      at(0, z, (j * Math.PI) / 7);
+      box(0, 4.09, r * 0.4, 0.045, 0.045, r * 0.8, brass);
+      b.shape(crystal, 0, 4.24, r * 0.8, 0.15, 0.27, 0.15, 0xffdd99, 24);
+      for (let k = 0; k < 3; k++) ball(0, 4 - k * 0.22, r * (0.77 - 0.19 * k), 0.087, 0.29, 0.087, 0xffefc3);
+    }
+    at();
+  }
+  // Framed timber portals, ceiling above the exit and the latch.
+  for (const [x, z, w] of [
+    [0, 18, 4],
+    [0, 2, 3],
+    [9, 2, 3],
+    [0, -25, 4],
+  ]) {
+    for (let s of [-1, 1]) box(x + s * w * 0.5, 1.86, z, 0.18, 3.72, 0.54, wood);
+    box(x, 4.35, z, w + 0.15, 1.36, 0.48, ivory);
+    box(x, 3.68, z, w + 0.36, 0.16, 0.63, wood);
+  }
+  box(0, 4, -28, 4, 0.2, 6, wood);
+  box(0, 2, -31, 4, 4, 0.1, green);
+  sign('HÔTEL  SAIGON  MORIN', -6, 2.64, 18.4, 5.65, 0.94);
+  sign('LỄ TÂN', -5.8, 1.49, 22.55, 1.6, 0.32);
+  sign('LE RENDEZ-VOUS', 0, 4.22, 18.27, 3.7, 0.65);
+  box(0, 3.11, 9, 3.6, 0.67, 0.12, wood);
+  for (const s of [-1, 1]) box(s * 1.5, 4.14, 9, 0.04, 1.8, 0.04, brass);
+  sign('JULES FERRY   →', 0, 3.15, 9.09, 3.5, 0.59);
+  sign('LỐI RA', 0, 4.2, -24.64, 3.5, 0.73);
+  const panels = [-1, 1].map((side) => {
+    const door = buildBatch(mat);
+    door.box(side, 1.86, -25, 2, 3.72, 0.26, green);
+    for (const x of [0.5, 1.5]) door.box(side * x, 1.85, -24.84, 0.91, 3.42, 0.08, 0x24564b);
+    door.box(side * 0.24, 1.33, -24.74, 0.49, 0.14, 0.14, brass);
+    return door.end();
+  });
+  group.add(b.end(), plants.end(), ...panels);
+  if (software)
+    group.traverse((obj) => {
+      const tiles = obj.geometry?.attributes.tile?.array;
+      if (tiles) for (let i = 0; i < tiles.length; i++) if (tiles[i] >= 20) tiles[i] = -1;
+    });
+  return {
+    group,
+    slide(fraction) {
+      const shift = 2.1 * (1 - (1 - fraction) ** 3);
+      panels[0].position.x = -shift;
+      panels[1].position.x = shift;
+    },
+  };
+}

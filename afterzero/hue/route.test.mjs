@@ -34,7 +34,7 @@ test('All campaign items, entrances and objectives are reachable', () => {
 for (const short of [false, true])
   for (const seed of [1, 2]) {
     const description = short
-      ? 'Survive the last span and enter Morin'
+      ? 'Survive the last span and escape Morin'
       : 'Walk from the north bank to the intersection';
     test(description + ', seed ' + seed, () => {
       const events = [];
@@ -63,6 +63,8 @@ for (const short of [false, true])
         let p = g.player,
           goal = g.goal,
           mark = g.level.id + '-' + g.step;
+        if (short && seed === 2 && g.level.hotel && g.step === 2 && !g.level.loot[2].used)
+          goal = g.level.loot[2];
         if (last !== mark) {
           last = mark;
           began = i;
@@ -104,13 +106,50 @@ for (const short of [false, true])
       }
       if (short) {
         assert.ok(wait >= 11.95);
-        assert.ok(g.level.supply.used);
+        assert.ok(g.street.supply.used);
+        assert.ok(g.level.gate.open);
+        assert.ok(g.level.garden);
+        assert.equal(g.level.dining === true, seed === 2);
+        assert.equal(!!g.level.loot[2].used, seed === 2);
+        assert.ok(events.filter((event) => Number.isFinite(event?.x)).length >= 4);
         assert.equal(events.filter((name) => name === 'horn').length, 1);
         assert.ok(events.includes('sirens'));
-        assert.equal(g.area, 'Khách sạn Morin');
+        assert.equal(g.area, 'Lối ra');
       }
       assert.equal(g.step, g.level.goals.length - 1);
       assert.ok(distance(g.player, g.goal) < 2.12);
       assert.equal(g.mode, 'won');
     });
   }
+
+test('Hotel transition keeps inventory and gives a quiet lobby, then a directional warning before any spawn', () => {
+  const warnings = [];
+  const g = new Crossing(
+    false,
+    (type, value) => {
+      if (type === 'warning') warnings.push(value);
+    },
+    seeded(17),
+    true,
+  );
+  g.player.hp = 44;
+  g.reserve = 16;
+  g.kits = 0;
+  g.enterHotel();
+  assert.deepEqual([g.player.hp, g.reserve, g.kits], [44, 16, 0]);
+  assert.equal(g.nav.free(0, -25), false);
+  for (let i = 0; i < 24 * 30; i++) g.update(1 / 30, { forward: 0, side: 0 });
+  assert.equal(g.enemies.length, 0);
+  assert.equal(warnings.length, 0);
+  for (let i = 0; i < 36; i++) g.update(1 / 30, { forward: 0, side: 0 });
+  assert.equal(warnings.length, 1);
+  assert.equal(g.enemies.length, 0);
+  for (let i = 0; i < 34; i++) g.update(1 / 30, { forward: 0, side: 0 });
+  assert.equal(g.enemies.length, 1);
+  const enemy = g.enemies[0];
+  assert.ok(distance(enemy, warnings[0]) < 1.5);
+  g.damage(enemy, 5, { x: enemy.x, y: 0.4, z: enemy.z, zone: 'leg' });
+  assert.ok(enemy.stun > 0 && enemy.buckle > 0);
+  g.damage(enemy, 5, { x: enemy.x + 0.2, y: 1.3, z: enemy.z, zone: 'body' });
+  assert.ok(enemy.twist > 0);
+});

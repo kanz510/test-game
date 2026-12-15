@@ -3,6 +3,12 @@ Bản chơi thử Huế ban ngày
 
 Đoạn cầu Trường Tiền qua ngã tư Lê Lợi – Hùng Vương tới khách sạn Morin được phỏng dựng trong không gian 3D. Tim đường, vị trí ngã tư, vạch qua đường và các mốc mặt tiền chính dựa trên bản đồ hiện đại. Hình khối và kích thước chi tiết, biển hiệu, cây, xe và ánh sáng được ước lượng từ ảnh tham khảo. Các chướng ngại, sự kiện và nhân vật trong game là hư cấu.
 
+Tầng trệt Morin
+Sảnh lễ tân, Jules Ferry và Le Rendez-vous được phỏng dựng theo ảnh của Saigontourist và bộ ảnh khách sạn trên Hotels.com. Lối đi, cửa và vị trí đồ vật được bố trí riêng cho màn chơi.
+https://saigontourist.com.vn/en/service/stay/54-saigon-morin-hotel
+https://morinhotel.com.vn/vi/dining-morin/
+https://www.hotels.com/ho246696/hotel-saigon-morin-hue-vietnam/
+
 Bản đồ
 © OpenStreetMap contributors, ODbL 1.0
 https://www.openstreetmap.org/copyright

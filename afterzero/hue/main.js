@@ -2,10 +2,10 @@ import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
 import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.js?morning=1';
 import { distance } from '../1997/paths.js?hu97=1';
-import { soundscape } from '../1997/sound.js?day=5';
-import { soundtrack } from './score.js';
-import { Crossing, views } from './route.js?day=5';
-import { gameView, loadArt } from './view.js?day=6';
+import { soundscape } from '../1997/sound.js?day=7';
+import { soundtrack, direction } from './score.js?day=7';
+import { Crossing, views } from './route.js?day=7';
+import { gameView, loadArt } from './view.js?day=7';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -258,7 +258,7 @@ function instructions(back) {
   panel(
     'Cách chơi',
     move +
-      '\n\nSinh tồn · Lấy tiếp tế cạnh xe đỏ, tới Morin và sống sót cho đến khi cửa mở.\nCả tuyến · Từ đầu cầu Bắc tới ngã tư Lê Lợi – Hùng Vương.\nDạo phố · Chọn Đổi điểm để đến một trong năm góc nhìn. Chạm biểu tượng con mắt để ẩn nút.',
+      '\n\nSinh tồn · Lấy tiếp tế cạnh xe đỏ, vào Morin, lục quầy rồi thoát qua sân vườn. Phòng ăn bên phải có thêm đạn.\nCả tuyến · Từ đầu cầu Bắc tới ngã tư Lê Lợi – Hùng Vương.\nDạo phố · Chọn Đổi điểm để đến một trong năm góc nhìn. Chạm biểu tượng con mắt để ẩn nút.',
     [['Đã hiểu', back]],
   );
 }
@@ -291,11 +291,15 @@ function notify(msg) {
 function event(type, value) {
   switch (type) {
     case 'enter':
-      sound.reset();
+      if (mode !== 'play') sound.reset();
+      else sound.changeRoom();
       clear();
       aiming = false;
       $('labels').replaceChildren();
       subEnd = tipEnd = 0;
+      break;
+    case 'warning':
+      sound.warning(direction(game.player, value).pan);
       break;
     case 'sound':
       sound.fx(value);
@@ -312,7 +316,7 @@ function event(type, value) {
     case 'won':
       sound.pause();
       panel(
-        game.morinRun ? 'Đã tới Morin' : 'Đã qua cầu',
+        game.morinRun ? 'Đã thoát khỏi Morin' : 'Đã qua cầu',
         (game.morinRun ? 'Cầu Trường Tiền – Morin\n' : 'Ngã tư Lê Lợi – Hùng Vương\n') +
           game.kills +
           ' xác sống  ·  ' +
@@ -321,7 +325,7 @@ function event(type, value) {
           Math.floor(game.time % 60) +
           ' giây',
         [
-          ['Chơi lại', () => start(false, game.morinRun)],
+          ['Chơi lại', () => start(false, game.morinRun, hotelLink && game.morinRun)],
           [game.morinRun ? 'Cả tuyến' : 'Nhịp cầu cuối', () => start(false, !game.morinRun)],
           ['Về menu', showTitle],
         ],
@@ -330,7 +334,7 @@ function event(type, value) {
     case 'lost':
       sound.pause();
       panel('Đã gục ngã', game.area + '  ·  ' + game.kills + ' xác sống', [
-        ['Thử lại', () => start(false, game.morinRun)],
+        [game.level.hotel ? 'Thử lại từ sảnh' : 'Thử lại', () => start(false, game.morinRun, game.arrival)],
         ['Về menu', showTitle],
       ]);
   }
@@ -387,7 +391,7 @@ function selectGraphics() {
         view: gameView(
           device,
           art,
-          game.level,
+          game.street ?? game.level,
           gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096 || prefs.quality === 0,
         ),
       };
@@ -395,7 +399,7 @@ function selectGraphics() {
   }
   if ((wantCPU || !gpu) && !cpu) {
     const device = new Software($('lite'), true);
-    cpu = { renderer: device, view: gameView(device, art, game.level, true) };
+    cpu = { renderer: device, view: gameView(device, art, game.street ?? game.level, true) };
   }
   const active = wantCPU || !gpu ? cpu : gpu;
   view = active.view;
@@ -420,7 +424,7 @@ function menuMeter(delta) {
 }
 
 let contextLost = false;
-async function start(explore, shortRoute = true) {
+async function start(explore, shortRoute = true, hotelStart = false) {
   if (mode === 'loading') return;
   sound.init();
   panel('Trường Tiền', 'Đang tải cảnh…', []);
@@ -442,6 +446,14 @@ async function start(explore, shortRoute = true) {
     selectGraphics();
     if (contextLost) return;
     if (explore) game.visit(2);
+    if (hotelStart) {
+      if (typeof hotelStart === 'object') {
+        const { hp, ...stats } = hotelStart;
+        Object.assign(game, stats);
+        game.player.hp = hp;
+      }
+      game.enterHotel();
+    }
     cleanUI(false);
     $('rate').textContent = '';
     $('game').classList.toggle('walk', explore);
@@ -464,7 +476,12 @@ async function start(explore, shortRoute = true) {
     ]);
   }
 }
-$('start').onclick = () => start(false);
+const hotelLink = new URLSearchParams(location.search).has('morin');
+if (hotelLink) {
+  $('start').firstChild.textContent = 'Vào sảnh ';
+  document.querySelector('.chapter').lastChild.textContent = 'Tầng trệt Morin • Thoát qua sân vườn';
+}
+$('start').onclick = () => start(false, true, hotelLink);
 $('full').onclick = () => start(false, false);
 $('walk').onclick = () => start(true);
 $('places').onclick = places;
@@ -673,7 +690,7 @@ const typeNames = {
 function enemyLabels() {
   const root = $('labels'),
     p = game.player;
-  const target = trace(game)?.e;
+  const target = game.aiming ? trace(game)?.e : null;
   let index = 0;
   function slot(kind) {
     let el = root.children[index++];
@@ -725,7 +742,7 @@ function drawCompass(now) {
   const ctx = dial,
     p = game.player,
     level = game.level;
-  const radius = game.morinRun ? 38 : level.route ? 64 : level.id === 2 ? 70 : 33;
+  const radius = level.hotel ? 19 : game.morinRun ? 38 : level.route ? 64 : level.id === 2 ? 70 : 33;
   ctx.clearRect(0, 0, 220, 220);
   ctx.save();
   ctx.translate(110, 110);

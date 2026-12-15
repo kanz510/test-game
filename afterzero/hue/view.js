@@ -1,6 +1,6 @@
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=5';
+import { createCast } from '../1997/cast.js?day=7';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
 import { bridge, bridgeEnds } from './bridge.js?day=5';
@@ -13,6 +13,7 @@ import { daylight, river } from './materials.js?day=5';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
+import { salon } from './salon.js?day=7';
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
   const urls = {
@@ -142,8 +143,12 @@ export function gameView(renderer, assets, level, compact = false) {
     flat.position.set(0, -4.71, 251);
     scene.add(stage, flat);
   } else scene.add(stage, sky, water);
-  const wind = flagAnchors ? breeze(scene, mat, flagAnchors) : null;
-  const wildlife = traffic(scene, mat);
+  const exterior = new T.Group();
+  exterior.add(...scene.children.filter((child) => child !== sky));
+  scene.add(exterior);
+  const wind = flagAnchors ? breeze(exterior, mat, flagAnchors) : null;
+  const wildlife = traffic(exterior, mat);
+  let inside;
   const cast = createCast(scene, cam, hands, assets, !!renderer.software, true);
   const splatter = impacts(scene, !!renderer.software),
     shadows = renderer.software ? () => {} : silhouettes(scene);
@@ -205,9 +210,24 @@ export function gameView(renderer, assets, level, compact = false) {
     const dt = limit(game.time - previous, 0, 0.1);
     previous = game.time;
     zoom += ((game.aiming ? 1 : 0) - zoom) * (1 - Math.exp(-18 * dt));
-    spans(p.z, quality, renderer.software);
-    parked?.(p, quality);
-    doors(game);
+    const inHotel = !!game.level.hotel;
+    if (inHotel && !inside) {
+      inside = salon(game.level, mat, leaves, renderer.software);
+      scene.add(inside.group);
+    }
+    exterior.visible = !inHotel;
+    if (inside) {
+      inside.group.visible = inHotel;
+      if (inHotel)
+        inside.slide(game.level.gate.open ? limit((game.elapsed - game.level.gate.since) / 0.32, 0, 1) : 0);
+    }
+    if (!inHotel) {
+      spans(p.z, quality, renderer.software);
+      parked?.(p, quality);
+      doors(game);
+      wind?.(game.time, p, quality);
+      wildlife(game.time);
+    }
     cast.show(game, !game.explore && p.pace > 0.1, game.explore ? 0 : zoom);
     shadows(game.enemies);
     splatter(game);
@@ -244,8 +264,7 @@ export function gameView(renderer, assets, level, compact = false) {
     uniforms.flash.value = p.flash * 9;
     flow.clock.value = game.time;
     uniforms.sway.value = game.time;
-    wind?.(game.time, p, quality);
-    wildlife(game.time);
+
     renderer.autoClear = false;
     // Refresh a small river reflection only when the water is likely to be visible.
     const riverView =
@@ -254,7 +273,7 @@ export function gameView(renderer, assets, level, compact = false) {
       (Math.abs(Math.sin(p.yaw)) > 0.37 || Math.abs(p.x) > 2.45 || game.pitch < -0.27);
     const reflect = riverView && (!flow.useMirror.value || frame % 4 === 0);
     cam.updateMatrixWorld();
-    setDetail(p, quality, cam, reflect);
+    if (!inHotel) setDetail(p, quality, cam, reflect);
     if (reflect) {
       mirror.copy(cam);
       mirror.position.y = -9.42 - cam.position.y;

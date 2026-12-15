@@ -185,6 +185,13 @@ export function makeDetails() {
     for (let x = 0; x < 512; x += 32) rect(x, 0, 4, 512, '#a3a59e');
     for (let y = 0; y < 512; y += 42) rect(0, y, 512, 3, '#747468');
   });
+  c.save();
+  c.translate(0, 1408);
+  rect(0, 0, 512, 128, '#f8d895');
+  rect(10, 9, 492, 110, '#78371c');
+  rect(15, 14, 482, 100, '#f8d895');
+  text('BẾP HUẾ', 68, 84, '#522d24');
+  c.restore();
   const map = new T.CanvasTexture(sheet);
   map.anisotropy = 4;
   return map;

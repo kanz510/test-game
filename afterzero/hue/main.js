@@ -5,7 +5,7 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=7';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=7';
-import { gameView, loadArt } from './view.js?day=7';
+import { gameView, loadArt } from './view.js?day=8';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -348,7 +348,14 @@ function cleanUI(enabled) {
     if (enabled) line('M3 3L21 21');
   });
 }
+function showModel(bike) {
+  game.bike = bike;
+  Object.assign(game.player, bike ? { x: 0.5, z: 31, yaw: 1.59 } : { x: 0, z: 83.45, yaw: 0 });
+  game.pitch = bike ? -0.44 : -0.09;
+  $('places').lastChild.textContent = bike ? 'Zombie' : 'Xe máy';
+}
 function places() {
+  if (game.compare) return showModel(!game.bike);
   if (!game.explore || mode !== 'play') return;
   sound.pause();
   const stops = views.map(({ name }, i) => [
@@ -424,7 +431,7 @@ function menuMeter(delta) {
 }
 
 let contextLost = false;
-async function start(explore, shortRoute = true, hotelStart = false) {
+async function start(explore, shortRoute = true, hotelStart = false, compare = false) {
   if (mode === 'loading') return;
   sound.init();
   panel('Trường Tiền', 'Đang tải cảnh…', []);
@@ -446,6 +453,23 @@ async function start(explore, shortRoute = true, hotelStart = false) {
     selectGraphics();
     if (contextLost) return;
     if (explore) game.visit(2);
+    game.compare = compare;
+    $('game').classList.toggle('compare', compare);
+    $('compare').hidden = !compare;
+    $('compare').textContent = 'Xem cũ';
+    $('places').lastChild.textContent = 'Đổi điểm';
+    if (compare) {
+      game.time = 2.37;
+      for (const [x, z] of [
+        [0, 82],
+        [-0.87, 81],
+        [1, 81.4],
+      ]) {
+        const actor = game.spawn({ x, z }, 'walker');
+        if (actor) actor.yaw = Math.PI;
+      }
+      showModel(true);
+    }
     if (hotelStart) {
       if (typeof hotelStart === 'object') {
         const { hp, ...stats } = hotelStart;
@@ -477,11 +501,19 @@ async function start(explore, shortRoute = true, hotelStart = false) {
   }
 }
 const hotelLink = new URLSearchParams(location.search).has('morin');
-if (hotelLink) {
+const sampleLink = new URLSearchParams(location.search).has('mau');
+$('compare').onclick = () => {
+  game.original = !game.original;
+  $('compare').textContent = game.original ? 'Xem mới' : 'Xem cũ';
+};
+if (sampleLink) {
+  $('start').firstChild.textContent = 'So sánh ';
+  document.querySelector('.chapter').lastChild.textContent = 'Xe máy và zombie • So mẫu cũ với mẫu mới';
+} else if (hotelLink) {
   $('start').firstChild.textContent = 'Vào sảnh ';
   document.querySelector('.chapter').lastChild.textContent = 'Tầng trệt Morin • Thoát qua sân vườn';
 }
-$('start').onclick = () => start(false, true, hotelLink);
+$('start').onclick = () => start(sampleLink, true, hotelLink && !sampleLink, sampleLink);
 $('full').onclick = () => start(false, false);
 $('walk').onclick = () => start(true);
 $('places').onclick = places;
@@ -643,7 +675,16 @@ function put(el, x, y) {
 function hud(now) {
   const p = game.player,
     nav = game.nav;
-  text($('area'), game.area || 'Cầu Trường Tiền');
+  text(
+    $('area'),
+    game.compare
+      ? renderer.software
+        ? 'Cần WebGL'
+        : game.original
+          ? 'Bản cũ'
+          : 'Bản mới'
+      : game.area || 'Cầu Trường Tiền',
+  );
   $('tip').hidden = now > tipEnd;
   if (game.explore) return;
   text($('objective'), game.target);
@@ -815,7 +856,7 @@ function loop(now) {
     ((buttons.has('ArrowRight') ? 1 : 0) - (buttons.has('ArrowLeft') ? 1 : 0)) * budget * 2.3;
   while (budget > 0 && game.mode === 'play') {
     const dt = Math.min(budget, 1 / 60);
-    game.update(dt, input);
+    if (!game.compare) game.update(dt, input);
 
     budget -= dt;
   }
@@ -833,7 +874,7 @@ function loop(now) {
     // menu before dropping to the optional CPU path. High stays on WebGL.
     const capped = menuFps > 0 && menuFps < 13 && fps >= menuFps * 0.62;
     slowWindows = !capped && menuFps > 15 && fps < 9 && hardware < 0.8 ? slowWindows + 1 : 0;
-    if (!renderer.software && prefs.quality !== 2 && slowWindows >= 2) {
+    if (!game.compare && !renderer.software && prefs.quality !== 2 && slowWindows >= 2) {
       autoLite = true;
       selectGraphics();
       notify('Máy đang chậm · Chuyển sang đồ họa tối giản');

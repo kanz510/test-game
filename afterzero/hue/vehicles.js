@@ -73,7 +73,36 @@ function wheel(b, x, y, z, type) {
 }
 
 // The scooter faces local -Z. The body rests on the stand and both tyre contacts.
-function motorbike(b, classic) {
+function motorbike(b, classic, accessory) {
+  if (accessory) {
+    const cream = 0xf6e8c5,
+      teal = 0x125152;
+    if (accessory !== 'street') {
+      const dome = new T.SphereGeometry(1, 16, 7, 0, Math.PI * 2, 0, 1.6);
+      b.shape(dome, 0, 0.794, 0.206, 0.153, 0.161, 0.169, cream);
+      b.cyl(0, 0.79, 0.206, 0.314, 0.023, 0.346, black);
+      b.box(0, 0.807, 0.055, 0.251, 0.018, 0.139, black, -1, 0, 0.12);
+      for (const s of [-1, 1]) {
+        b.box(0.149 * s, 0.836, 0.204, 0.012, 0.03, 0.043, teal);
+        rod(b, [s * 0.125, 0.795, 0.19], [s * 0.15, 0.711, 0.114], 0.01, black);
+      }
+    }
+    if (accessory === 'delivery') {
+      b.box(0, 0.882, 0.706, 0.55, 0.035, 0.556, steel, alloy);
+      b.box(0, 1.135, 0.706, 0.58, 0.468, 0.54, teal);
+      b.box(0, 1.362, 0.706, 0.605, 0.07, 0.57, 0x216564);
+      b.box(0, 1.318, 0.706, 0.598, 0.019, 0.559, black);
+      b.box(0, 0.968, 0.706, 0.588, 0.031, 0.548, 0xe79637);
+      b.box(0, 1.149, 0.98, 0.407, 0.109, 0.012, cream, 36);
+      for (const s of [-1, 1]) {
+        rod(b, [s * 0.15, 0.71, 0.58], [s * 0.253, 0.88, 0.84], 0.013, chrome, alloy);
+        b.box(s * 0.295, 1.148, 0.706, 0.015, 0.11, 0.393, cream, 36);
+        b.box(s * 0.241, 1.144, 0.706, 0.032, 0.51, 0.578, black);
+        b.box(s * 0.241, 1.249, 0.999, 0.051, 0.044, 0.014, steel, alloy);
+        for (const z of [0.47, 0.942]) b.box(s * 0.29, 1.116, z, 0.016, 0.42, 0.028, black);
+      }
+    }
+  }
   const { box, ball } = b;
   wheel(b, 0, 0.273, -0.623, 'scooter');
   wheel(b, 0, 0.273, 0.62, 'scooter');
@@ -182,7 +211,7 @@ function motorbike(b, classic) {
       [0.812, 0.785, 0.846, 0.117],
     ],
     classic ? 0x5d3930 : 0x212026,
-    rubber,
+    accessory ? 15 : rubber,
     0.54,
   );
   for (const s of [-1, 1]) {
@@ -413,14 +442,15 @@ export function parkedVehicles(stage, mat) {
       const b = buildBatch(mat);
       if (type === 'car') car(b);
       else if (type === 'cyclo') cyclo(b);
-      else motorbike(b, type === 'classic');
+      else motorbike(b, type.startsWith('classic'), type.split('/')[1]);
       templates.set(type, b.end().geometry);
     }
     return templates.get(type);
   }
   for (const [kind, x, z, angle, color] of parking) {
     const type = kind === 'scooter' && color >> 16 > 139 ? 'classic' : kind;
-    const detailed = tinted(model(type), color);
+    const style = z === 30.4 || z === 88 ? 'delivery' : x < 0 ? 'helmet' : 'street';
+    const detailed = tinted(model(kind === 'scooter' ? type + '/' + style : type), color);
     const b = buildBatch(mat);
     distantVehicle(b, kind, color);
     const mesh = b.end(),
@@ -432,16 +462,19 @@ export function parkedVehicles(stage, mat) {
     mesh.matrixAutoUpdate = false;
     mesh.geometry = detailed;
     stage.add(mesh);
-    parked.push({ mesh, x, z, detailed, simple, large: kind !== 'scooter' });
+    parked.push({ type, color, mesh, x, z, detailed, simple, large: kind !== 'scooter' });
   }
-  return (p, quality) => {
+  return (p, quality, original = false) => {
     const reach = [8, 15, 24][quality];
-    for (const { mesh, x, z, detailed, simple, large } of parked) {
+    for (const item of parked) {
+      const { mesh, x, z, detailed, simple, large } = item;
       const d2 = (x - p.x) ** 2 + (z - p.z) ** 2;
       mesh.visible = d2 < 158 ** 2;
       if (!mesh.visible) continue;
       const limit = reach * (large ? 1.52 : 1) + (mesh.geometry === detailed ? 2 : 0);
       mesh.geometry = d2 < limit * limit ? detailed : simple;
+      if (original && !large && mesh.geometry === detailed)
+        mesh.geometry = item.old ??= tinted(model(item.type), item.color);
     }
   };
 }

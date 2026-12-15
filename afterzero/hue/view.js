@@ -1,6 +1,7 @@
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=7';
+import { createCast } from '../1997/cast.js?day=8';
+import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
 import { bridge, bridgeEnds } from './bridge.js?day=5';
@@ -8,8 +9,8 @@ import { banks, traffic } from './banks.js?day=5';
 import { hotel, city, hotelDoors } from './morin.js?day=5';
 import { streetscape } from './street.js?day=5';
 import { breeze } from './wind.js?day=5';
-import { parkedVehicles } from './vehicles.js?day=5';
-import { daylight, river } from './materials.js?day=5';
+import { parkedVehicles } from './vehicles.js?day=8';
+import { daylight, river } from './materials.js?day=8';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
@@ -149,7 +150,7 @@ export function gameView(renderer, assets, level, compact = false) {
   const wind = flagAnchors ? breeze(exterior, mat, flagAnchors) : null;
   const wildlife = traffic(exterior, mat);
   let inside;
-  const cast = createCast(scene, cam, hands, assets, !!renderer.software, true);
+  const cast = createCast(scene, cam, hands, assets, !!renderer.software, true, dress);
   const splatter = impacts(scene, !!renderer.software),
     shadows = renderer.software ? () => {} : silhouettes(scene);
   const supplies = { med: supply(mat, true), ammo: supply(mat, false) };
@@ -223,7 +224,7 @@ export function gameView(renderer, assets, level, compact = false) {
     }
     if (!inHotel) {
       spans(p.z, quality, renderer.software);
-      parked?.(p, quality);
+      parked?.(p, quality, game.original);
       doors(game);
       wind?.(game.time, p, quality);
       wildlife(game.time);

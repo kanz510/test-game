@@ -99,6 +99,7 @@ svg {
 }
 .menu button,
 #homeTools button,
+#right #compare,
 #right #places {
   display: flex;
   align-items: center;
@@ -177,12 +178,20 @@ svg {
 #right {
   align-items: center;
 }
+#right #compare,
 #right #places {
   width: auto;
   padding: 0 0.8em;
   font-size: clamp(15px, min(1.9vw, 4vh), 26px);
   border-radius: 2em;
   gap: 0.34em;
+}
+#game.compare :is(#clean, #joystick) {
+  display: none !important;
+}
+#right #compare {
+  background: #f0c779;
+  color: #152426;
 }
 #places canvas {
   width: 1.17em;

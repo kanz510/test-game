@@ -1,6 +1,6 @@
 import * as T from '../three.js';
 import { shadows } from './sun.js?day=5';
-import { makeDetails } from './details.js?day=5';
+import { makeDetails } from './details.js?day=8';
 
 const lighting = `
 uniform sampler2D skyMap;
@@ -70,6 +70,7 @@ uniform sampler2D grit,road,grain,details,ground;
 uniform float quick;
 uniform float flash;
 vec3 signColor(float i){
+ if(i==20.)return texture2D(details,vec2((3.+tc.x*506.)/2048.,(3.+tc.y*122.)/1536.)).rgb;
  float row=floor(i*.25);
  float h=i<12.?128.:512.;
  float y=i<12.?row*128.:384.+(row-3.)*512.;
@@ -164,7 +165,8 @@ void main(){
      albedo=mix(base*(.945+dust.r*.084),sky,shine);
      spec=tile==12.?.85:.635;
      gloss=105.;
-   }else if(tile==11.){
+   }else if(tile==15.){albedo*=.77+.45*texture2D(grit,tc*3.).g;spec=.13;
+}else if(tile==11.){
      albedo*=.746+.25*dust.r+.17*max(n.y,0.);
      spec=.082;gloss=14.;
    }else if(tile==7.){

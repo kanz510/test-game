@@ -51,7 +51,7 @@ function geom(attrs, ix) {
   return g;
 }
 
-export function createCast(scene, cam, hands, assets, software, daylight = false) {
+export function createCast(scene, cam, hands, assets, software, daylight = false, dress = null) {
   const { grit, streetMap, weave, faceAtlas, file, propFile, details, aoFile } = assets;
   const models = readModels(file),
     props = readModels(propFile);
@@ -345,6 +345,9 @@ vec3 flashes(vec3 wp, vec3 n){
   const medium = simplify(human, 0.018),
     far = simplify(human, 0.042);
   const distant = daylight && !software ? simplify(human, 0.089) : far;
+  const tailoredBody = dress && !software ? dress(human, geom) : null;
+  const dressed = tailoredBody && simplify(tailoredBody, 0.0075);
+  const nearby = tailoredBody && simplify(tailoredBody, 0.021);
   const skinVS = `
 uniform float jaw,variant;
 attribute vec4 skin;
@@ -361,6 +364,13 @@ void main(){
  sculpt.x*=1.+.104*skull*sin(variant*2.07);
  sculpt.y+=skull*(position.y-1.73)*.081*cos(variant*1.72);
  sculpt.z+=skull*(position.z-.048)*.087*cos(variant*.9);
+ if(part>5.5 && part<6.5){
+   float style=mod(variant,3.);
+   float crown=smoothstep(1.76,1.9,position.y);
+   sculpt.x+=crown*.029*cos(variant*2.);
+   sculpt.y+=crown*(style-.85)*.022;
+   if(style>1.5)sculpt.y-=.077*(1.-crown)*(1.-smoothstep(.02,.105,position.z));
+ }
  float lip=(1.-smoothstep(1.641,1.663,position.y))*smoothstep(1.575,1.613,position.y);
  if(part<.5||part>3.5){
   sculpt.y-=jaw*lip*smoothstep(.047,.119,position.z);
@@ -377,7 +387,7 @@ varying vec3 bindPos,wp,nn;
 varying float part,occ;
 uniform sampler2D faceAtlas;
 uniform vec3 shirt;
-uniform float damage,mutant,variant;
+uniform float damage,mutant,variant,tailored;
 void main(){
  vec3 u=bindPos;u.x=abs(u.x);
  vec2 aa=vec2(bindPos.x+bindPos.z*.46,u.y+u.z*.53)+variant*vec2(.343,.67);
@@ -398,7 +408,15 @@ void main(){
  float face=smoothstep(1.59,1.628,u.y);
  float front=smoothstep(.067,.122,u.z);
  float lightEye=0.;
- if(part>.5&&part<1.5){
+ if(part>6.5){
+  c=shirt*(.55+.38*fiber.g+.23*dust.b);
+  c*=.6+.4*smoothstep(.012,.061,u.x);
+  wet=.11;
+ }else if(part>5.5){
+  float locks=sin(atan(bindPos.x,bindPos.z-.056)*94.+u.y*62.+f.b*4.);
+  c=mix(vec3(.041,.032,.029),vec3(.168,.134,.111),.32+.25*locks+.26*dust.g);
+  wet=.13;
+ }else if(part>.5&&part<1.5){
   float cut=step(1.03+.04*dust.g,u.y);
   c=mix(vec3(.195,.219,.225),shirt,cut);
   float cuff=step(.305+.015*dust.r,u.x)*step(1.28,u.y);
@@ -430,6 +448,24 @@ void main(){
    if(u.y>.53&&u.y<.81&&abs(u.x-.195)<.069)c*=.75;
    if(u.y<.225)c*=.46;
   }
+  if(tailored>.5 && cut>.5){
+   float pattern=mod(variant,3.);
+   vec2 weaveUV=vec2(bindPos.x+.24*u.z,u.y)+.011*(dust.xy-.5);
+   if(pattern<.5){
+    vec2 plaid=abs(fract(weaveUV*13.)-.5);
+    c*=.72+.28*smoothstep(.12,.22,min(plaid.x,plaid.y));
+    c=mix(c,vec3(.72,.64,.48),.4*(1.-smoothstep(.02,.06,min(plaid.x,plaid.y))));
+   }else if(pattern<1.5){
+    float tape=abs(weaveUV.y-1.255);
+    if(tape<.024 && u.x<.21)c=mix(c,vec3(.72,.75,.67),.83);
+    if(tape>.025&&tape<.032)c*=.35;
+   }else{
+    c*=.68+.32*smoothstep(.014,.11,abs(fract(weaveUV.x*48.)-.5));
+   }
+   float trail=length((bindPos.xy-vec2(.064*sin(variant*7.),1.52))*vec2(1.54,.51));
+   float mark=trail+.062*(dirt-.5)+.027*(fiber.g-.5);
+   c=mix(c,vec3(.19,.033,.015)*(.6+dust.r),.88*(1.-smoothstep(.04,.102,mark)));
+  }
   c*=(.64+.51*dust.b+.45*fiber.b)*(.65+.52*dirt);
   c*=.82+.18*sin(68.*u.y+u.x*27.+dust.r*3.4+f.g);
   float stain=smoothstep(.58,.704,dirt+.09*fiber.g);
@@ -455,6 +491,11 @@ void main(){
    vec3 original=texture2D(faceAtlas,chart).rgb;
    vec3 faceTone=mix(original,vec3(dot(original,vec3(.32,.58,.1))),.72)*vec3(1.03,.948,.861);
    c=mix(c,faceTone*(.61+.5*discolor+.49*(fiber.r-.5)),face);
+   if(tailored>.5){
+    c*=mix(vec3(.8,.89,.77),vec3(1.13,1.,.88),.5+.5*sin(variant*3.4));
+    float cheek=length((bindPos.xy-vec2(.047*sign(sin(variant)),1.707))*vec2(1.,1.45));
+    c=mix(c,vec3(.185,.051,.042)*(.6+f.g),front*(1.-smoothstep(.009,.035,cheek+.029*(dust.g-.5))));
+   }
    float hollow=(1.-smoothstep(.006,.028,eye+.009*(fiber.r-.5)+.005*(f.b-.47)))*front;
    float jaw=(1.-smoothstep(.012,.038,mouth+.043*(dirt-.49)+.018*(pore.r-.48)))*front;
    c*=mix(vec3(1.),vec3(.41,.227,.227),hollow);
@@ -514,6 +555,7 @@ void main(){
 
             jaw: 0,
             variant: i,
+            tailored: 0,
             shirt: rgb(fabrics[i % 6]),
             damage: 0,
             mutant: 0,
@@ -629,7 +671,21 @@ void main(){
     neck.matrixWorldNeedsUpdate = true;
     const dist = hypot(e.x - cam.position.x, e.z - cam.position.z);
 
-    e.skin.geometry = software ? far : dist < 5.66 ? human : dist < 13 ? medium : dist < 31 ? far : distant;
+    const upgraded = dressed && !e.original;
+    e.material.uniforms.tailored.value = upgraded ? 1 : 0;
+    e.skin.geometry = software
+      ? far
+      : dist < 5.66
+        ? upgraded
+          ? dressed
+          : human
+        : dist < 13
+          ? upgraded
+            ? nearby
+            : medium
+          : dist < 31
+            ? far
+            : distant;
     root.scale.set(e.scale * (0.946 + 0.052 * (e.id % 3)), e.scale, e.scale);
     root.position.set(e.x, (-0.039 + bob + 0.84 * sin(fall * 1.57) - 0.74 * fall * fall) * e.scale, e.z);
     root.rotation.set(-1.53 * fall, e.yaw, 0.21 * fall, 'YXZ');
@@ -859,6 +915,7 @@ void main(){
       if (!a) continue;
       e.scale = a.type === 'crawl' ? 1 : heightScale(a.type);
       e.id = a.id;
+      e.original = game.original;
       e.material.uniforms.variant.value = a.id % 17;
       e.x = a.x;
       e.z = a.z;

@@ -1,6 +1,8 @@
 import { surface, skinProfile } from './special-surface.js?day=26';
 import { specialIds, clipCount, specialMotion, poseBlender } from './special-motion.js?day=26';
 import { patinaMap, weathering } from './patina.js?day=24';
+import { shadows } from './sun.js?day=5';
+import { pbrGlsl } from './pbr.js?day=28';
 import * as T from '../three.js';
 
 export const districtFiles = {
@@ -128,16 +130,22 @@ function material(map, animated = false, wear = -1) {
     side: T.DoubleSide,
     uniforms: {
       sheet: { value: map },
-      ...(aged ? { patina: { value: patinaMap() }, vehicle: { value: wear }, dark: { value: 0 }, flash: { value: 0 } } : {}),
+      ...(aged ? { patina: { value: patinaMap() }, vehicle: { value: wear }, dark: { value: 0 } } : {}),
       ...(animated
         ? { patina: { value: patinaMap() }, profile: { value: new T.Vector4() }, dark: { value: 0 } }
         : {}),
       hurt: { value: 0 },
       indoor: { value: 0 },
+      flash: { value: 0 },
+      stormFlash: { value: 0 },
+      sunlight: { value: null },
+      ground: { value: null },
+      hasSun: { value: 0 },
       pose: { value: animated ? new Float32Array(stride) : null },
     },
     vertexShader: `
- ${aged ? 'varying vec3 world,localPos;' : ''}
+ varying vec3 world;
+ ${aged ? 'varying vec3 localPos;' : ''}
  ${aged && !animated ? 'varying vec3 viewRay;' : ''}
  varying vec2 st; varying vec3 N; varying float depth;
  ${
@@ -162,25 +170,45 @@ function material(map, animated = false, wear = -1) {
  bone(joint.z,weight.z,p,n);bone(joint.w,weight.w,p,n);`
      : 'vec3 p=position,n=normal;'
  }
- ${aged ? 'localPos=p;world=(modelMatrix*vec4(p,1.)).xyz;' : ''}
+ world=(modelMatrix*vec4(p,1.)).xyz;
+ ${aged ? 'localPos=p;' : ''}
  st=uv;N=normalize(mat3(modelMatrix)*n);
  vec4 v=modelViewMatrix*vec4(p,1.);
  ${animated ? 'bind=position;' : ''}
  ${animated || aged ? 'viewRay=v.xyz;' : ''}
  depth=-v.z;gl_Position=projectionMatrix*v;
  }`,
-    fragmentShader: `
+    fragmentShader:
+      pbrGlsl +
+      shadows +
+      `
+ ${aged ? '' : 'varying vec3 world;'}
  varying vec2 st; varying vec3 N; varying float depth;
- uniform sampler2D sheet;uniform float hurt,indoor;
- ${aged && !animated ? 'uniform float dark,flash;varying vec3 viewRay;' : ''}
+ uniform sampler2D sheet,ground;
+ uniform float hurt,indoor,hasSun,flash,stormFlash;
+ ${aged && !animated ? 'uniform float dark;varying vec3 viewRay;' : ''}
  ${aged ? weathering + grime : ''}
  ${animated ? surface : ''}
  void main(){
  vec4 paint=texture2D(sheet,st);
  if(paint.a<.41)discard;
  vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
+ vec3 ray=normalize(world-cameraPosition);
+ if(depth<28.) n=bumpNormal(n,world,dot(paint.rgb,vec3(.299,.587,.114)),${animated ? '.11' : aged ? '.16' : '.08'});
  float sun=max(0.,dot(n,normalize(vec3(-.823,1.,.464))));
- vec3 light=mix(vec3(.56,.62,.66)+.14*n.y+sun*vec3(.28,.265,.24),vec3(.92,.83,.72)*(.98+.15*n.y+.12*sun),indoor);
+ float irradiance=1.,ao=1.;
+ if(indoor<.5 && hasSun>.5){
+   if(depth<105.) irradiance=sunAt(world,n);
+   if(world.y<1.02){
+     vec2 guv=vec2((world.x+64.)/128.,(world.z+56.)/526.);
+     ao=mix(texture2D(ground,guv).r,1.,smoothstep(0.,1.,world.y));
+   }
+ }
+ float roughSpec=${animated ? '.52' : wear === 2 ? '.28' : wear === 1 ? '.34' : '.62'};
+ float f0=${wear >= 1 ? '.08' : '.04'};
+ vec3 sunDir=normalize(vec3(-.599,.728,.338));
+ float sunLit=max(0.,dot(n,sunDir));
+ vec3 light=mix(vec3(.48,.54,.60)+.14*n.y+sunLit*mix(.34,1.,irradiance)*vec3(.38,.36,.33),vec3(.92,.83,.72)*(.98+.15*n.y+.12*sun),indoor);
  ${aged ? 'if(depth<45.)paint.rgb=ageProp(paint.rgb,n);' : ''}
  ${
    aged && !animated
@@ -200,8 +228,16 @@ function material(map, animated = false, wear = -1) {
  `
      : ''
  }
- vec3 color=paint.rgb*light+${aged && !animated ? 'paint.rgb*vec3(1.,.68,.3)*flash/(1.+depth*depth)+' : ''}vec3(.34,.05,.015)*hurt;
- gl_FragColor=vec4(mix(color,vec3(.49,.55,.56),1.-exp(-max(0.,depth-6.)*.017)),1.);
+ float ggx=indoor<.5 ? ggxSpec(n,-ray,sunDir,roughSpec,f0)*irradiance : 0.;
+ vec3 color=paint.rgb*light*ao+ggx*vec3(1.,.93,.85)*.55;
+ if(indoor<.5 && stormFlash>.001){
+   vec3 boltDir=normalize(vec3(-.2,.95,.2));
+   color+=paint.rgb*vec3(.34,.42,.54)*stormFlash*(.3+.7*max(0.,n.y))*ao;
+   color+=vec3(.55,.68,.84)*ggxSpec(n,-ray,boltDir,roughSpec,f0)*stormFlash*.75;
+ }
+ color+=paint.rgb*vec3(1.,.68,.3)*flash/(1.+depth*depth)+vec3(.34,.05,.015)*hurt;
+ vec3 graded=filmicGrade(mix(color,vec3(.49,.55,.56),1.-exp(-max(0.,depth-6.)*.017)),1.16);
+ gl_FragColor=vec4(graded,1.);
  }`,
   });
 }
@@ -227,6 +263,16 @@ export function district(assets) {
     car = material(districtAtlas, false, 2),
     room = material(districtAtlas, false, 0);
   room.uniforms.indoor.value = 1;
+  const mats = [street, props, bikes, car, room];
+  const sharedLights = { dark: 0, flash: 0, stormFlash: 0, sunlight: null, ground: null, hasSun: 0 };
+  function syncMat(m) {
+    const u = m.uniforms;
+    u.flash.value = sharedLights.flash;
+    u.stormFlash.value = sharedLights.stormFlash;
+    u.sunlight.value = sharedLights.sunlight;
+    u.ground.value = sharedLights.ground;
+    u.hasSun.value = sharedLights.hasSun;
+  }
   function item(id, indoors = false) {
     if (!districtAtlas || !models.has(id)) return null;
     let mat = street;
@@ -261,7 +307,12 @@ export function district(assets) {
     const g = special || models.get(id);
     if (!g) return;
     const atlas = special ? specialAtlas : infectedAtlas;
-    const mat = (e.districtMaterial ??= material(atlas, true));
+    let mat = e.districtMaterial;
+    if (!mat) {
+      mat = e.districtMaterial = material(atlas, true);
+      mats.push(mat);
+      syncMat(mat);
+    }
     e.skin.material = mat;
     e.skin.geometry = g;
     e.root.rotation.set(0, -a.yaw, 0);
@@ -312,15 +363,28 @@ export function district(assets) {
       return true;
     }
   }
-  function lighting(dark = 0, flash = 0) {
+  function setShadows(sunTex, groundTex) {
+    sharedLights.sunlight = sunTex || null;
+    sharedLights.ground = groundTex || null;
+    sharedLights.hasSun = sunTex ? 1 : 0;
+    for (const m of mats) syncMat(m);
+  }
+  function lighting(dark = 0, flash = 0, stormFlash = 0) {
+    sharedLights.dark = dark;
+    sharedLights.flash = flash;
+    sharedLights.stormFlash = stormFlash;
     room.uniforms.dark.value = dark;
-    for (const mat of [room, props, bikes, car]) mat.uniforms.flash.value = flash;
+    for (const m of mats) {
+      m.uniforms.flash.value = flash;
+      m.uniforms.stormFlash.value = stormFlash;
+    }
   }
   return {
     item,
     place,
     actor,
     detail,
+    setShadows,
     lighting,
     has: (id) => !!(id >= 34 ? specialAtlas : id <= 4 ? infectedAtlas : districtAtlas) && models.has(id),
   };

@@ -2,9 +2,13 @@ import * as T from '../three.js';
 import { patinaMap, weathering } from './patina.js?day=24';
 import { shadows } from './sun.js?day=5';
 import { makeDetails } from './details.js?day=25';
+import { pbrGlsl } from './pbr.js?day=28';
 
-const lighting = `
+const lighting =
+  pbrGlsl +
+  `
 uniform sampler2D skyMap;
+uniform float stormFlash;
 const vec3 sun=vec3(-.599,.728,.338);
 const vec3 haze=vec3(.789,.855,.892);
 vec3 skyColor(vec3 ray){
@@ -13,13 +17,16 @@ vec3 skyColor(vec3 ray){
  vec3 clouds=textureLod(skyMap,st,0.).rgb;
  float height=smoothstep(-.05,.56,ray.y);
  float cloud=dot(clouds,vec3(.26,.64,.10));
- return mix(vec3(.52,.58,.59),vec3(.16,.21,.25),height)+.23*(cloud-.54);
+ vec3 skyCol=mix(vec3(.52,.58,.59),vec3(.16,.21,.25),height)+.23*(cloud-.54);
+ skyCol+=vec3(.42,.50,.62)*stormFlash*smoothstep(.18,.86,cloud)*(.45+.55*height);
+ return skyCol;
 }
 vec3 finish(vec3 c,float distanceTo,vec3 ray){
  float air=1.-exp(-max(0.,distanceTo-6.)*.017);
  float l=dot(c,vec3(.26,.64,.10));
  vec3 shade=mix(vec3(l),c,.69)*vec3(.68,.77,.81);
- return mix(shade,vec3(.49,.55,.56),air);
+ vec3 fog=mix(vec3(.49,.55,.56),vec3(.66,.74,.82),stormFlash*.55);
+ return filmicGrade(mix(shade,fog,air),1.16);
 }
 `;
 const vertex = `
@@ -151,7 +158,7 @@ void main(){
  }
  float pool=0.; vec2 ripple=vec2(0.);
  vec3 albedo=base;
- float ao=1., spec=.04,gloss=19.;
+ float ao=1., spec=.04,gloss=19.,roughSpec=.58,f0=.04;
  { 
    vec4 w=wearAt(u);
    vec3 dust=texture2D(grit,u*.394).rgb;
@@ -201,6 +208,8 @@ void main(){
      }
      spec=.123+wet*.7;
      gloss=31.+wet*90.;
+     roughSpec=mix(.64,.12,wet);
+     f0=mix(.04,.06,wet);
    }else if(plaster){
      float moss=foot;
      if(tile==6.&&n.y>.7){
@@ -221,6 +230,7 @@ void main(){
        albedo+=vec3(.11,.127,.142)*film;
        spec=.14+.58*film;
        gloss=48.+82.*film;
+       roughSpec=mix(.82,.20,film);
        if(puddles>.5&&wp.y<.4&&dist<21.)pool=.78*film;
      }
    }else if(tile==13.){
@@ -230,6 +240,7 @@ void main(){
      albedo*=.86+.14*smoothstep(.0,3.,wp.y);
      n=normalize(n+(bark-.5)*.56);
      spec=.012;
+     roughSpec=.88;f0=.03;
    }else if(tile==10.||tile==12.){
      // Clearcoat and chrome pick up the sky above and a darker tree line below.
      vec3 reflected=reflect(ray,n);
@@ -240,12 +251,15 @@ void main(){
      albedo=mix(base*(.945+dust.r*.084),sky,shine);
      spec=tile==12.?.85:.635;
      gloss=105.;
+     roughSpec=tile==12.?.12:.18;
+     f0=tile==12.?.75:.08;
    }else if(tile==14.){
    albedo=scooterPaint();
    float coat=smoothstep(.11,.38,albedo.r-albedo.g);
    float rim=pow(1.-max(0.,dot(-ray,n)),3.);
    albedo+=vec3(.13,.17,.22)*rim*(.35+coat);
    spec=.08+coat*.45;gloss=42.;
+   roughSpec=mix(.46,.20,coat);f0=.05;
    }else if(tile==15.){albedo*=.77+.45*texture2D(grit,tc*3.).g;spec=.13;
 }else if(tile==11.){
      albedo*=.746+.25*dust.r+.17*max(n.y,0.);
@@ -256,9 +270,9 @@ void main(){
      vec3 reflected=mix(vec3(.117,.173,.158),vec3(.671,.798,.865),smoothstep(-.05,.29,reflection.y));
      float streetLine=.076+.055*sin(reflection.x*16.+wp.x*.36)+.047*cos(reflection.z*13.);
      reflected*=.47+.53*smoothstep(streetLine-.03,streetLine+.04,reflection.y);
-     albedo=mix(base,reflected,.26+.56*rim);spec=.511;gloss=81.;
+     albedo=mix(base,reflected,.26+.56*rim);spec=.511;gloss=81.;roughSpec=.10;f0=.08;
    }else if(tile==8.){
-     albedo*=.386+dust.g*.46+stain*.31;spec=.013;
+     albedo*=.386+dust.g*.46+stain*.31;spec=.013;roughSpec=.88;f0=.03;
      albedo+=vec3(.083,.026,-.046)*smoothstep(.34,.66,stain+.17*dust.g);
    }else if(tile==9.){
      albedo*=.84+.16*sin(u.x*38.)+.085*stain+.059*sin(u.y*24.);
@@ -299,16 +313,19 @@ void main(){
        albedo+=.21*(1.-smoothstep(.025,.09,length(cell+vec2(.035,-.066))));
      }
      spec=.056+.48*(1.-rust);gloss=63.-41.*rust;
+     roughSpec=mix(.26,.84,rust);f0=mix(.55,.06,rust);
    }else if(tile==-3.){
-     albedo*=.66+.61*dust.b;spec=.012;
+     albedo*=.66+.61*dust.b;spec=.012;roughSpec=.88;f0=.03;
    }else{
      albedo=base.r>.66?stucco(albedo,w,foot,.86):soil(albedo,w,wp.y,0.);
      n=normalize(n+(dust-.5)*.16);
-     spec=.106;gloss=36.;
+     spec=.106;gloss=36.;roughSpec=.64;
    }
    if(tile==7.||tile==9.||tile==10.||tile==11.||tile==12.||tile==14.){
      albedo=soil(albedo,w,wp.y,0.);
-     spec*=.9-.63*smoothstep(.36,.63,erosion(w));
+     float clean=1.-smoothstep(.36,.63,erosion(w));
+     spec*=.9-.63*(1.-clean);
+     roughSpec=mix(.78,roughSpec,clean);
    }
  }
  if(wp.y<1.02){
@@ -320,9 +337,14 @@ void main(){
  vec3 ambient=mix(vec3(.301,.337,.373),vec3(.596,.65,.737),.5+.5*n.y);
  vec3 bounce=vec3(.088,.068,.057)*(1.-abs(n.y));
  vec3 direct=vec3(.41,.405,.388)*diffuse*mix(.34,1.,irradiance);
- vec3 halfDir=normalize(sun-ray);
- float shine=pow(max(dot(n,halfDir),0.),gloss)*spec*irradiance;
- vec3 color=albedo*(ambient+bounce+direct)*ao+shine*vec3(1.,.92,.84);
+ float ggx=ggxSpec(n,-ray,sun,roughSpec,f0)*irradiance;
+ vec3 color=albedo*(ambient+bounce+direct)*ao+ggx*(.45+.95*spec)*vec3(1.,.93,.85);
+ if(stormFlash>.001){
+   vec3 boltDir=normalize(vec3(-.2,.95,.2));
+   float boltSpec=ggxSpec(n,-ray,boltDir,roughSpec,f0);
+   color+=albedo*vec3(.34,.42,.54)*stormFlash*(.3+.7*max(0.,n.y))*ao;
+   color+=vec3(.55,.68,.84)*boltSpec*stormFlash*(.55+.85*spec);
+ }
 
  if(tile==7.||tile==12.)color+=albedo*.15;
  color+=vec3(1.,.72,.38)*flash/(1.+dist*dist);
@@ -373,6 +395,7 @@ export function daylight(assets, level) {
     quick: { value: 0 },
     outage: { value: 0 }, torchDir: { value: new T.Vector3() },
     sway: { value: 0 },
+    stormFlash: { value: 0 },
     ground: { value: contactMap(level) },
     sunlight: { value: null },
     flash: { value: 0 },
@@ -399,7 +422,7 @@ export function daylight(assets, level) {
       c=mix(c,vec3(.52,.66,.689),1.-smoothstep(h-.002,h+.003,d.y));
       float h2=.03+.008*sin(a*19.)+.009*cos(a*8.)+.003*sin(a*48.);
       c=mix(c,vec3(.405,.552,.563),1.-smoothstep(h2-.002,h2+.002,d.y));
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(filmicGrade(c,1.16),1.);
     }`,
     }),
   );
@@ -436,6 +459,7 @@ export function river(assets) {
       clock: { value: 0 },
       mirror: { value: null },
       useMirror: { value: 0 },
+      stormFlash: { value: 0 },
       screen: { value: new T.Vector2() },
     },
     vertexShader: `varying vec3 point;void main(){point=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);}`,
@@ -464,6 +488,7 @@ export function river(assets) {
     }
     color=mix(color,rgb,.239+.516*f);
     color+=vec3(1.,.937,.784)*pow(max(0.,dot(sun,reflected)),187.);
+    color+=vec3(.55,.68,.82)*stormFlash*(.25+.75*f);
     color*=.69+.31*smoothstep(-3.,6.,abs(point.x+4.));
     gl_FragColor=vec4(finish(color,depth,ray),1.);
    }`,

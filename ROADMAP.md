@@ -31,20 +31,20 @@ Mục tiêu: Xử lý toàn bộ lỗi logic, điều khiển chạm và chiếu
 
 ---
 
-## Giai đoạn 2 — Nâng cấp đồ họa tiệm cận Unreal Engine (Photorealistic Huế)
+## Giai đoạn 2 — Nâng cấp đồ họa tiệm cận Unreal Engine (Hoàn tất · Huế 28)
 
 Mục tiêu: Nâng độ chân thực ánh sáng, vật liệu PBR, bóng đổ và không khí hoang tàn mưa bão miền Trung mà vẫn giữ 60 FPS trên iPhone 16 Pro Max.
 
-1. **Ánh sáng điện ảnh & PBR chuẩn hóa (`materials.js`, `salon.js`, `district.js`, `fps-arms.js`):**
-   - Áp dụng curve **ACES Filmic Tone Mapping** và tính toán ánh sáng trong không gian tuyến tính đồng nhất trên toàn bộ shader ngoài trời, nội thất Morin, nhân vật và tay FPS.
-   - Nâng cấp specular theo mô hình GGX microfacet dựa trên độ nhám (roughness) vật liệu thật (thép ướt, mặt đường ngập nước, da/vải zombie, vữa rêu).
-2. **Pipeline Normal & Roughness từ Blender GLB (`pack-district.py`, `district.js`):**
-   - Đóng gói và sample thêm map Normal + Roughness cho các model GLB trọng tâm từ `asset-inbox` (xe máy, ô tô, nội thất Morin, 6 zombie đặc biệt).
-   - Cho phép xe cộ, đạo cụ và zombie hứng bóng đổ `sunAt(wp, n)` và ánh chớp đầu nòng súng (`flash`) thay vì chỉ dùng ánh sáng môi trường phẳng.
-3. **Không khí Huế hoang tàn, rong rêu & mưa giông:**
-   - Kết nối cường độ tia chớp (`game.level.lightning`) trực tiếp vào ánh sáng bầu trời, mặt sông Hương, vũng nước mặt đường và hạt mưa 3D thay vì chỉ nháy overlay CSS 2D.
-   - Thay vũng axit `Spitter` từ đĩa `MeshBasicMaterial` phẳng sang shader sủi bọt phát sáng có biên ướt bám mặt đường.
-   - Tăng chiều sâu vệt nước chảy, rêu chân tường, bụi bẩn tích tụ ở gầm xe và ánh đèn pin quét sương bụi bên trong Morin khi mất điện.
+1. **Ánh sáng điện ảnh & PBR chuẩn hóa (`pbr.js`, `materials.js`, `salon.js`, `district.js`, `fps-arms.js`):**
+   - Áp dụng **ACES Filmic Tone Mapping** (`acesTone` / `filmicGrade`) trong không gian tuyến tính đồng nhất trên toàn bộ shader ngoài trời, nội thất Morin, nhân vật, vũng axit và tay FPS.
+   - Nâng cấp specular theo mô hình **GGX microfacet** (`ggxSpec`) dựa trên độ nhám vật liệu thật (mặt đường ướt, thép cầu gỉ sét, gỗ/sảnh Morin, kim loại xe và đồng hồ/da tay FPS).
+2. **Nổi khối vi bề mặt, bóng đổ & chớp súng cho xe cộ/zombie (`district.js`, `view.js`):**
+   - Bổ sung `bumpNormal` từ luminance + `patina` để tăng nổi khối bề mặt cho xe, đạo cụ và zombie mà không thêm chi phí texture.
+   - Truyền `sunlight` (`sunAt`) và `ground` contact AO (`setShadows`) cùng tia lửa súng `flash` và tia chớp `stormFlash` cho tất cả model tĩnh lẫn zombie động.
+3. **Không khí Huế hoang tàn, rong rêu & mưa giông (`acid.js`, `materials.js`, `rain.js`, `salon.js`, `view.js`):**
+   - Kết nối trực tiếp `stormFlash` (`game.level.lightning`) vào bầu trời, sông Hương, mặt đường ướt, cửa sổ Morin và các vệt mưa 3D (`rain.js`).
+   - Thay vũng axit `Spitter` sang shader [`acid.js`](./afterzero/hue/acid.js) sủi bọt phát sáng có viền cháy xém ăn mặt đường.
+   - Mở rộng vùng phản chiếu vũng nước cho đường Lê Lợi và chế độ `Dạo phố`.
 
 ---
 

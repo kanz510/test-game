@@ -1,6 +1,7 @@
 import { lobbyBase, panel } from './signs.js?day=25';
 import { decay } from './ruins.js?day=24';
 import { weathering } from './patina.js?day=24';
+import { pbrGlsl } from './pbr.js?day=28';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { streetTree } from './trees.js?day=5';
@@ -11,13 +12,14 @@ const ivory = 0xf7e6bf,
   black = 0x251816,
   green = 0x154239;
 const fragment =
+  pbrGlsl +
   weathering +
   `
 varying vec3 wp,nor,base;
 varying float id;
 varying vec2 tc;
 uniform sampler2D grit,grain,shade,details;
-uniform float sway,flash;
+uniform float sway,flash,stormFlash;
 uniform float outage;
 uniform vec3 torchDir;
 void main(){
@@ -99,8 +101,9 @@ void main(){
  if(tag==20. || tag==21. || tag==22.){
    float grazing=pow(max(0.,1.-abs(normalize(ray).y)),3.);
    // Reflected warm light pools and broken, cool strips from the window bays.
-   float bulb=pow(max(0.,dot(ref,normalize(vec3(-p.x,3.9,25.-p.y)))),32.);
-   c+=vec3(.275,.211,.131)*bulb*(.12+film);
+   vec3 lampDir=normalize(vec3(-p.x,3.9,25.-p.y));
+   float bulb=ggxSpec(n,-normalize(ray),lampDir,mix(.48,.12,film),.04);
+   c+=vec3(.32,.24,.15)*bulb*(.22+film*1.6);
    c+=vec3(.169,.202,.22)*film*(.31+grazing+.22*outside);
    if(p.y>18. && ref.x<-.02){
      vec3 hit=wp+ref*((-9.76-p.x)/ref.x);
@@ -125,14 +128,21 @@ void main(){
  if(wp.z>2. && wp.y<4.9){
    float window=exp(-.36*max(0.,10.-abs(wp.x)))*smoothstep(17.,19.,wp.z);
    c+=vec3(.08,.125,.16)*window*(.65+.35*cos(wp.z*2.1));
+   c+=vec3(.22,.30,.40)*stormFlash*window*1.35;
    if(tag==20.||tag==21.) c+=vec3(.18,.145,.085)*glow*pow(1.-abs(normalize(ray).y),3.);
  }
- if(outage>0. && wp.z>0.){
-  float beam=smoothstep(.84,.975,dot(normalize(ray),torchDir));
-  float power=beam/(1.+.013*dot(ray,ray));
-  c=mix(c,c*vec3(.56,.64,.73)+power*(c*.82+vec3(.085,.076,.053)),outage);
+ if(outside>.5 && stormFlash>.001){
+   c+=vec3(.22,.30,.40)*stormFlash*.65;
  }
- gl_FragColor=vec4(c+vec3(1.,.68,.3)*flash/(1.+dot(ray,ray)),1.);
+ if(outage>0. && wp.z>0.){
+  float dDot=dot(normalize(ray),torchDir);
+  float beamCore=smoothstep(.92,.99,dDot);
+  float beamSpill=smoothstep(.82,.96,dDot);
+  float falloff=1./(1.+.013*dot(ray,ray));
+  float power=(beamCore*.85+beamSpill*.42)*falloff;
+  c=mix(c,c*vec3(.26,.31,.38)+power*(c*1.15+vec3(.11,.095,.068)),outage);
+ }
+ gl_FragColor=vec4(filmicGrade(c+vec3(1.,.68,.3)*flash/(1.+dot(ray,ray)),1.14),1.);
 }`;
 function contact(level) {
   const data = new Uint8Array(256 * 528).fill(255);

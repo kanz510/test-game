@@ -7,7 +7,7 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=21';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=26';
-import { gameView, loadArt } from './view.js?day=27';
+import { gameView, loadArt } from './view.js?day=28';
 import { createTouchController, createFramePacer } from './touch-control.js?day=27';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';

@@ -1,14 +1,15 @@
 import { movement } from './motion.js?day=23';
 import { leafDrift } from './leaves.js?day=23';
 import {searchView} from './search-view.js?day=21';
-import { shower } from './rain.js?day=20';
-import { districtFiles, district } from './district.js?day=27';
+import { shower } from './rain.js?day=28';
+import { districtFiles, district } from './district.js?day=28';
+import { createAcidPools } from './acid.js?day=28';
 import { streetProps } from './route.js?day=26';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=21';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=27';
+import { createCast } from '../1997/cast.js?day=28';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -18,11 +19,11 @@ import { hotel, city, hotelDoors } from './morin.js?day=25';
 import { streetscape } from './street.js?day=25';
 import { breeze } from './wind.js?day=25';
 import { parkedVehicles } from './vehicles.js?day=25';
-import { daylight, river } from './materials.js?day=25';
+import { daylight, river } from './materials.js?day=28';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
-import { salon } from './salon.js?day=25';
+import { salon } from './salon.js?day=28';
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
   const urls = {
@@ -202,7 +203,10 @@ export function gameView(renderer, assets, level, compact = false) {
     art.place(stage, 13, 10.7, -15.7, 0.3, 0, 0.79);
     art.place(stage, 13, 17.6, -9.6, 0.8, 0, 0.79);
   }
-  if (!renderer.software) uniforms.sunlight.value = bakeSun(renderer, stage, assets.canopy, compact);
+  if (!renderer.software) {
+    uniforms.sunlight.value = bakeSun(renderer, stage, assets.canopy, compact);
+    art?.setShadows(uniforms.sunlight.value, uniforms.ground.value);
+  }
   const water = river(assets),
     flow = water.material.uniforms;
   if (renderer.software) {
@@ -310,25 +314,7 @@ export function gameView(renderer, assets, level, compact = false) {
   const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let wetReady=false;
   const rain=renderer.software?null:shower(scene);
-  const acid=[];
-  const disk=new T.CircleGeometry(1,32);
-  function showAcid(game) {
-    for(let i=0;i<Math.max(acid.length,game.pools.length);i++){
-      const pool=game.pools[i];
-      if(!acid[i]){
-        const mesh=new T.Mesh(disk,new T.MeshBasicMaterial({color:0xbade43,transparent:true,depthWrite:false}));
-        mesh.rotation.x=-Math.PI/2;
-        scene.add(mesh);
-        acid.push(mesh);
-      }
-      const mesh=acid[i];
-      mesh.visible=!!pool;
-      if(!pool)continue;
-      mesh.position.set(pool.x,0.045,pool.z);
-      mesh.scale.setScalar(1.9);
-      mesh.material.opacity=Math.min(1,pool.life)*(pool.life>5.1?0.22:0.47+0.09*Math.sin(game.time*9));
-    }
-  }
+  const showAcid=renderer.software?()=>{}:createAcidPools(scene);
   function render(game) {
     rain?.(game,quality);
     searches?.(game);
@@ -401,7 +387,9 @@ export function gameView(renderer, assets, level, compact = false) {
     uniforms.outage.value = game.level.dark || 0;
     cam.getWorldDirection(uniforms.torchDir.value);
     uniforms.flash.value = p.flash * 9;
-    art?.lighting(game.level.dark || 0, p.flash * 9);
+    uniforms.stormFlash.value = game.level.lightning || 0;
+    flow.stormFlash.value = game.level.lightning || 0;
+    art?.lighting(game.level.dark || 0, p.flash * 9, game.level.lightning || 0);
     flow.clock.value = game.time;
     uniforms.sway.value = game.time;
 
@@ -409,8 +397,8 @@ export function gameView(renderer, assets, level, compact = false) {
     // Refresh a small river reflection only when the water is likely to be visible.
     const riverView = quality>0 && !inHotel && p.z>64 &&
       (Math.abs(Math.sin(p.yaw))>.37 || Math.abs(p.x)>2.45);
-    const wetView=quality>0 && !inHotel && !riverView && !game.explore &&
-      game.pitch<.21 && Math.abs(p.x)<19;
+    const wetView=quality>0 && !inHotel && !riverView &&
+      game.pitch<.21 && Math.abs(p.x)<42;
     const reflect = (riverView && (!flow.useMirror.value || frame%4===0)) ||
       (wetView && (!wetReady || frame%(quality===2?4:7)===0));
     cam.updateMatrixWorld();

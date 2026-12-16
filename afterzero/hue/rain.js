@@ -15,7 +15,7 @@ export function shower(scene) {
   const mat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { time: { value: 0 }, garden: { value: 0 } },
+    uniforms: { time: { value: 0 }, garden: { value: 0 }, stormFlash: { value: 0 } },
     vertexShader: `uniform float time,garden; varying float alpha;
   void main(){
     vec3 v=position; float tip=mod(float(gl_VertexID),2.); v.y-=tip*.24; v.x-=tip*.032;
@@ -25,7 +25,7 @@ export function shower(scene) {
     if(garden>.5 && v.z+cameraPosition.z>-2.)alpha=0.;
     gl_Position=projectionMatrix*viewMatrix*vec4(v+vec3(cameraPosition.x,0.,cameraPosition.z),1.);
   }`,
-    fragmentShader: `varying float alpha;void main(){gl_FragColor=vec4(.74,.85,.94,alpha);}`,
+    fragmentShader: `uniform float stormFlash;varying float alpha;void main(){vec3 col=mix(vec3(.74,.85,.94),vec3(.98,1.,1.),stormFlash*.75);gl_FragColor=vec4(col,alpha*(1.+stormFlash*.9));}`,
   });
   const streaks = new T.LineSegments(geo, mat);
   streaks.frustumCulled = false;
@@ -35,5 +35,6 @@ export function shower(scene) {
     geo.setDrawRange(0, 2 * Math.floor([540, 1100, 1800][q] * g.level.rain));
     mat.uniforms.time.value = g.time;
     mat.uniforms.garden.value = g.level.hotel ? 1 : 0;
+    mat.uniforms.stormFlash.value = g.level.lightning || 0;
   };
 }

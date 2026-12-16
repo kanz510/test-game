@@ -1,4 +1,5 @@
 import * as T from '../three.js';
+import { pbrGlsl } from './pbr.js?day=28';
 
 // The artist's articulated poses are baked to two compact independent meshes.
 // Both are carried by the existing view-model rig, including its recoil and reload motion.
@@ -52,7 +53,9 @@ export function fpsArms(bytes, atlas, normalMap, parent) {
         eye=pos.xyz; norm=normalMatrix*normal; tex=uv;
         gl_Position=projectionMatrix*pos;
       }`,
-    fragmentShader: `
+    fragmentShader:
+      pbrGlsl +
+      `
       uniform sampler2D atlas,normalMap; uniform float flash,room,hasNormal,dark,lightning;
       varying vec3 norm,eye; varying vec2 tex;
       void main() {
@@ -79,7 +82,11 @@ export function fpsArms(bytes, atlas, normalMap, parent) {
         color+=base*vec3(.13,.15,.18)*dark;
         color+=base*vec3(.22,.26,.34)*lightning*(1.-room);
         color+=base*vec3(1.,.48,.17)*flash*(.26+.24*dark);
-        gl_FragColor=vec4(color,1.);
+        float lum=dot(base,vec3(.299,.587,.114));
+        float rough=mix(.38,.82,smoothstep(.20,.55,lum));
+        float spec=ggxSpec(n,normalize(-eye),key,rough,.04);
+        vec3 lit=color+spec*vec3(1.,.95,.88)*.45*(1.-.6*dark)*(1.-.35*room);
+        gl_FragColor=vec4(filmicGrade(lit,1.12),1.);
       }`,
   });
   const [left, right] = geometries.map((g) => {

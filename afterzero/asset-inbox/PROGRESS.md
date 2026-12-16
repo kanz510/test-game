@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:45:22
-Tổng số asset đã hoàn tất trên `asset-inbox`: **13**
+Cập nhật lần cuối: 2026-12-16 12:45:29
+Tổng số asset đã hoàn tất trên `asset-inbox`: **14**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -18,3 +18,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **13**
 | 10 | `10-phuong-vi` | vegetation | 2,416 | Static | 1.72 MB | `afterzero/asset-inbox/vegetation/10-phuong-vi` |
 | 11 | `11-me-tay` | vegetation | 3,002 | Static | 1.62 MB | `afterzero/asset-inbox/vegetation/11-me-tay` |
 | 12 | `12-bang-lang-tim` | vegetation | 2,416 | Static | 1.61 MB | `afterzero/asset-inbox/vegetation/12-bang-lang-tim` |
+| 13 | `13-cau-canh` | vegetation | 2,440 | Static | 1.11 MB | `afterzero/asset-inbox/vegetation/13-cau-canh` |

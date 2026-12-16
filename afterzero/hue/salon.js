@@ -65,6 +65,11 @@ void main(){
  if(tag==26.)c=vec3(.58,.74,.75)+.15*cloud;
  if(tag==24.)c=base*1.35;
  if(tag==25.)c=vec3(.04,.21,.31)+vec3(.17,.21,.22)*(.5+.5*sin(length(p-vec2(0.,-11.))*19.-sway*4.+cloud*6.))+.12*gritValue;
+ if(wp.z>2. && wp.y<4.9){
+   float window=exp(-.36*max(0.,10.-abs(wp.x)))*smoothstep(17.,19.,wp.z);
+   c+=vec3(.08,.125,.16)*window*(.65+.35*cos(wp.z*2.1));
+   if(tag==20.||tag==21.) c+=vec3(.18,.145,.085)*glow*pow(1.-abs(normalize(ray).y),3.);
+ }
  if(outage>0. && wp.z>0.){
   float beam=smoothstep(.84,.975,dot(normalize(ray),torchDir));
   float power=beam/(1.+.013*dot(ray,ray));

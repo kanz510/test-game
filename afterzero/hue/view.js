@@ -1,6 +1,8 @@
+import { movement } from './motion.js?day=23';
+import { leafDrift } from './leaves.js?day=23';
 import {searchView} from './search-view.js?day=21';
 import { shower } from './rain.js?day=20';
-import { districtFiles, district } from './district.js?day=18';
+import { districtFiles, district } from './district.js?day=23';
 import { streetProps } from './route.js?day=21';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=21';
@@ -16,11 +18,11 @@ import { hotel, city, hotelDoors } from './morin.js?day=5';
 import { streetscape } from './street.js?day=5';
 import { breeze } from './wind.js?day=5';
 import { parkedVehicles } from './vehicles.js?day=18';
-import { daylight, river } from './materials.js?day=20';
+import { daylight, river } from './materials.js?day=23';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
-import { salon } from './salon.js?day=20';
+import { salon } from './salon.js?day=23';
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
   const urls = {
@@ -304,6 +306,9 @@ export function gameView(renderer, assets, level, compact = false) {
     cam.updateProjectionMatrix();
     frame = 0;
   }
+  const motion=movement(), drift=renderer.software?null:leafDrift(scene);
+  const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let wetReady=false;
   const rain=renderer.software?null:shower(scene);
   const acid=[];
   const disk=new T.CircleGeometry(1,32);
@@ -332,6 +337,10 @@ export function gameView(renderer, assets, level, compact = false) {
     const dt = limit(game.time - previous, 0, 0.1);
     previous = game.time;
     zoom += ((game.aiming ? 1 : 0) - zoom) * (1 - Math.exp(-18 * dt));
+    const move=motion(game,dt,zoom,reduce?.matches);
+    drift?.(game,reduce?.matches?0:quality);
+    hands.position.set(move.lag+move.sway,move.landing*.46,0);
+    hands.rotation.z=move.bank*.5;
     const inHotel = !!game.level.hotel;
     if (inHotel && !inside) {
       inside = salon(game.level, mat, leaves, renderer.software, art);
@@ -377,11 +386,11 @@ export function gameView(renderer, assets, level, compact = false) {
         model.children[0].position.y = (0.68 + 0.084 * Math.sin(game.time * 2.65)) / model.scale.y;
       }
     }
-    cam.position.set(p.x, game.eyeHeight + (game.explore ? 0.055 : 0), p.z);
+    cam.position.set(p.x, game.eyeHeight + move.landing + (game.explore ? 0.055 : 0), p.z);
     cam.rotation.set(
       game.pitch + p.kick,
       -p.yaw,
-      p.hurt * 0.128 + p.pace * 0.005 * Math.cos(p.phase) + p.kick * 0.23 * Math.sin(game.ammo * 8),
+      move.bank + p.hurt * 0.128 + p.pace * 0.005 * Math.cos(p.phase) + p.kick * 0.23 * Math.sin(game.ammo * 8),
       'YXZ',
     );
     if (hero) hero(game);
@@ -397,25 +406,37 @@ export function gameView(renderer, assets, level, compact = false) {
 
     renderer.autoClear = false;
     // Refresh a small river reflection only when the water is likely to be visible.
-    const riverView =
-      quality > 0 &&
-      p.z > 64 &&
-      (Math.abs(Math.sin(p.yaw)) > 0.37 || Math.abs(p.x) > 2.45 || game.pitch < -0.27);
-    const reflect = riverView && (!flow.useMirror.value || frame % 4 === 0);
+    const riverView = quality>0 && !inHotel && p.z>64 &&
+      (Math.abs(Math.sin(p.yaw))>.37 || Math.abs(p.x)>2.45);
+    const wetView=quality>0 && !inHotel && !riverView && !game.explore &&
+      game.pitch<.21 && Math.abs(p.x)<19;
+    const reflect = (riverView && (!flow.useMirror.value || frame%4===0)) ||
+      (wetView && (!wetReady || frame%(quality===2?4:7)===0));
     cam.updateMatrixWorld();
     if (!inHotel) setDetail(p, quality, cam, reflect);
     if (reflect) {
       mirror.copy(cam);
-      mirror.position.y = -9.42 - cam.position.y;
+      mirror.position.y = (riverView?-9.42:0) - cam.position.y;
       mirror.rotation.x *= -1;
       mirror.rotation.z *= -1;
+      mirror.updateMatrixWorld();
+      uniforms.puddleMap.value=null;
+      uniforms.wetPass.value=wetView?1:0;
+      const quick=uniforms.quick.value;
+      uniforms.quick.value=1;
       water.visible = false;
       renderer.setRenderTarget(reflection);
       renderer.clear();
       renderer.render(scene, mirror);
       renderer.setRenderTarget(null);
       water.visible = true;
+      uniforms.quick.value=quick;
+      uniforms.wetPass.value=0;
+      uniforms.wetMatrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     }
+    wetReady=wetView;
+    uniforms.puddleMap.value=wetView?reflection.texture:null;
+    uniforms.puddles.value=wetView?1:0;
     flow.useMirror.value = riverView ? 1 : 0;
     flow.mirror.value = reflection.texture;
     renderer.clear();

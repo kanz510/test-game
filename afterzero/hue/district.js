@@ -112,9 +112,9 @@ function material(map, animated = false) {
  if(paint.a<.41)discard;
  vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
  float sun=max(0.,dot(n,normalize(vec3(-.823,1.,.464))));
- vec3 light=mix(vec3(.69,.72,.76)+.15*n.y+sun*vec3(.46,.42,.36),vec3(.92,.83,.72)*(.98+.15*n.y+.12*sun),indoor);
+ vec3 light=mix(vec3(.56,.62,.66)+.14*n.y+sun*vec3(.28,.265,.24),vec3(.92,.83,.72)*(.98+.15*n.y+.12*sun),indoor);
  vec3 color=paint.rgb*light+vec3(.34,.05,.015)*hurt;
- gl_FragColor=vec4(mix(color,vec3(.765,.834,.865),1.-exp(-max(0.,depth-3.)*.004)),1.);
+ gl_FragColor=vec4(mix(color,vec3(.49,.55,.56),1.-exp(-max(0.,depth-6.)*.017)),1.);
  }`,
   });
 }

@@ -1,3 +1,4 @@
+import { lens } from './lens.js?day=23';
 import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
 import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.js?morning=1';
@@ -5,7 +6,7 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=21';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=21';
-import { gameView, loadArt } from './view.js?day=21';
+import { gameView, loadArt } from './view.js?day=23';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -745,7 +746,9 @@ function put(el, x, y) {
   el.style.left = x + '%';
   el.style.top = y + '%';
 }
+const updateLens=lens($('game'));
 function hud(now) {
+  updateLens(game,!renderer.software && prefs.quality>0);
   $('blackout').style.opacity=game.level.dark||0;
   $('lightning').style.opacity=(game.level.lightning||0)*.27;
   const p = game.player,

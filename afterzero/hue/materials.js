@@ -61,7 +61,9 @@ varying vec3 wp,nor,base;
 varying vec2 tc;
 varying float id;
 uniform sampler2D grit,road,grain,details,ground,scooter;
-uniform float quick;
+uniform float quick,wetPass,puddles,sway;
+uniform mat4 wetMatrix;
+uniform sampler2D puddleMap;
 uniform float flash;
 vec3 scooterPaint(){
  vec3 c=texture2D(scooter,tc).rgb;
@@ -82,6 +84,7 @@ void main(){
  float dist=max(.01,length(ray));
  ray/=dist;
  float tile=floor(id+.5);
+ if(wetPass>.5 && wp.y<.05)discard;
 
  // Reduced quality avoids normal-map filtering, specular highlights and
  // four-tap shadow filtering. Use the same shortcut on the distant banks.
@@ -108,6 +111,7 @@ void main(){
    gl_FragColor=vec4(finish(surface*light*ao+vec3(1.,.72,.38)*flash/(1.+dist*dist),dist,ray),1.);
    return;
  }
+ float pool=0.; vec2 ripple=vec2(0.);
  vec3 albedo=base;
  float ao=1., spec=.04,gloss=19.;
  { 
@@ -121,6 +125,15 @@ void main(){
      float macro=texture2D(road,street.yx*.046).g;
      vec3 bumps=texture2D(grain,t).rgb*2.-1.;
      float wet=.31+.66*smoothstep(.42,.74,stain*.9+dust.b*.206);
+     if(tile==0. && puddles>.5 && dist<34.){
+       pool=smoothstep(.504,.565,macro*.32+stain*.58+dust.b*.10)*(1.-smoothstep(18.,34.,dist));
+       vec2 cell=street*2.4;
+       float phase=fract(sway*1.8+fract(dot(floor(cell),vec2(.719,.317))));
+       vec2 local=fract(cell)-.5;
+       float ring=length(local)-.42*phase;
+       ripple=local*exp(-abs(ring)*36.)*(1.-phase)*.098;
+       wet=mix(wet,.96,pool);
+     }
      float lateral=abs(wp.x-clamp(.00175*wp.z-.795,-.71,0.));
      float track=wp.z>45.5?abs(lateral-1.385):4.;
      float ruts=1.-smoothstep(.1,.49,abs(track-.674));
@@ -215,14 +228,23 @@ void main(){
  float irradiance=dist>118.?1.:sunAt(wp,n);
  vec3 ambient=mix(vec3(.301,.337,.373),vec3(.596,.65,.737),.5+.5*n.y);
  vec3 bounce=vec3(.088,.068,.057)*(1.-abs(n.y));
- vec3 direct=vec3(.622,.549,.434)*diffuse*irradiance;
+ vec3 direct=vec3(.41,.405,.388)*diffuse*mix(.34,1.,irradiance);
  vec3 halfDir=normalize(sun-ray);
  float shine=pow(max(dot(n,halfDir),0.),gloss)*spec*irradiance;
  vec3 color=albedo*(ambient+bounce+direct)*ao+shine*vec3(1.,.92,.84);
 
  if(tile==7.||tile==12.)color+=albedo*.15;
  color+=vec3(1.,.72,.38)*flash/(1.+dist*dist);
- gl_FragColor=vec4(finish(color,dist,ray),1.);
+ vec3 graded=finish(color,dist,ray);
+ if(pool>.01){
+   vec4 proj=wetMatrix*vec4(wp.x,0.,wp.z,1.);
+   vec2 uv=proj.xy/max(.001,proj.w)*.5+.5+ripple+n.xz*.026;
+   vec2 edge=min(uv,1.-uv);
+   float fade=smoothstep(.0,.058,min(edge.x,edge.y));
+   float weight=pool*fade*(.23+.44*pow(1.-abs(ray.y),3.));
+   graded=mix(graded,texture2D(puddleMap,uv).rgb*.89,weight);
+ }
+ gl_FragColor=vec4(graded,1.);
 }`;
 
 // Contact occlusion of stationary objects in map coordinates, sampled with the sun pass.
@@ -255,6 +277,7 @@ export function daylight(assets, level) {
   const uniforms = {};
   for (const key of ['grit', 'grain', 'road', 'canopy', 'skyMap']) uniforms[key] = { value: assets[key] };
   Object.assign(uniforms, {
+    wetMatrix:{value:new T.Matrix4()},puddleMap:{value:null},wetPass:{value:0},puddles:{value:0},
     quick: { value: 0 },
     outage: { value: 0 }, torchDir: { value: new T.Vector3() },
     sway: { value: 0 },

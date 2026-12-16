@@ -1,3 +1,5 @@
+import { decay } from './ruins.js?day=24';
+import { weathering } from './patina.js?day=24';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { streetTree } from './trees.js?day=5';
@@ -7,7 +9,9 @@ const ivory = 0xf7e6bf,
   brass = 0xd3a054,
   black = 0x251816,
   green = 0x154239;
-const fragment = `
+const fragment =
+  weathering +
+  `
 varying vec3 wp,nor,base;
 varying float id;
 uniform sampler2D grit,grain,shade;
@@ -31,7 +35,11 @@ void main(){
  occlusion*=.65+.35*smoothstep(0.,1.45,min(15.-abs(p.x),p.y+25.));
  if(wp.z>2.)occlusion=1.;
  float glow=1./(1.+.14*dot(p-vec2(0.,25.),p-vec2(0.,25.)));
- vec2 uv=p*abs(n.y)+wp.xy*abs(n.z)+wp.zy*abs(n.x);
+ vec2 uv=surfaceUV(wp,n);
+ vec4 w=wearAt(uv);
+ float foot=1.-smoothstep(.0,1.64,wp.y);
+ float film=0.;
+ float shadeAt=texture2D(shade,(p+vec2(16.,32.))/vec2(32.,66.)).r;
  float gritValue=texture2D(grit,uv*.45).r;
  if(id>19.5 && id<23.5){
    vec2 grid=fract(p*(id>21.5?2.3:1.3));
@@ -46,11 +54,29 @@ void main(){
     if(edge.x+edge.y<.105 && r>3.55)c*=.28;
    }
    if(id>20.5 && id<21.5)c*=.68+.38*texture2D(grain,vec2(uv.x*1.5,uv.y*.16)).r;
-   c*=texture2D(shade,(p+vec2(16.,32.))/vec2(32.,66.)).r;
+   // Tracked mud, cracks and damp joints. Keep some of the lobby mosaic.
+   float seam=1.-smoothstep(.005,.038,min(edge.x,edge.y));
+   float dirt=erosion(w)+.20*(1.-shadeAt)+.036*seam;
+   float tracked=smoothstep(.48,.68,dirt);
+   float stain=smoothstep(.415,.70,w.b+.23*w.r-.1);
+   float moss=smoothstep(.533,.66,dirt+.034*w.a)*(.3+.7*outside);
+   c*=shadeAt*(.874+.21*w.r-.24*stain-.13*seam);
+   c=mix(c,vec3(.248,.156,.091)*(.56+.67*w.r),.73*tracked);
+   c=mix(c,growth(w),moss*.95);
+   c*=1.-.79*w.a;
+   film=smoothstep(.38,.625,w.b+.18*(w.r-.5))*(1.-.86*moss)*(1.-w.a)*shadeAt;
+   c*=1.-.33*film;
+ }else if(tag<0. && tag!=-3.){
+   float damp=foot+.48*smoothstep(3.9,4.98,wp.y)*(1.-outside);
+   if(base.g>.55 && base.r>.59)c=stucco(c,w,damp,.67+.33*outside);
+   else c=soil(c,w,wp.y,1.-outside);
+   if(outside>.5&&wp.y<1.44)c=mix(c,growth(w),.67*foot*smoothstep(.41,.625,erosion(w)));
+
  }
  vec3 light=mix(vec3(.64,.56,.5)+vec3(.35,.25,.15)*glow,vec3(.62,.73,.84),outside);
  light+=max(dot(n,normalize(vec3(-.45,.8,.3))),0.)*(.18+.65*sun);
- light+=.13*n.y;
+ light+=.10*n.y;
+ light*=mix(vec3(.78,.814,.86),vec3(.646,.705,.74),outside);
  if(n.y<.5 && wp.z>2.){
    float h=1.-smoothstep(.0,.66,abs(wp.y-4.9));
    light*=.92-.26*h+.14*cos(wp.x*1.45+wp.z*1.35);
@@ -61,10 +87,32 @@ void main(){
  c*=occlusion*light*(.87+.23*gritValue)*(.72+.28*smoothstep(0.,.48,wp.y+abs(n.y)));
  vec3 ray=wp-cameraPosition;
  vec3 ref=reflect(normalize(ray),n);
- if(tag==20. || tag==21.) c+=vec3(.27,.205,.15)*pow(max(0.,dot(ref,normalize(vec3(-p.x,3.9,25.-p.y)))),26.);
- if(tag==26.)c=vec3(.58,.74,.75)+.15*cloud;
+ if(tag==20. || tag==21. || tag==22.){
+   float grazing=pow(max(0.,1.-abs(normalize(ray).y)),3.);
+   // Reflected warm light pools and broken, cool strips from the window bays.
+   float bulb=pow(max(0.,dot(ref,normalize(vec3(-p.x,3.9,25.-p.y)))),32.);
+   c+=vec3(.275,.211,.131)*bulb*(.12+film);
+   c+=vec3(.169,.202,.22)*film*(.31+grazing+.22*outside);
+   if(p.y>18. && ref.x<-.02){
+     vec3 hit=wp+ref*((-9.76-p.x)/ref.x);
+     vec2 uvw=vec2(hit.y-2.5,mod(hit.z-25.+2.225,4.45)-2.225);
+     float bars=smoothstep(.07,.23,abs(fract(uvw.y*2.)-.5));
+     float reflection=(1.-smoothstep(1.,1.55,abs(uvw.x)))*(1.-smoothstep(.68,1.1,abs(uvw.y)));
+     c+=vec3(.114,.18,.198)*reflection*film*(.45+.55*bars);
+   }
+ }
+ if(tag==26.){
+   float dust=.43*w.g+.3*w.b+.27*w.r;
+   c=mix(vec3(.473,.604,.617),vec3(.091,.124,.121),smoothstep(.37,.658,dust));
+   c+=vec3(.3,.32,.29)*w.a;
+ }
  if(tag==24.)c=base*1.35;
- if(tag==25.)c=vec3(.04,.21,.31)+vec3(.17,.21,.22)*(.5+.5*sin(length(p-vec2(0.,-11.))*19.-sway*4.+cloud*6.))+.12*gritValue;
+ if(tag==25.){
+   float rim=smoothstep(2.63,3.32,length(p-vec2(0.,-11.)));
+   float scum=smoothstep(.46,.612,erosion(w)+.18*rim);
+   c=mix(vec3(.043,.109,.094)+gritValue*.065,growth(w)*.7,scum);
+   c+=vec3(.12,.154,.153)*(1.-scum)*pow(max(0.,1.-abs(normalize(ray).y)),2.);
+ }
  if(wp.z>2. && wp.y<4.9){
    float window=exp(-.36*max(0.,10.-abs(wp.x)))*smoothstep(17.,19.,wp.z);
    c+=vec3(.08,.125,.16)*window*(.65+.35*cos(wp.z*2.1));
@@ -109,6 +157,39 @@ export function salon(level, street, leaves, software, art) {
   const b = buildBatch(mat, true),
     plants = buildBatch(leaves, true, true);
   const { box, cyl, beam, at } = b;
+  if (!software) {
+    const { grass, vines, scatter, rand } = decay(b, 771);
+    for (const [x, z] of [
+      [-3.48, 28],
+      [-4.6, 23.53],
+      [3.56, 21],
+      [1.34, 18.61],
+      [-1.88, 14.5],
+      [1.54, 7.16],
+      [5.51, 5.24],
+      [11, 12.85],
+      [-2.65, -2.4],
+      [3, -19.48],
+    ])
+      scatter(x, 0.004, z, 2.48, 1.25, 25, true);
+    for (let i = 0; i < 22; i++) {
+      const a = i * 2.4,
+        r = 3.63 + rand() * 0.18;
+      grass(r * Math.cos(a), 0, -11 + r * Math.sin(a), 0.23 + 0.47 * rand());
+    }
+    for (const s of [-1, 1]) {
+      for (const x of [2.5, 7.5, 12.5]) {
+        grass(s * x, 0.0, -2.015, 0.52);
+        vines(s * x, 4.96, -1.787, 0.49, 2.1 * rand() + 0.9, 6);
+      }
+      for (let j = 0; j < 7; j++) {
+        grass(s * (3.17 + 1.627 * j), 0, -24.11, 0.65);
+        grass(s * 14.18, 0, -4 - j * 3, 0.72);
+      }
+      vines(s * 6.57, 5.04, -23.84, 3.44, 3.56, 13);
+      vines(s * 13.81, 5.04, -12.7, 3.24, 2.75, 10, Math.PI / 2);
+    }
+  }
   const crystal = new T.SphereGeometry(0.5, 6, 4);
   const ball = (x, y, z, w, h, d, c) => b.shape(crystal, x, y, z, w, h, d, c);
   const cone = new T.CylinderGeometry(0.05, 0.5, 1, 12);
@@ -190,7 +271,12 @@ export function salon(level, street, leaves, software, art) {
       put(18, x, z);
       for (let j = 0; j < 4; j++) {
         const a = (j * Math.PI) / 2;
-        put(19, x + Math.sin(a) * 1.14, z + Math.cos(a) * 1.14, a);
+        const tipped = j === (x > 9 ? 1 : 3) && z === 11;
+        const chair = put(19, x + Math.sin(a) * 1.14, z + Math.cos(a) * 1.14, a + 0.27 * Math.sin(x + z + j));
+        if (tipped && chair) {
+          chair.rotateZ(Math.PI / 2);
+          chair.position.y = 0.235;
+        }
       }
       continue;
     }
@@ -252,25 +338,22 @@ export function salon(level, street, leaves, software, art) {
       }
     }
   }
-  // Blue basin, raised bowls, rippling water and arcing jets.
+  // Stagnant water sits below the dirty rim of the abandoned basin.
   for (const [y, size, h, c] of [
-    [0.16, 7, 0.32, 0x203f89],
-    [0.37, 7.1, 0.11, 0x252635],
-    [0.45, 6.67, 0.075, 0x134f97],
+    [0.139, 7, 0.278, 0x233839],
+
+    [0.288, 6.72, 0.054, 0x265241],
     [0.6, 2.4, 0.32, 0x8e8770],
     [1, 0.55, 1, ivory],
     [1.3, 1.65, 0.16, ivory],
     [1.7, 0.22, 0.73, ivory],
   ]) {
-    if (y === 0.45) b.shape(new T.CylinderGeometry(0.5, 0.5, 1, 40), 0, y, -11, size, h, size, c, 25);
+    if (y === 0.288) b.shape(new T.CylinderGeometry(0.5, 0.5, 1, 40), 0, y, -11, size, h, size, c, 25);
     else cyl(0, y, -11, size, h, size, c);
   }
-  for (let i = 0; i < 8; i++) {
-    at(0, -11, (i * Math.PI) / 4);
-    for (let k = 0; k < 8; k++) {
-      const point = (t) => [0, 0.48 + 3.9 * t * (1 - t), 2.85 - 1.45 * t];
-      beam(point(k / 8), point((k + 1) / 8), 0.029, 0.029, 0xbdebff);
-    }
+  for (let k = 0; k < 40; k++) {
+    at(0, -11, (k * Math.PI) / 20);
+    box(0, k === 15 ? 0.302 : 0.353, 3.414, 0.544, 0.156, 0.228, 0x465555);
   }
   at();
   // Courtyard balconies, shutters and balustrades on three wings.
@@ -324,6 +407,11 @@ export function salon(level, street, leaves, software, art) {
     for (const side of [-1, 1]) {
       box(side * 1.32, 2.6, 0.14, 0.46, 2.86, 0.13, green);
       for (let j = 0; j < 10; j++) box(side * 1.32, 1.37 + j * 0.264, 0.23, 0.4, 0.1, 0.06, 0x376452);
+    }
+    if (z === 25 || z === 4.18 || x === -1.1) {
+      box(0, 2.12, 0.252, 2.46, 0.217, 0.053, 0x553925, -1, 0.51);
+      box(0, 2.96, 0.311, 2.34, 0.179, 0.062, 0x765338, -1, -0.19);
+      box(-0.684, 3.53, 0.256, 0.41, 0.584, 0.026, 0x142120, -3);
     }
     at();
   }

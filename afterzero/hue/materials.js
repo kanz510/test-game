@@ -1,4 +1,5 @@
 import * as T from '../three.js';
+import { patinaMap, weathering } from './patina.js?day=24';
 import { shadows } from './sun.js?day=5';
 import { makeDetails } from './details.js?day=8';
 
@@ -56,6 +57,7 @@ void main(){
 const fragment =
   lighting +
   shadows +
+  weathering +
   `
 varying vec3 wp,nor,base;
 varying vec2 tc;
@@ -86,6 +88,18 @@ void main(){
  float tile=floor(id+.5);
  if(wetPass>.5 && wp.y<.05)discard;
 
+ float lateral=abs(wp.x-clamp(.00175*wp.z-.795,-.71,0.));
+ float curb=wp.z>46.&&wp.z<455.?smoothstep(1.87,2.76,lateral):0.;
+ vec2 u=surfaceUV(wp,n);
+ // Offset the opposing truss faces and the parallel railings independently.
+ if(wp.z>45.&&abs(n.x)<.69&&abs(n.y)<.74)u.x+=wp.z*.613;
+ float path=1.-smoothstep(.68,1.98,abs(dot(wp.xz-vec2(16.61,-16.305),vec2(.67,.743))));
+ path*=1.-smoothstep(4.,7.,length(wp.xz-vec2(16.61,-16.305)));
+ bool steel=tile==-2.||tile==3.;
+ bool plaster=tile==1.||tile==2.||tile==6.;
+ vec2 border=min(tc,1.-tc);
+ float edge=1.-smoothstep(.004,.061,min(border.x,border.y));
+ float foot=1.-smoothstep(.1,1.24,wp.y);
  // Reduced quality avoids normal-map filtering, specular highlights and
  // four-tap shadow filtering. Use the same shortcut on the distant banks.
  if(quick>.5||dist>91.){
@@ -96,6 +110,27 @@ void main(){
    }else if(tile==14.)surface=scooterPaint();else if(tile>=16.)surface=signColor(tile-16.);
    else if(tile==8.)surface*=.6+.37*texture2D(grit,wp.xz*.38).g;
    else if(dist<52.)surface*=.875+.245*texture2D(grit,(wp.xz+wp.y*.79)*.384).r;
+   // Keep distinctive damage when the adaptive scaler drops resolution.
+   if(dist<65. && wetPass<.5){
+     vec4 v=dist<24.?wearAt(u):texture2D(patina,u*.237);
+     float rust;
+     if(steel){
+       surface=corrode(surface,v,wp.y,edge,0.,rust);
+       if(tile==3. && dist<12.){
+         vec2 bolt=fract(surfaceUV(wp,n)/.122)-.5;
+         surface*=.54+.46*smoothstep(.105,.197,length(bolt));
+         surface+=.21*(1.-smoothstep(.03,.10,length(bolt+vec2(.021,-.054))));
+       }
+     }
+     else if(tile==0.||tile==4.){
+       surface=roadWear(surface,v,curb,tile);
+       surface+=vec3(.156,.203,.249)*smoothstep(.486,.613,v.b+.14*(v.r-.5))*(1.-abs(ray.y))*(1.-.75*curb);
+     }else if(plaster || (tile==-1.&&base.r>.65)){
+       surface=stucco(surface,v,foot*(1.-path),1.-.82*path);
+       surface+=max(0.,n.y)*vec3(.126,.155,.183)*smoothstep(.36,.56,v.b);
+     }else if(tile>=16.)surface*=.96-.32*smoothstep(.42,.665,v.g)-.38*v.a;
+     else if(tile!=-3.&&tile!=8.&&tile!=13.)surface=soil(surface,v,wp.y,0.);
+   }
    float ao=1.,sunlit=1.;
    if(dist<82.){
      vec2 q=solar(wp+n*.059);
@@ -104,10 +139,11 @@ void main(){
      if(min(uv.x,uv.y)>0.&&max(uv.x,uv.y)<1.){
        uv.x=strip<.5?uv.x*.75:.75+.125*(uv.x+strip-1.);
        sunlit=step(texture2D(sunlight,uv).r*26.,wp.y+.16);
+       if(tile==0.)sunlit=mix(.58,sunlit,.65);
      }
      if(wp.y<1.)ao=mix(texture2D(ground,vec2((wp.x+64.)/128.,(wp.z+56.)/526.)).r,1.,smoothstep(.0,1.,wp.y));
    }
-   vec3 light=vec3(.54,.58,.63)+.11*n.y+max(0.,dot(n,sun))*sunlit*vec3(.64,.55,.42);
+   vec3 light=vec3(.522,.565,.613)+.113*n.y+max(0.,dot(n,sun))*mix(.3,1.,sunlit)*vec3(.42,.41,.392);
    gl_FragColor=vec4(finish(surface*light*ao+vec3(1.,.72,.38)*flash/(1.+dist*dist),dist,ray),1.);
    return;
  }
@@ -115,7 +151,7 @@ void main(){
  vec3 albedo=base;
  float ao=1., spec=.04,gloss=19.;
  { 
-   vec2 u=abs(n.y)>.74?wp.xz:vec2(abs(n.x)>.69?wp.z:wp.x,wp.y);
+   vec4 w=wearAt(u);
    vec3 dust=texture2D(grit,u*.394).rgb;
    float stain=texture2D(grit,u*.102).r;
    if(tile==0. || tile==4.){
@@ -126,7 +162,7 @@ void main(){
      vec3 bumps=texture2D(grain,t).rgb*2.-1.;
      float wet=.31+.66*smoothstep(.42,.74,stain*.9+dust.b*.206);
      if(tile==0. && puddles>.5 && dist<34.){
-       pool=smoothstep(.504,.565,macro*.32+stain*.58+dust.b*.10)*(1.-smoothstep(18.,34.,dist));
+       pool=smoothstep(.501,.551,macro*.26+stain*.36+dust.b*.08+w.b*.30)*(1.-smoothstep(18.,34.,dist));
        vec2 cell=street*2.4;
        float phase=fract(sway*1.8+fract(dot(floor(cell),vec2(.719,.317))));
        vec2 local=fract(cell)-.5;
@@ -134,7 +170,7 @@ void main(){
        ripple=local*exp(-abs(ring)*36.)*(1.-phase)*.098;
        wet=mix(wet,.96,pool);
      }
-     float lateral=abs(wp.x-clamp(.00175*wp.z-.795,-.71,0.));
+
      float track=wp.z>45.5?abs(lateral-1.385):4.;
      float ruts=1.-smoothstep(.1,.49,abs(track-.674));
      if(tile==0.){
@@ -148,21 +184,43 @@ void main(){
      }else{
       albedo=mix(base*(.69+.296*pixels.r),pixels*.65,smoothstep(.472,.69,dust.g)*.76);
      }
+     albedo=roadWear(albedo,w,curb,tile);
+     // Thin wet film breaks up the hard pool boundary with reflected sky.
+     albedo+=vec3(.06,.085,.106)*pool;
+     float rough=clamp(.86*w.a+curb*smoothstep(.33,.61,erosion(w)),0.,1.);
+     pool*=1.-.83*rough;
+     wet*=1.-.77*rough;
      n=normalize(n+bumps.xzy*vec3(.23,.033,.23)*(1.-wet*.77));
      float fresnel=pow(max(0.,1.-abs(dot(n,-ray))),4.);
-     albedo+=vec3(.445,.636,.789)*fresnel*(.139+.48*wet);
+     albedo+=vec3(.38,.51,.59)*fresnel*(.07+.41*wet);
      if(tile==0. && quick<.5){
        vec3 echo=reflect(ray,n);
        albedo=mix(albedo,skyColor(echo),wet*(.08+.32*fresnel));
      }
      spec=.123+wet*.7;
      gloss=31.+wet*90.;
-   }else if(tile==6.){
-     vec2 seam=abs(fract(wp.xz*2.42)-.5);
-     float joint=max(seam.x,seam.y);
-     float width=max(fwidth(joint),.005);
-     albedo*=.96+.281*(dust.r-.5)-.32*smoothstep(.48-width,.49+width,joint);
-     albedo*=.976+.04*cos(floor(wp.x*2.42)*14.+floor(wp.z*2.42)*2.3);
+   }else if(plaster){
+     float moss=foot;
+     if(tile==6.&&n.y>.7){
+       vec2 seam=abs(fract(wp.xz*2.42)-.5);
+       float joint=max(seam.x,seam.y);
+       float width=max(fwidth(joint),.005);
+       albedo*=.96+.281*(dust.r-.5)-.32*smoothstep(.48-width,.49+width,joint);
+       albedo*=.976+.04*cos(floor(wp.x*2.42)*14.+floor(wp.z*2.42)*2.3);
+       moss=.24+.42*smoothstep(.46,.493,joint)+.32*smoothstep(.44,.63,w.b);
+     }
+     albedo=stucco(albedo,w,moss*(1.-path),1.-.82*path);
+     n=normalize(n+(dust-.5)*.18);
+     if(n.y>.7){
+       float film=smoothstep(.28,.6,.61*w.b+.39*stain)*(1.-.88*w.a);
+       float rim=pow(1.-abs(ray.y),3.);
+       albedo*=.95-.27*film;
+       albedo=mix(albedo,vec3(.52,.61,.675),film*(.18+.53*rim));
+       albedo+=vec3(.11,.127,.142)*film;
+       spec=.14+.58*film;
+       gloss=48.+82.*film;
+       if(puddles>.5&&wp.y<.4&&dist<21.)pool=.78*film;
+     }
    }else if(tile==13.){
      vec2 barkUV=vec2(wp.x*.84+wp.z*.62,wp.y*.217);
      vec3 bark=texture2D(grit,barkUV*vec2(4.3,1.)).rgb;
@@ -204,20 +262,48 @@ void main(){
      albedo*=.84+.16*sin(u.x*38.)+.085*stain+.059*sin(u.y*24.);
    }else if(tile>=16.){
      albedo=signColor(tile-16.);
+     // Windows rot faster than signs so the street names are still readable.
+     if(tile>=28.&&tile<=33.){
+       albedo=soil(albedo,w,wp.y,0.);
+       albedo*=1.-.57*smoothstep(.49,.734,w.b+.18*w.g);
+       albedo+=vec3(.14,.161,.156)*w.a;
+     }else albedo*=.924-.218*smoothstep(.45,.714,.66*w.g+.34*w.r)-.32*w.a;
      spec=.02;
-   }else if(tile==2. || tile==1.){
-     albedo*=.886+.116*dust.g+.067*stain;
-     albedo*=.71+.29*smoothstep(0.,.64,wp.y);
-   }else{
-     // Satin zinc and subtly weathered panels. The repeating dots only occur on joint plates.
-     albedo*=.868+.204*dust.r+.063*stain;
-     n=normalize(n+(dust-.5)*.12);
+   }else if(steel){
+     vec2 cell=fract(surfaceUV(wp,n)/.122)-.5;
+     float radius=length(cell);
+     float joint=0.;
      if(tile==3.){
-       vec2 g=fract(u/.122)-.5;
-       albedo*=1.-.28*(1.-smoothstep(.122,.184,length(g)));
-       albedo+=.136*(1.-smoothstep(.058,.09,length(g+vec2(.026,-.074))));
+       float runoff=(1.-smoothstep(.024,.149,abs(cell.x)))*step(cell.y,0.);
+       joint=max(1.-smoothstep(.14,.36,radius),runoff*.83);
      }
-     spec=.247;gloss=48.;
+     float rust;
+     albedo=corrode(base,w,wp.y,edge,joint,rust);
+     // A narrow exposed metal lip catches cold sky light around paint chips.
+     float lip=1.-smoothstep(.0,.017,min(border.x,border.y));
+     float chips=4.*rust*(1.-rust);
+     n=normalize(n+(dust-.5)*(.18+.34*rust));
+     vec3 echo=reflect(ray,n);
+     float glint=.08+.2*smoothstep(-.015,.29,echo.y)+.24*pow(max(0.,1.-abs(dot(ray,n))),3.);
+     albedo+=vec3(.179,.204,.228)*(lip*(1.-.77*rust)+.45*chips);
+     albedo=mix(albedo,vec3(.63,.705,.764),glint*(1.-rust)*.77);
+     if(tile==3.){
+       float bolt=1.-smoothstep(.104,.166,radius);
+       albedo*=1.-.56*(1.-smoothstep(.126,.223,length(cell+vec2(.0,.042))));
+       albedo+=bolt*(.157+cell.y*.85)*(1.-.29*rust);
+       albedo+=.21*(1.-smoothstep(.025,.09,length(cell+vec2(.035,-.066))));
+     }
+     spec=.056+.48*(1.-rust);gloss=63.-41.*rust;
+   }else if(tile==-3.){
+     albedo*=.66+.61*dust.b;spec=.012;
+   }else{
+     albedo=base.r>.66?stucco(albedo,w,foot,.86):soil(albedo,w,wp.y,0.);
+     n=normalize(n+(dust-.5)*.16);
+     spec=.106;gloss=36.;
+   }
+   if(tile==7.||tile==9.||tile==10.||tile==11.||tile==12.||tile==14.){
+     albedo=soil(albedo,w,wp.y,0.);
+     spec*=.9-.63*smoothstep(.36,.63,erosion(w));
    }
  }
  if(wp.y<1.02){
@@ -239,10 +325,10 @@ void main(){
  if(pool>.01){
    vec4 proj=wetMatrix*vec4(wp.x,0.,wp.z,1.);
    vec2 uv=proj.xy/max(.001,proj.w)*.5+.5+ripple+n.xz*.026;
-   vec2 edge=min(uv,1.-uv);
-   float fade=smoothstep(.0,.058,min(edge.x,edge.y));
-   float weight=pool*fade*(.23+.44*pow(1.-abs(ray.y),3.));
-   graded=mix(graded,texture2D(puddleMap,uv).rgb*.89,weight);
+   vec2 frameEdge=min(uv,1.-uv);
+   float fade=smoothstep(.0,.058,min(frameEdge.x,frameEdge.y));
+   float weight=pool*fade*(.34+.51*pow(1.-abs(ray.y),3.));
+   graded=mix(graded,texture2D(puddleMap,uv).rgb*1.05+vec3(.028,.039,.05),weight);
  }
  gl_FragColor=vec4(graded,1.);
 }`;
@@ -278,6 +364,7 @@ export function daylight(assets, level) {
   for (const key of ['grit', 'grain', 'road', 'canopy', 'skyMap']) uniforms[key] = { value: assets[key] };
   Object.assign(uniforms, {
     wetMatrix:{value:new T.Matrix4()},puddleMap:{value:null},wetPass:{value:0},puddles:{value:0},
+    patina: { value: patinaMap() },
     quick: { value: 0 },
     outage: { value: 0 }, torchDir: { value: new T.Vector3() },
     sway: { value: 0 },

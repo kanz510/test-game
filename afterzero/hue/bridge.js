@@ -1,3 +1,4 @@
+import { decay } from './ruins.js?day=24';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { center, span, south, north } from './route.js?day=5';
 import { board } from './details.js?day=5';
@@ -15,6 +16,7 @@ const half = Math.PI / 2;
 function makeSpan(material, fine) {
   const b = buildBatch(material);
   const { box, beam, cyl } = b;
+  const { grass, scatter, vines, rand } = decay(b, 1997);
   box(0, -0.18, span / 2, 6.42, 0.36, span + 0.008, 0xeeeeee, 0);
   box(0, -0.46, span / 2, 6.57, 0.27, span, edge);
   for (let j = 0; j < 11; j++) box(0, 0.006, ((j + 0.5) * span) / 11, 0.107, 0.009, 2.16, 0xe6c35b, 4);
@@ -30,8 +32,16 @@ function makeSpan(material, fine) {
     box(sign * 4.93, 1.21, span / 2, 0.092, 0.105, span, bright);
     box(sign * 4.93, 0.248, span / 2, 0.09, 0.074, span, rail);
     if (fine) {
-      // A few leaves, paper scraps and expansion bolts against each curb.
-      for (let i = 0; i < 56; i++) {
+      // The gutter holds crumbled concrete, soaked paper and windblown seeds.
+      for (let i = 0; i < 12; i++) {
+        const z = 1.7 + i * 5.44 + 1.88 * rand();
+        const x = sign * 2.61;
+        scatter(sign * 2.32, 0.006, z, 0.8, 2.16, 12, i % 3 === 1);
+        grass(x, 0.004, z, 0.24 + 0.29 * rand());
+        grass(x, 0.004, z + 0.24, 0.14 + 0.2 * rand());
+        if (i % 2 === 1) grass(sign * 2.87, 0.294, z - 0.6, 0.34 + 0.27 * rand());
+      }
+      for (let i = 0; i < 27; i++) {
         const off = 0.5 + 0.5 * Math.sin(37.18 * i + sign);
         const x = sign * (2.66 - 0.87 * off ** 3),
           z = span * (0.5 + 0.493 * Math.cos(i * 5.463 + sign * 0.06));
@@ -44,7 +54,7 @@ function makeSpan(material, fine) {
           0.005,
           s * 0.49,
           i % 23 === 2 ? 0xacaa97 : i % 2 ? 0x8e5926 : 0xbe8732,
-          -1,
+          -3,
           0,
           0.032,
           i * 2.84,
@@ -65,6 +75,19 @@ function makeSpan(material, fine) {
       beam(top(i, 0.248), top(i + 1, 0.248), 0.424, 0.075, bright);
       beam(top(i, -0.254), top(i + 1, -0.254), 0.428, 0.071, edge);
       const h = crest(i / bays);
+      if ((i + (sign === 1 ? 2 : 0)) % 4 === 0) {
+        vines(sign * 2.881, h - 0.12, z, 0.42, Math.min(3.36, h * 0.74), 6, half);
+        vines(sign * 2.845, 1.11, z, 0.47, 0.83, 4, half);
+      }
+      if (i === 10 || i === 14 || i === 5) {
+        // A slack service cable remains anchored to the neighbouring plates.
+        const point = (t) => [
+          sign * (2.916 - 0.47 * Math.sin(t * Math.PI)),
+          h * (1 - t) + crest((i + 1) / bays) * t - 0.34 - 2.22 * t * (1 - t) * 4,
+          z + t * bay,
+        ];
+        for (let k = 0; k < 12; k++) beam(point(k / 12), point((k + 1) / 12), 0.029, 0.028, 0x211e18);
+      }
       for (const offset of [-0.123, 0.123])
         box(x, (h + 0.32) * 0.5, z + offset, 0.358, h - 0.3, 0.047, bright);
       box(x, h - 0.2, z, 0.419, 0.55, 0.57, iron, 3);
@@ -83,6 +106,16 @@ function makeSpan(material, fine) {
       for (let j = 0; j < 7; j++) {
         const step = bay / 7,
           a = z + j * step;
+        if (((i === 12 && sign === 1) || (i === 8 && sign === -1)) && j > 1 && j < 6) {
+          beam(
+            [sign * 4.93, 0.294, a],
+            [sign * (5.11 + 0.16 * rand()), 0.58 + 0.44 * rand(), a + 0.27],
+            0.034,
+            0.035,
+            rail,
+          );
+          continue;
+        }
         box(sign * 4.932, 0.718, a, 0.034, 0.96, 0.035, bright);
         beam([sign * 4.93, 0.294, a], [sign * 4.93, 1.172, a + step * 0.48], 0.027, 0.031, iron);
         beam([sign * 4.93, 1.172, a + step * 0.48], [sign * 4.93, 0.294, a + step], 0.027, 0.031, iron);
@@ -103,6 +136,14 @@ function makeSpan(material, fine) {
         beam([s * 2.98, y - 0.98, z], [s * 2.48, y, z], 0.12, 0.19, iron);
         box(s * 2.71, y - 0.06, z, 0.59, 0.468, 0.245, iron, 3);
       }
+      if (i === 12 || i === 7) {
+        const point = (t) => [
+          -2.79 + 5.58 * t,
+          y - 0.145 - 1.46 * 4 * t * (1 - t),
+          z + 0.44 * Math.sin(Math.PI * t),
+        ];
+        for (let j = 0; j < 16; j++) beam(point(j / 16), point((j + 1) / 16), 0.033, 0.031, 0x1c1b18);
+      }
       if (i % 3 === 0) {
         box(0, y - 0.236, z, 0.727, 0.13, 0.271, edge);
         box(0, y - 0.315, z, 0.638, 0.035, 0.209, 0xf6f4da);
@@ -119,7 +160,11 @@ function makeSpan(material, fine) {
     cyl(5.04 * s, -3.92, 0, 2.83, 6.33, 2.83, 0x96938b);
     cyl(5.08 * s, -0.785, 0, 3.39, 0.473, 3.39, 0xb8b4a8);
   }
-  return b.end();
+  const mesh = b.end();
+  // Only the steelwork uses the chipped zinc finish, not the deck or paint.
+  const tags = mesh.geometry.attributes.tile.array;
+  for (let i = 0; i < tags.length; i++) if (tags[i] === -1) tags[i] = -2;
+  return mesh;
 }
 export function bridge(material, stage) {
   const near = makeSpan(material, true);
@@ -147,6 +192,7 @@ export function bridge(material, stage) {
 
 export function bridgeEnds(b) {
   const { box, cyl, beam, at } = b;
+  const { grass, scatter, vines } = decay(b, 2453);
   for (const [z, angle] of [
     [south, Math.PI],
     [north, 0],
@@ -192,9 +238,17 @@ export function bridgeEnds(b) {
         -s * 0.05,
       );
     }
+    for (let k = 0; k < 5; k++) {
+      const z = 27 + k * 4.38,
+        x = center(z) + s * (2.97 + 0.051 * (south - z));
+      grass(x, 0.141, z, 0.46);
+      grass(x, 0.141, z + 0.35, 0.22);
+      scatter(x - 0.46 * s, 0.004, z, 0.77, 2.3, 15, k % 2 === 0);
+    }
     const x1 = s * 4.59;
+    vines(x1 + s * 1.176, 2.94, 42.114, 0.182, 0.971, 3);
     cyl(x1, 1.47, 42, 0.085, 2.95, 0.085, edge);
-    box(x1, 2.64, 42, 2.48, 0.662, 0.12, 0x696f6e);
+    box(x1, 2.64, 42, 2.48, 0.662, 0.12, 0x696f6e, -2);
     box(x1, 2.64, 42.067, 2.475, 0.655, 0.027, 0xffffff, board.bridge);
     box(x1, 2.64, 41.933, 2.475, 0.655, 0.027, 0xffffff, board.bridge, 0, 0, Math.PI);
   }

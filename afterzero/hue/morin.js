@@ -1,3 +1,4 @@
+import { decay } from './ruins.js?day=24';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { board } from './details.js?day=5';
@@ -12,6 +13,7 @@ const half = Math.PI / 2;
 // The long front follows Lê Lợi. The central five bays face the intersection.
 export function hotel(b) {
   const { box, cyl, at } = b;
+  const { grass, vines, scatter, rand } = decay(b, 1628);
   const flower = new T.SphereGeometry(0.5, 5, 3);
   const hedge = new T.SphereGeometry(0.5, 8, 5);
   function wing(p, q, windows, central = false) {
@@ -39,7 +41,15 @@ export function hotel(b) {
         box(u, y, 0.048, ww + 0.21, h + 0.17, 0.099, 0xb6b4ae);
         box(u, y, 0.105, ww, h, 0.082, 0xffffff, high ? board.attic : board.balcony);
         box(u, y - h / 2 - 0.04, 0.178, ww + 0.41, 0.153, high ? 0.42 : 0.93, cornice);
+        if ((central || i < 4) && rand() < 0.39) {
+          const pane = ww * 0.32;
+          box(u + pane * 0.51, y + 0.027, 0.183, pane, h * 0.54, 0.034, 0x10191a, -3);
+          box(u + pane * 0.51, y + 0.027, 0.212, pane * 1.51, 0.11, 0.063, 0x504135, -1, 0.43);
+          box(u + pane * 0.51, y - 0.305, 0.226, pane * 1.33, 0.133, 0.048, 0x684939, -1, -0.24);
+        }
         if (!high) {
+          if ((central || i < 4) && rand() < 0.51)
+            vines(u + (rand() - 0.5) * 1.4, y - h * 0.5, 0.644, 1.45, 1.74 + rand() * 1.61, 7);
           box(u, y - h / 2 + 0.861, 0.597, ww + 0.28, 0.052, 0.055, 0x39302a);
           for (const side of [-1, 1]) {
             box(u + (side * ww) / 2, y - h / 2 + 0.44, 0.334, 0.055, 0.88, 0.559, 0x483c35);
@@ -50,6 +60,16 @@ export function hotel(b) {
         }
       }
       const v = u - width * 0.5;
+      if (central && i !== 2) {
+        if (i === 1 || i === 4) {
+          box(u, 1.69, 0.37, 3.11, 0.253, 0.083, 0x795b3a, -1, 0.303);
+          box(u - 0.21, 2.01, 0.453, 2.85, 0.17, 0.061, 0x593e2b, -1, -0.42);
+          box(u, 1.235, 0.415, 3.51, 0.159, 0.083, 0x845e3b, -1, 0.055);
+        }
+        grass(v + 0.536, 0.11, 0.664, 0.67);
+        grass(v + 0.872, 0.11, 0.661, 0.42);
+        scatter(u, 0.116, 2.22, 3.66, 1.47, 26, i !== 0);
+      }
       box(v, 8.12, 0.048, 0.414, 7.48, 0.387, white, 2);
       box(v, 11.69, 0.136, 0.653, 0.272, 0.431, 0xd7c091);
       box(v, 1.88, 0.24, 0.48, 3.66, 0.793, white);
@@ -114,6 +134,11 @@ export function hotel(b) {
     box(0, 0.32, 0.864, 2.24, 0.018, 1.14, 0x8a241c, 1);
     for (const side of [-1, 1]) {
       const x = side * 3.606;
+      scatter(side * 1.448, 0.114, 2.781, 0.77, 0.464, 14, true);
+      vines(side * 7.319, 3.94, 1.925, 1.568, 2.34, 10);
+      vines(side * 2.37, 3.069, 1.72, 0.83, 0.705, 4);
+      for (let i = 0; i < 9; i++)
+        grass(x + (i - 4) * 0.43, 0.411, 3.57 + rand() * 0.58, 0.377 + rand() * 0.705);
       box(x, 0.169, 3.86, 4.08, 0.279, 1.04, 0x825239, 1);
       box(x, 0.321, 3.86, 4.16, 0.083, 1.148, 0xaf8462, 1);
       box(x, 0.397, 3.86, 3.955, 0.149, 0.926, 0x4b662a, 8);
@@ -130,19 +155,24 @@ export function hotel(b) {
           k % 2 ? 0x527135 : 0x64813c,
           8,
         );
-        for (let j = 0; j < 3; j++)
+        if (k % 4 === 1)
           b.shape(
             flower,
-            dx + 0.088 * Math.cos(k + j),
-            0.594 + 0.051 * Math.sin(k * 93 + j),
-            3.61 + j * 0.247,
+            dx + 0.088 * Math.cos(k),
+            0.594 + 0.051 * Math.sin(k * 93),
+            3.82,
             0.123,
             0.113,
             0.117,
-            [0xe7a63b, 0xc5343d, 0xf0db9a, 0xc74a3a][(k + j) % 4],
+            0x84492e,
           );
       }
       for (const u of [2.174, 5.21, 9.79]) {
+        if (u === 5.21 && side === 1) {
+          cyl(u, 0.414, 1.436, 0.596, 0.49, 0.596, 0x865033, 0, half);
+          scatter(u, 0.116, 1.86, 0.79, 0.42, 13);
+          continue;
+        }
         cyl(u * side, 0.313, 1.182, 0.622, 0.459, 0.619, 0x975539);
         cyl(u * side, 0.521, 1.182, 0.695, 0.116, 0.695, 0xbd774e);
         cyl(u * side, 0.936, 1.182, 0.073, 0.974, 0.073, 0x573d24);

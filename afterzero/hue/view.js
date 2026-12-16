@@ -2,7 +2,7 @@ import { movement } from './motion.js?day=23';
 import { leafDrift } from './leaves.js?day=23';
 import {searchView} from './search-view.js?day=21';
 import { shower } from './rain.js?day=20';
-import { districtFiles, district } from './district.js?day=23';
+import { districtFiles, district } from './district.js?day=24';
 import { streetProps } from './route.js?day=21';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=21';
@@ -12,17 +12,17 @@ import { createCast } from '../1997/cast.js?day=18';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
-import { bridge, bridgeEnds } from './bridge.js?day=5';
+import { bridge, bridgeEnds } from './bridge.js?day=24';
 import { banks, traffic } from './banks.js?day=18';
-import { hotel, city, hotelDoors } from './morin.js?day=5';
-import { streetscape } from './street.js?day=5';
+import { hotel, city, hotelDoors } from './morin.js?day=24';
+import { streetscape } from './street.js?day=24';
 import { breeze } from './wind.js?day=5';
 import { parkedVehicles } from './vehicles.js?day=18';
-import { daylight, river } from './materials.js?day=23';
+import { daylight, river } from './materials.js?day=24';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
-import { salon } from './salon.js?day=23';
+import { salon } from './salon.js?day=24';
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
   const urls = {
@@ -413,13 +413,16 @@ export function gameView(renderer, assets, level, compact = false) {
     const reflect = (riverView && (!flow.useMirror.value || frame%4===0)) ||
       (wetView && (!wetReady || frame%(quality===2?4:7)===0));
     cam.updateMatrixWorld();
-    if (!inHotel) setDetail(p, quality, cam, reflect);
     if (reflect) {
       mirror.copy(cam);
       mirror.position.y = (riverView?-9.42:0) - cam.position.y;
       mirror.rotation.x *= -1;
       mirror.rotation.z *= -1;
       mirror.updateMatrixWorld();
+      // At this resolution the narrow rods, litter and vines are subpixel.
+      // Cull both views individually instead of redrawing the entire district.
+      setDetail(p, quality, mirror, false);
+      spans(p.z,quality,true);
       uniforms.puddleMap.value=null;
       uniforms.wetPass.value=wetView?1:0;
       const quick=uniforms.quick.value;
@@ -430,10 +433,12 @@ export function gameView(renderer, assets, level, compact = false) {
       renderer.render(scene, mirror);
       renderer.setRenderTarget(null);
       water.visible = true;
+      spans(p.z,quality,renderer.software);
       uniforms.quick.value=quick;
       uniforms.wetPass.value=0;
       uniforms.wetMatrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     }
+    if (!inHotel) setDetail(p, quality, cam, false);
     wetReady=wetView;
     uniforms.puddleMap.value=wetView?reflection.texture:null;
     uniforms.puddles.value=wetView?1:0;

@@ -1,3 +1,4 @@
+import { patinaMap, weathering } from './patina.js?day=24';
 import * as T from '../three.js';
 
 export const districtFiles = {
@@ -68,16 +69,66 @@ export function unpack(bytes) {
   }
   return out;
 }
-function material(map, animated = false) {
+// Weather only stationary scenery. Leave pickups, foliage and actors on
+// their original atlas shader. World coordinates vary between parked vehicles.
+const grime = `
+ varying vec3 world,localPos;
+ uniform float vehicle;
+ vec3 ageProp(vec3 c,vec3 n){
+   vec2 uv=surfaceUV(world,n);
+   vec4 w=wearAt(uv*1.71);
+   if(vehicle>.5){
+     // Smaller, isotropic chips rather than long streaks across a bonnet.
+     vec4 chip=texture2D(patina,uv*1.43);
+     w.r=.53*w.r+.47*chip.r;
+     w.g=mix(w.g,chip.b,.38+.58*abs(n.y));
+     w.b=mix(w.b,chip.r,.34);
+     w.a*=.49;
+   }
+   c=soil(c,w,world.y,indoor);
+   if(vehicle>.5){
+     float base=1.-smoothstep(.19,.79,world.y);
+     float rust;
+     vec3 metal=corrode(c,w,world.y+.73,0.,0.,rust);
+     float pale=smoothstep(.12,.58,c.r);
+     c=mix(c,metal,.28+.62*pale);
+     vec3 ray=normalize(world-cameraPosition);
+     float rim=pow(max(0.,1.-abs(dot(n,ray))),3.);
+     float wet=smoothstep(.28,.72,w.b)*(1.-.8*rust);
+     c+=vec3(.18,.224,.25)*wet*(rim+.31*max(n.y,0.));
+     c*=1.-.32*base;
+     // The front intake and the cabin are in local car coordinates.
+     if(vehicle>1.5 && localPos.z< -2.224 && abs(localPos.x)<.421 && abs(localPos.y-.44)<.134){
+       float slat=1.-smoothstep(.04,.25,abs(fract(localPos.y*22.)-.5));
+       c=mix(vec3(.045,.042,.037),vec3(.46,.4,.31),slat*(1.-rust*.77));
+     }
+     if(vehicle>1.5 && world.y>.92 && world.y<1.395 && abs(n.y)<.92){
+       // Dried rain channels on the cabin glass, with bright fracture edges.
+       float streak=smoothstep(.47,.68,w.g);
+       float sky=smoothstep(-.01,.47,reflect(ray,n).y);
+       c=mix(c,vec3(.19,.27,.295)*(.64+.61*sky),.48+.24*rim);
+       c*=.81-.42*streak;
+       float trim=1.-smoothstep(.025,.044,abs(abs(localPos.x)-.71));
+       c*=1.-.65*trim;
+       c+=vec3(.03,.051,.062)*smoothstep(1.,1.34,localPos.y);
+       c+=vec3(.48,.56,.54)*max(w.a,texture2D(patina,uv*.56).a);
+     }
+   }
+   return c;
+ }`;
+function material(map, animated = false, wear = -1) {
+  const aged = wear >= 0;
   return new T.ShaderMaterial({
     side: T.DoubleSide,
     uniforms: {
       sheet: { value: map },
+      ...(aged ? { patina: { value: patinaMap() }, vehicle: { value: wear } } : {}),
       hurt: { value: 0 },
       indoor: { value: 0 },
       pose: { value: animated ? new Float32Array(stride) : null },
     },
     vertexShader: `
+ ${aged ? 'varying vec3 world,localPos;' : ''}
  varying vec2 st; varying vec3 N; varying float depth;
  ${
    animated
@@ -100,6 +151,7 @@ function material(map, animated = false) {
  bone(joint.z,weight.z,p,n);bone(joint.w,weight.w,p,n);`
      : 'vec3 p=position,n=normal;'
  }
+ ${aged ? 'localPos=p;world=(modelMatrix*vec4(p,1.)).xyz;' : ''}
  st=uv;N=normalize(mat3(modelMatrix)*n);
  vec4 v=modelViewMatrix*vec4(p,1.);
  depth=-v.z;gl_Position=projectionMatrix*v;
@@ -107,12 +159,14 @@ function material(map, animated = false) {
     fragmentShader: `
  varying vec2 st; varying vec3 N; varying float depth;
  uniform sampler2D sheet;uniform float hurt,indoor;
+ ${aged ? weathering + grime : ''}
  void main(){
  vec4 paint=texture2D(sheet,st);
  if(paint.a<.41)discard;
  vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
  float sun=max(0.,dot(n,normalize(vec3(-.823,1.,.464))));
  vec3 light=mix(vec3(.56,.62,.66)+.14*n.y+sun*vec3(.28,.265,.24),vec3(.92,.83,.72)*(.98+.15*n.y+.12*sun),indoor);
+ ${aged ? 'if(depth<45.)paint.rgb=ageProp(paint.rgb,n);' : ''}
  vec3 color=paint.rgb*light+vec3(.34,.05,.015)*hurt;
  gl_FragColor=vec4(mix(color,vec3(.49,.55,.56),1.-exp(-max(0.,depth-6.)*.017)),1.);
  }`,
@@ -135,11 +189,18 @@ export function district(assets) {
       map.needsUpdate = true;
     }
   const street = material(districtAtlas),
-    room = material(districtAtlas);
+    props = material(districtAtlas, false, 0),
+    bikes = material(districtAtlas, false, 1),
+    car = material(districtAtlas, false, 2),
+    room = material(districtAtlas, false, 0);
   room.uniforms.indoor.value = 1;
   function item(id, indoors = false) {
     if (!districtAtlas || !models.has(id)) return null;
-    return new T.Mesh(models.get(id), indoors ? room : street);
+    let mat = street;
+    if (indoors) mat = room;
+    else if (id >= 5 && id <= 9) mat = id === 8 ? car : bikes;
+    else if (id >= 29) mat = props;
+    return new T.Mesh(models.get(id), mat);
   }
   function place(parent, id, x, z, yaw = 0, y = 0, scale = 1, indoors = false) {
     const m = item(id, indoors);

@@ -1,3 +1,4 @@
+import { decay } from './ruins.js?day=24';
 import * as T from '../three.js';
 import { south, north, center, crossings, slope, signals, parking, trees } from './route.js?day=5';
 import { board } from './details.js?day=5';
@@ -113,6 +114,27 @@ function corner(b, side) {
 }
 export function streetscape(b, flagAnchors) {
   const { box, at, cyl, beam } = b;
+  const { grass, scatter, rand } = decay(b, 331);
+  // Dieback around the traffic islands and blown litter at the intersection.
+  if (flagAnchors && b.shape) {
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 10; i++) {
+        const a = (i + 0.27) * 0.157,
+          x = s * (19.33 - 11.59 * Math.cos(a)),
+          z = -19.31 + 11.59 * Math.sin(a) + s * 1.1;
+        grass(x, 0.148, z, 0.28 + 0.558 * rand());
+        grass(x + 0.165 * s, 0.13, z + 0.045, 0.35);
+        scatter(x - 0.61 * s, 0.002, z + 0.65, 1.5, 1.28, 13, i % 2 === 1);
+      }
+      for (let j = 0; j < 5; j++) {
+        const x = s * (6.7 + j * 2.86),
+          z = 8.92 + s * 0.61;
+        grass(x, 0.08, z, 0.41 + rand() * 0.3);
+        scatter(x, 0.003, z - 0.95, 2.66, 2.12, 17, true);
+      }
+      scatter(s * 1.02, 0.004, 17 + s * 3.47, 3.14, 2.59, 29, true);
+    }
+  }
   // Four real crossing locations. The east-west road bears about five degrees off-axis.
   box(0, -0.202, -66.1, 15.68, 0.395, 182.4, 0xffffff, 0);
   box(0, -0.221, 0, 351, 0.435, 14.8, 0xffffff, 0, 0, 0, -Math.atan(slope));

@@ -157,7 +157,24 @@ vec3 flashes(vec3 wp, vec3 n){
    vec3 pixels=mix(vec3(.82,.49,.19),vec3(.28,.85,.79),step(.28,charge));
    gl_FragColor=vec4(.024+pixels*(fill*.73+.16*ticks),1.);return;
   }
-  if(code>10.5){
+  if(code>9.5&&code<10.5){
+    float pores=texture2D(weave,u*21.).r-.5;
+    float mottling=texture2D(grit,u*2.2).g-.5;
+    vec3 arm=obj-vec3(-.142,-.106,-.155);
+    float along=dot(arm,vec3(.625,.28,-.73));
+    float across=dot(arm,vec3(.79,-.075,.59));
+    float tendon=abs(across+.014+.065*along+.0018*sin(51.*along));
+    float wrist=1.-smoothstep(.038,.108,abs(along));
+    float shade=1.-.23*(1.-smoothstep(.017,.029,abs(along)));
+    float crease=1.-smoothstep(.0002,.0014,abs(along-.037+.13*across+.0012*sin(across*160.)));
+    alb*=shade*(.92+.21*pores+.26*mottling-.12*crease);
+    alb+=wrist*(1.-smoothstep(.001,.005,tendon))*vec3(-.045,-.008,-.004);
+    alb*=1.-.14*smoothstep(.06,.104,along);
+    alb+=.017*(raw.r-.5);
+    alb+=vec3(.026,-.009,-.011)*smoothstep(.48,.69,raw.g);
+    n=normalize(n+(fine-.5)*.12);
+    steel=0.;sheen=.1;
+  }else if(code>10.5){
    alb*=.62+.71*fine.b+.36*raw.b;
    if(code>11.5)alb*=.86+.21*grain.b;
    else{
@@ -862,20 +879,216 @@ void main(){
         }
       }
     }
-    const survivor = !!assets.heroFile;
-    const a = survivor ? 0x9c6449 : 0x323836,
-      pad = survivor ? 0xb77d5d : 0x555442,
-      bone = survivor ? 0xa97454 : 0x46483c;
-    form(
-      [-0.262, -0.245, 0.17],
-      [-0.092, -0.093, -0.172],
-      0.082,
-      0.074,
-      survivor ? 0x996349 : 0x3c4943,
-      11,
-      1,
-      survivor ? 0.022 : 0.112,
-    );
+    if (daylight) {
+      // Elliptical wrist sections share a frame with the strap and dial.
+      const wrist = new V(-0.142, -0.106, -0.155);
+      const axis = new V(0.625, 0.28, -0.73).normalize();
+      const across = new V().crossVectors(axis, new V(-0.22, 0.94, 0.37)).normalize();
+      const up = new V().crossVectors(across, axis).normalize();
+      const at = (d, x = 0, y = 0) =>
+        wrist.clone().addScaledVector(axis, d).addScaledVector(across, x).addScaledVector(up, y);
+      function surface(sections, color, kind, segments = 24, wrinkle = 0) {
+        const start = b.k.length;
+        sections.forEach(([origin, right, top, r, h, shade = 1], row) => {
+          for (let i = 0; i < segments; i++) {
+            const t = (TAU * i) / segments;
+            const scale = 1 + wrinkle * (sin(3 * t + row * 0.48) + 0.42 * cos(7 * t - row * 0.65));
+            const v = origin
+              .clone()
+              .addScaledVector(right, cos(t) * r * scale)
+              .addScaledVector(top, sin(t) * h * scale);
+            const k = start + row * segments + i,
+              next = start + row * segments + ((i + 1) % segments);
+            b.p.push(v.x, v.y, v.z);
+            b.k.push(kind);
+            b.c.push(...rgb(color));
+            b.uv.push(shade, 1);
+            if (row) b.ix.push(k - segments, k, next, next, next - segments, k - segments);
+          }
+        });
+      }
+      function band(rows, color, kind = 12, w = 0) {
+        surface(
+          rows.map(([d, r, h, shade]) => [at(d), across, up, r, h, shade]),
+          color,
+          kind,
+          28,
+          w,
+        );
+      }
+      const skin = 0x925f48;
+      band(
+        [
+          [-0.36, 0.068, 0.064],
+          [-0.22, 0.061, 0.057],
+          [-0.17, 0.057, 0.051, 0.77],
+          [-0.135, 0.053, 0.047, 0.93],
+          [-0.09, 0.048, 0.041],
+          [-0.046, 0.043, 0.035],
+          [-0.023, 0.04, 0.032, 0.86],
+          [0, 0.039, 0.031, 0.62],
+          [0.019, 0.038, 0.031, 0.81],
+          [0.03, 0.039, 0.032],
+          [0.04, 0.038, 0.032],
+          [0.054, 0.04, 0.033],
+          [0.075, 0.045, 0.034],
+          [0.094, 0.039, 0.032],
+          [0.11, 0.029, 0.02],
+          [0.121, 0.001, 0.001],
+        ],
+        skin,
+        10,
+        0.016,
+      );
+      band(
+        [
+          [-0.42, 0.081, 0.075],
+          [-0.25, 0.078, 0.067],
+          [-0.221, 0.073, 0.068, 0.7],
+          [-0.202, 0.075, 0.068],
+          [-0.19, 0.069, 0.061, 0.74],
+          [-0.178, 0.073, 0.065],
+          [-0.16, 0.07, 0.063],
+          [-0.158, 0.057, 0.05, 0.52],
+        ],
+        0x454730,
+        12,
+        0.046,
+      );
+      band(
+        [
+          [-0.186, 0.071, 0.064],
+          [-0.182, 0.076, 0.068],
+          [-0.166, 0.075, 0.066],
+          [-0.155, 0.071, 0.063],
+          [-0.153, 0.056, 0.05, 0.6],
+        ],
+        0x616043,
+        12,
+        0.032,
+      );
+      band(
+        [
+          [-0.02, 0.04, 0.031, 0.58],
+          [-0.018, 0.045, 0.037],
+          [-0.014, 0.045, 0.037],
+          [0.013, 0.043, 0.036],
+          [0.016, 0.042, 0.035],
+          [0.018, 0.037, 0.03, 0.6],
+        ],
+        0x281f1a,
+      );
+      for (const d of [-0.013, 0.01])
+        band(
+          [
+            [d, 0.045, 0.037],
+            [d + 0.0015, 0.045, 0.037],
+          ],
+          0x76563b,
+        );
+      const dial = (rows, col, kind) =>
+        surface(
+          rows.map(([y, r]) => [at(0, 0, y), across, axis, r, r]),
+          col,
+          kind,
+          40,
+        );
+      dial(
+        [
+          [0.028, 0.023],
+          [0.033, 0.028],
+          [0.04, 0.028],
+          [0.043, 0.026],
+          [0.044, 0.022],
+        ],
+        0x484543,
+        1,
+      );
+      dial(
+        [
+          [0.042, 0.026],
+          [0.0435, 0.026],
+          [0.044, 0.024],
+        ],
+        0x948774,
+        1,
+      );
+      dial(
+        [
+          [0.044, 0.0235],
+          [0.0445, 0.022],
+          [0.0446, 0.0001],
+        ],
+        0x10191b,
+        12,
+      );
+      const point = (x, z) => at(z, x, 0.045).toArray();
+      for (let i = 0; i < 12; i++) {
+        const a = (i * PI) / 6,
+          d = i % 3 === 0 ? 0.015 : 0.017;
+        form(
+          point(d * cos(a), d * sin(a)),
+          point(0.02 * cos(a), 0.02 * sin(a)),
+          0.0009,
+          0.0008,
+          0xd6c8a8,
+          12,
+        );
+      }
+      form(point(-0.011, 0.005), point(0.002, -0.001), 0.0011, 0.001, 0xedd9ae, 12);
+      form(point(0, 0), point(0.006, 0.015), 0.0008, 0.0007, 0xffebca, 12);
+      // Tapered digits with continuous joints and a recessed nail bed.
+      function digit(points, tone) {
+        const path = points.map((p) => new V(...p));
+        let ref = new V(0, 1, 0);
+        const rows = path.map((p, i) => {
+          const tangent = path[Math.min(i + 1, path.length - 1)]
+            .clone()
+            .sub(path[Math.max(0, i - 1)])
+            .normalize();
+          const right = new V().crossVectors(tangent, ref).normalize();
+          ref = new V().crossVectors(right, tangent).normalize();
+          return [p, right, ref, points[i][3], points[i][3] * 0.88, points[i][4]];
+        });
+        surface(rows, tone, 10, 14);
+      }
+      form([-0.112, -0.093, -0.178], [-0.049, -0.061, -0.284], 0.042, 0.036, skin, 10);
+      digit(
+        [
+          [-0.112, -0.082, -0.196, 0.024],
+          [-0.105, -0.062, -0.218, 0.025],
+          [-0.097, -0.044, -0.236, 0.02],
+          [-0.092, -0.038, -0.251, 0.017, 0.83],
+          [-0.089, -0.033, -0.267, 0.016],
+          [-0.079, -0.029, -0.281, 0.015],
+          [-0.076, -0.031, -0.288, 0.01],
+          [-0.076, -0.032, -0.292, 0.001],
+        ],
+        0x9d684e,
+      );
+      form([-0.096, -0.023, -0.263], [-0.086, -0.018, -0.282], 0.008, 0.003, 0xb77961, 10);
+      for (let j = 0; j < 4; j++) {
+        const z = -0.285 + j * 0.024;
+        digit(
+          [
+            [-0.077, -0.071, z, 0.012],
+            [-0.058, -0.078, z, 0.014],
+            [-0.027, -0.085, z, 0.012],
+            [0.006, -0.082, z, 0.012, 0.82],
+            [0.035, -0.072, z, 0.011],
+            [0.044, -0.052, z, 0.011],
+            [0.046, -0.035, z, 0.009],
+            [0.046, -0.03, z, 0.001],
+          ],
+          skin,
+        );
+      }
+      return b.build();
+    }
+    const a = 0x323836,
+      pad = 0x555442,
+      bone = 0x46483c;
+    form([-0.262, -0.245, 0.17], [-0.092, -0.093, -0.172], 0.082, 0.074, 0x3c4943, 11, 1, 0.112);
     form([-0.147, -0.147, -0.083], [-0.083, -0.083, -0.176], 0.065, 0.063, 0x26312f, 12, 0.96, 0.08);
     form([-0.128, -0.127, -0.11], [-0.109, -0.109, -0.139], 0.068, 0.065, 0x545143, 12, 1, 0.061);
     form([-0.111, -0.111, -0.14], [-0.084, -0.084, -0.177], 0.064, 0.061, 0x17201f, 12, 0.94, 0.048);
@@ -890,30 +1103,6 @@ void main(){
       form([-0.004, -0.057, z], [0.053, -0.032, z], 0.016, 0.016, a, 12);
       form([0.047, -0.047, z], [0.053, 0.007 - j * 0.004, z], 0.014, 0.015, pad, 12);
       form([-0.08, -0.044, z + 0.009], [-0.059, -0.063, z - 0.003], 0.017, 0.015, pad, 12);
-    }
-    if (survivor) {
-      form([-0.261, -0.247, 0.173], [-0.156, -0.15, -0.044], 0.087, 0.082, 0x51513b, 11, 0.96, 0.108);
-      form([-0.18, -0.171, 0.013], [-0.153, -0.144, -0.046], 0.092, 0.084, 0x696342, 11, 1, 0.074);
-      form([-0.149, -0.146, -0.07], [-0.13, -0.128, -0.105], 0.081, 0.078, 0x332b24, 12);
-      const watchStart = b.p.length;
-      // Round brushed case, dark dial and pale markings on the left wrist.
-      form([-0.151, -0.083, -0.117], [-0.151, -0.067, -0.117], 0.039, 0.038, 0x887e68, 12);
-      form([-0.151, -0.07, -0.117], [-0.151, -0.063, -0.117], 0.033, 0.032, 0x171e21, 12);
-      for (let j = 0; j < 12; j++) {
-        const x = -0.151 + 0.026 * cos((j * PI) / 6),
-          z = -0.117 + 0.026 * sin((j * PI) / 6);
-        form([x, -0.066, z], [x, -0.062, z], 0.0017, 0.0017, 0xf4d68c, 11);
-      }
-      form([-0.15, -0.062, -0.117], [-0.141, -0.062, -0.135], 0.0017, 0.0017, 0xffebc1, 11);
-      form([-0.15, -0.062, -0.117], [-0.163, -0.062, -0.122], 0.002, 0.002, 0xffebc1, 11);
-      for (let i = watchStart; i < b.p.length; i += 3) {
-        const y = b.p[i + 1] + 0.063,
-          z = b.p[i + 2] + 0.117;
-        b.p[i] += 0.034;
-        b.p[i + 1] = -0.042 + 0.68 * y - 0.733 * z;
-        b.p[i + 2] = -0.083 + 0.733 * y + 0.68 * z;
-      }
-      return b.build();
     }
     const tag = new Batch();
     tag.model('badge', -0.138, -0.091, -0.137, 0.91, 0.366, 0xef6b26);

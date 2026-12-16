@@ -1,6 +1,6 @@
 import {prepare,nearby,search,flank} from './encounters.js?day=21';
 import { weather } from './storm.js?day=21';
-import { special } from './skills.js?day=19';
+import { special } from './skills.js?day=26';
 // Local metres. The origin is Hùng Vương × Lê Lợi. Looking south, +X is to the right.
 // Geometry from © OpenStreetMap contributors, ODbL 1.0. See credits.txt.
 import { Campaign, fresh } from '../1997/campaign.js?morning=1';

@@ -1,3 +1,4 @@
+import { infectedPreview } from './special-preview.js?day=26';
 import { lens } from './lens.js?day=23';
 import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
@@ -5,8 +6,8 @@ import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.j
 import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=21';
 import { soundtrack, direction } from './score.js?day=7';
-import { Crossing, views } from './route.js?day=21';
-import { gameView, loadArt } from './view.js?day=25';
+import { Crossing, views } from './route.js?day=26';
+import { gameView, loadArt } from './view.js?day=26';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -267,7 +268,7 @@ function instructions(back) {
 function pause() {
   if (!game || game.mode !== 'play') return;
   sound.pause();
-  panel('Tạm dừng', game.explore ? 'Dạo phố  /  ' + game.area : game.target, [
+  panel('Tạm dừng', game.preview ? game.preview.title : game.explore ? 'Dạo phố  /  ' + game.area : game.target, [
     ['Tiếp tục', resume],
     ['Cài đặt', () => options(pause)],
     ['Cách chơi', () => instructions(pause)],
@@ -357,7 +358,7 @@ function showModel(bike) {
   $('places').lastChild.textContent = bike ? 'Zombie' : 'Xe máy';
 }
 function places() {
-  if (game.portrait || game.displayProp) {
+  if (game.portrait || game.displayProp || game.preview) {
     start(false, true);
     return;
   }
@@ -468,7 +469,13 @@ async function start(explore, shortRoute = true, hotelStart = false, compare = f
     game.portrait = compare && heroLink && !propLink;
     $('gait').hidden = !game.portrait;
     $('gait').textContent = 'Đi bộ';
-    if (game.displayProp) {
+    if (compare && infectedLink && !game.displayProp && !game.portrait) {
+      game.preview = infectedPreview(game, art);
+      $('gait').hidden = false;
+      $('gait').textContent = 'Cận cảnh';
+      $('compare').textContent = 'Mẫu tiếp';
+      $('places').lastChild.textContent = 'Sinh tồn';
+    } else if (game.displayProp) {
       Object.assign(game.player, { x: 0, z: 84, yaw: 0 });
       game.pitch = -0.1;
       game.turn = 1.05;
@@ -529,12 +536,20 @@ async function start(explore, shortRoute = true, hotelStart = false, compare = f
 const hotelLink = new URLSearchParams(location.search).has('morin');
 const propLink = new URLSearchParams(location.search).has('prop');
 const heroLink = new URLSearchParams(location.search).has('hero');
-const sampleLink = propLink || heroLink || new URLSearchParams(location.search).has('mau');
+const infectedLink = new URLSearchParams(location.search).has('infected');
+const sampleLink = infectedLink || propLink || heroLink || new URLSearchParams(location.search).has('mau');
 $('gait').onclick = () => {
+  if (game.preview) {
+    game.preview.close = !game.preview.close;
+    game.preview.camera();
+    $('gait').textContent = game.preview.close ? 'Toàn thân' : 'Cận cảnh';
+    return;
+  }
   game.gait = ((game.gait || 0) + 1) % 3;
   $('gait').textContent = ['Đi bộ', 'Chạy', 'Đứng yên'][game.gait];
 };
 $('compare').onclick = () => {
+  if (game.preview) return game.preview.next();
   if (game.displayProp) {
     game.inHand = !game.inHand;
     $('compare').textContent = game.inHand ? 'Xoay 360°' : 'Xem trên tay';
@@ -556,6 +571,9 @@ if (propLink) {
 } else if (heroLink) {
   $('start').firstChild.textContent = 'Xem nhân vật ';
   document.querySelector('.chapter').lastChild.textContent = 'Người sống sót • Vuốt ngang để xoay';
+} else if (infectedLink) {
+  $('start').firstChild.textContent = 'Xem zombie ';
+  document.querySelector('.chapter').lastChild.textContent = '6 zombie đặc biệt • Vuốt ngang để xoay';
 } else if (sampleLink) {
   $('start').firstChild.textContent = 'So sánh ';
   document.querySelector('.chapter').lastChild.textContent = 'Zombie Tripo • So sánh với mẫu áo xanh';
@@ -646,7 +664,7 @@ function drag(viewX, viewY) {
     game.tilt = limit(game.tilt + viewY * factor * 1.8, -1.48, 1.48);
     return;
   }
-  if (game.portrait) {
+  if (game.portrait || game.preview) {
     game.turn += viewX * factor * 2.8;
     return;
   }
@@ -758,15 +776,17 @@ function hud(now) {
     game.compare
       ? renderer.software
         ? 'Cần WebGL'
-        : game.displayProp
-          ? art.displayFile && art.displayMap
-            ? 'AFTERZERO'
-            : 'Thiếu mẫu 3D'
-          : game.portrait
-            ? 'Người sống sót'
-            : game.original
-              ? 'Bản cũ'
-              : 'Bản mới'
+        : game.preview
+          ? game.preview.title
+          : game.displayProp
+            ? art.displayFile && art.displayMap
+              ? 'AFTERZERO'
+              : 'Thiếu mẫu 3D'
+            : game.portrait
+              ? 'Người sống sót'
+              : game.original
+                ? 'Bản cũ'
+                : 'Bản mới'
       : game.area || 'Cầu Trường Tiền',
   );
   $('tip').hidden = now > tipEnd;
@@ -940,7 +960,8 @@ function loop(now) {
     ((buttons.has('ArrowRight') ? 1 : 0) - (buttons.has('ArrowLeft') ? 1 : 0)) * budget * 2.3;
   while (budget > 0 && game.mode === 'play') {
     const dt = Math.min(budget, 1 / 60);
-    if (game.portrait) game.time += dt;
+    if (game.preview) game.preview.tick(dt);
+    else if (game.portrait) game.time += dt;
     else if (!game.compare) game.update(dt, input);
 
     budget -= dt;

@@ -2,13 +2,13 @@ import { movement } from './motion.js?day=23';
 import { leafDrift } from './leaves.js?day=23';
 import {searchView} from './search-view.js?day=21';
 import { shower } from './rain.js?day=20';
-import { districtFiles, district } from './district.js?day=24';
-import { streetProps } from './route.js?day=21';
+import { districtFiles, district } from './district.js?day=26';
+import { streetProps } from './route.js?day=26';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=21';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=18';
+import { createCast } from '../1997/cast.js?day=26';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -230,8 +230,8 @@ export function gameView(renderer, assets, level, compact = false) {
     true,
     dress,
     prop,
-    (model,enemy,game,i) => {
-      art?.actor(model,enemy,game,i);
+    (model, enemy, game, i) => {
+      if (art?.actor(model, enemy, game, i)) return true;
       if (!enemy.hp || !enemy.move) return;
       const t=enemy.move.t;
       if(t<0) model.root.scale.y*=enemy.type==="grab"?0.73:0.91;

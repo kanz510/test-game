@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import * as T from '../three.js';
 import { district, districtFiles, unpack } from './district.js';
 import { Crossing, streetProps } from './route.js';
+import { specialIds, clipCount, specialMotion } from './special-motion.js';
+import { infectedPreview } from './special-preview.js';
 
 const assets = {};
 for (const [key, file] of Object.entries(districtFiles)) {
@@ -12,7 +14,7 @@ for (const [key, file] of Object.entries(districtFiles)) {
     ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)
     : new T.Texture();
 }
-test('All 33 models have indexed geometry and all zombie poses are distinct', () => {
+test('All 39 models have indexed geometry and all zombie poses are distinct', () => {
   const seen = new Set();
   for (const data of Object.values(assets))
     if (data instanceof ArrayBuffer) {
@@ -22,11 +24,12 @@ test('All 33 models have indexed geometry and all zombie poses are distinct', ()
         g.computeBoundingBox();
         assert.ok(g.boundingBox.max.y > 0);
         assert.ok(g.attributes.uv.array.every(Number.isFinite));
-        if (id <= 4) {
+        if (id <= 4 || id >= 34) {
+          const count = id <= 4 ? 11 : clipCount[id - 34];
           assert.ok(g.attributes.joint.array.every((j) => j < 23));
           const poses = g.userData.clips;
           const unique = new Set();
-          for (let c = 0; c < 11; c++) {
+          for (let c = 0; c < count; c++) {
             const start = c * 16 * 276;
             unique.add(poses.slice(start, start + 16 * 276).join());
             assert.notDeepEqual(
@@ -34,13 +37,13 @@ test('All 33 models have indexed geometry and all zombie poses are distinct', ()
               poses.slice(start + 7 * 276, start + 8 * 276),
             );
           }
-          assert.equal(unique.size, 11);
+          assert.equal(unique.size, count);
         }
       }
     }
   assert.deepEqual(
     [...seen].sort((a, b) => a - b),
-    Array.from({ length: 33 }, (_, i) => i + 1),
+    Array.from({ length: 39 }, (_, i) => i + 1),
   );
 });
 test('Missing or malformed scenery leaves other packs available', () => {
@@ -84,4 +87,132 @@ test('Fallen actors meet the floor for each model and animation', () => {
     }
     assert.ok(Math.abs(min) < 0.002);
   }
+});
+
+function slot() {
+  return { root: new T.Group(), skin: new T.Mesh(), hit: 0, down: 0 };
+}
+function enemy(type) {
+  return { type, x: 0, z: 3, phase: 1.8, id: 1, speed: 2, awake: true, hp: 1, yaw: 0 };
+}
+test('Specials use their own geometry and atlas, even as render slots change owners', () => {
+  const art = district(assets);
+  const game = { time: 0, level: {}, player: { x: 0, z: 0 } };
+  const e = slot();
+  const geometries = new Set();
+  for (const [type, id] of Object.entries(specialIds)) {
+    const a = enemy(type);
+    assert.equal(art.actor(e, a, game, 0), true);
+    const g = e.skin.geometry;
+    assert.equal(e.skin.material.uniforms.sheet.value, assets.specialAtlas);
+    assert.equal(e.skin.material.uniforms.profile.value.z, id - 33);
+    assert.ok(g.userData.clips.length === clipCount[id - 34] * 16 * 276);
+    assert.ok(e.skin.material.uniforms.pose.value.every(Number.isFinite));
+    geometries.add(g);
+    const w = enemy('walker');
+    art.actor(e, w, game, 1);
+    assert.equal(e.skin.material.uniforms.profile.value.z, 0);
+    assert.equal(e.skin.material.uniforms.sheet.value, assets.infectedAtlas);
+    art.actor(e, a, game, 0);
+    assert.equal(e.skin.geometry, g);
+  }
+  assert.equal(geometries.size, 6);
+});
+test('Animation follows real windup, dash, release, recovery and death without changing the simulation', () => {
+  for (const [type, id] of Object.entries(specialIds)) {
+    const g = new Crossing(
+      false,
+      () => {},
+      () => 0.5,
+      true,
+    );
+    const a = g.spawn({ x: g.player.x, z: g.player.z - (type === 'crawl' ? 3 : 4) }, type);
+    a.skill = 0;
+    a.tried = true;
+    g.enemies = [a];
+    const clips = new Set();
+    for (let i = 0; i < 180; i++) {
+      g.time += 1 / 60;
+      g.elapsed += 1 / 60;
+      g.infected(a, 1 / 60);
+      const [clip, phase] = specialMotion(a, g.time, 0, 3);
+      assert.ok(phase >= 0 && phase <= 1);
+      clips.add(clip);
+    }
+    for (let n = 11; n < clipCount[id - 34]; n++) assert.ok(clips.has(n), type + ' skipped clip ' + n);
+    a.hp = 0;
+    assert.deepEqual(specialMotion(a, g.time, 1.6, 2), [9 + (a.id % 2), 1]);
+  }
+});
+test('Crawler stays low, including idle, flinch, lunge and collapse', () => {
+  const art = district(assets);
+  const game = { time: 0, level: { hotel: true }, player: { x: 0, z: 0 } };
+  const e = slot(),
+    a = enemy('crawl');
+  for (const state of [
+    { lurking: true },
+    { lurking: false, stun: 0.4 },
+    { stun: 0, hit: 0.1 },
+    { hit: 0, swipe: 0.6 },
+    { move: { t: 0.18, travel: 0.35, delay: 0.48 } },
+    { hp: 0 },
+  ]) {
+    Object.assign(a, state);
+    game.time += 1;
+    e.down = a.hp ? 0 : 1.4;
+    assert.equal(art.actor(e, a, game, 0), true);
+    const { position, joint, weight } = e.skin.geometry.attributes;
+    const m = e.skin.material.uniforms.pose.value;
+    let floor = Infinity,
+      top = -Infinity;
+    for (let i = 0; i < position.count; i++) {
+      let y = 0;
+      for (let j = 0; j < 4; j++) {
+        const k = joint.array[4 * i + j] * 12 + 4;
+        y +=
+          (weight.array[4 * i + j] / 255) *
+          (position.getX(i) * m[k] + position.getY(i) * m[k + 1] + position.getZ(i) * m[k + 2] + m[k + 3]);
+      }
+      floor = Math.min(floor, y);
+      top = Math.max(top, y);
+    }
+    assert.ok(
+      Math.abs(floor) < 0.02 && top < 0.9 && (a.hp ? top > 0.69 : top < 0.46),
+      [floor, top].join(' '),
+    );
+  }
+});
+test('A broken special model or missing atlas leaves the old actors and the rest of the pack available', () => {
+  const game = { time: 0, level: {}, player: { x: 0, z: 0 } };
+  const art = district({ ...assets, infected35: new ArrayBuffer(10) });
+  const e = slot();
+  assert.equal(art.actor(e, enemy('grab'), game, 0), undefined);
+  assert.equal(e.skin.material.uniforms.sheet.value, assets.infectedAtlas);
+  assert.ok(art.actor(e, enemy('crawl'), game, 0));
+  assert.equal(district({ ...assets, specialAtlas: null }).actor(slot(), enemy('crawl'), game, 0), undefined);
+  art.detail(0);
+  assert.equal(art.actor(slot(), enemy('brute'), game, 5), undefined);
+  assert.equal(art.actor(slot(), { ...enemy('brute'), z: 16 }, game, 0), undefined);
+});
+test('The opt-in preview cycles six actors without entering combat', () => {
+  const game = new Crossing(true, () => {});
+  const gallery = infectedPreview(game, assets);
+  const types = new Set();
+  for (let i = 0; i < 6; i++) {
+    const a = game.enemies[0];
+    types.add(a.type);
+    const seen = new Set();
+    for (let t = 0; t < 500; t++) {
+      gallery.tick(1 / 60);
+      if (a.move) seen.add(a.move.t < 0 ? 'prep' : 'move');
+      if (a.follow) seen.add('follow');
+    }
+    assert.ok(seen.has('prep') && seen.has('follow'));
+    assert.equal(game.enemies.length, 1);
+    gallery.next();
+  }
+  assert.equal(types.size, 6);
+  assert.equal(game.player.hp, 100);
+  assert.equal(game.pools.length, 0);
+  assert.equal(game.enemies[0].type, 'runner');
 });

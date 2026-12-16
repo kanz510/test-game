@@ -1,5 +1,6 @@
 """Repack the 33 GLBs with NumPy, SciPy and Pillow.
 Run python pack-district.py /path/to/afterzero/asset-inbox (asset-inbox branch).
+Append --specials to repack just the six special infected from asset-inbox.
 The input manifest and original GLBs stay outside the game deployment.
 """
 from pathlib import Path
@@ -31,12 +32,13 @@ out=Path(__file__).resolve().parent
 root=Path(sys.argv[1])
 manifest=json.loads((root/'manifest.json').read_text(encoding='utf-8-sig'))
 inputs={a['order']:root/a['category']/a['id']/'model.glb' for a in manifest['assets'] if a['order']}
-def motion(g):
+common='Idle Walk Run Attack_01 Attack_02 Hit_Front Hit_Left Hit_Right Stagger Death_01 Death_02'.split()
+def motion(g,names):
  skin=g.j['skins'][0]; joints=skin['joints']; inverse=g.acc(skin['inverseBindMatrices']).reshape(-1,4,4).transpose(0,2,1)
  assert len(joints)==23
  parents={c:k for k,n in enumerate(g.nodes) for c in n.get('children',[])}
  clips=[]
- for name in 'Idle Walk Run Attack_01 Attack_02 Hit_Front Hit_Left Hit_Right Stagger Death_01 Death_02'.split():
+ for name in names:
   clip=next(c for c in g.j['animations'] if c['name']==name)
   tracks={}
   for c in clip['channels']:
@@ -49,12 +51,12 @@ def motion(g):
   mat=np.stack([world[k] for k in joints],axis=1)@inverse
   clips.append(mat[:,:,:3,:])
  a=np.array(clips);assert np.isfinite(a).all() and abs(a).max()<7.99
- return np.round(a*4096).astype('<i2').tobytes()
+ return a
 def pack(ids,filename):
  global tile
  data=bytearray()
  for i in ids:
-  g=GLB(i); mats=[]
+  g=GLB(i); mats=[]; animated=i<5 or i>=34
   for m in g.j['materials']:
    p=m['pbrMetallicRoughness'];t=p.get('baseColorTexture');factor=p.get('baseColorFactor',[1]*4)
    if t:
@@ -64,20 +66,35 @@ def pack(ids,filename):
   rows=[];indices=[];start=0
   for pos,n,a,ix,material in g.meshes():
    uv=(np.clip(a.get('TEXCOORD_0',np.zeros((len(pos),2))),0,1)*(size-3)+1.5+mats[material])/atlas.size
-   rows.append(np.column_stack([pos,n,uv]+([a['JOINTS_0'],a['WEIGHTS_0']] if i<5 else [])));indices.append(ix.astype(int)+start);start+=len(pos)
+   rows.append(np.column_stack([pos,n,uv]+([a['JOINTS_0'],a['WEIGHTS_0']] if animated else [])));indices.append(ix.astype(int)+start);start+=len(pos)
   a=np.vstack(rows);ix=np.concatenate(indices);p=a[:,:3]
-  if i>=5:
+  if not animated:
    p[:,[0,2]]-=(p.min(0)+p.max(0))[[0,2]]/2;p[:,1]-=p[:,1].min()
   assert abs(p).max()<15.99 and len(p)<65536 and ix.max()<len(p)
   data.extend(struct.pack('<III',i,len(p),len(ix)))
   for arr in (np.round(p*2048).astype('<i2'),np.round(a[:,6:8]*65535).astype('<u2'),np.round(a[:,3:6]*127).astype('i1')):
    data.extend(arr.tobytes())
   if len(data)%2:data.append(0)
-  if i<5:
-   data.extend(a[:,8:12].astype('u1').tobytes());data.extend(np.round(a[:,12:]*255).astype('u1').tobytes());data.extend(motion(g))
+  if animated:
+   data.extend(a[:,8:12].astype('u1').tobytes())
+   weights=np.rint(a[:,12:]*255)
+   if i>=34:
+    weights[np.arange(len(a)),weights.argmax(axis=1)]+=255-weights.sum(1)
+    a[:,12:]=weights/255
+    clips=bake(i,g,motion(g,common+extra[i]),a)
+   else:clips=motion(g,common)
+   data.extend(weights.astype('u1').tobytes())
+   data.extend(np.rint(clips*4096).astype('<i2').tobytes())
   data.extend(ix.astype('<u2').tobytes())
   while len(data)%4:data.append(0)
  (out/(filename+'.bin')).write_bytes(data)
+if '--specials' in sys.argv:
+ from special_poses import bake,extra
+ atlas=Image.new('RGBA',(2048,1536));tile=0;size=512;cols=4
+ for i in extra:pack([i],'infected26-'+str(i))
+ assert tile==12
+ atlas.convert('RGB').save(out/'infected26.webp',quality=87,method=6)
+ sys.exit(0)
 atlas=Image.new('RGBA',(2048,1024));tile=0;size=512;cols=4
 for i in range(1,5):pack([i],'infected18-'+str(i))
 atlas.convert('RGB').save(out/'infected18.jpg',quality=90,optimize=True)

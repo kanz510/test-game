@@ -1,3 +1,5 @@
+import { surface, skinProfile } from './special-surface.js?day=26';
+import { specialIds, clipCount, specialMotion, poseBlender } from './special-motion.js?day=26';
 import { patinaMap, weathering } from './patina.js?day=24';
 import * as T from '../three.js';
 
@@ -8,6 +10,8 @@ export const districtFiles = {
   objects18: 'objects18.bin',
   districtAtlas: 'district18.webp',
   infectedAtlas: 'infected18.jpg',
+  specialAtlas: 'infected26.webp',
+  ...Object.fromEntries(Object.values(specialIds).map((i) => ['infected' + i, 'infected26-' + i + '.bin'])),
   ...Object.fromEntries([1, 2, 3, 4].map((i) => ['infected' + i, 'infected18-' + i + '.bin'])),
 };
 // Minimum skinned vertex height in mm at each sample of the two fall clips.
@@ -43,7 +47,8 @@ export function unpack(bytes) {
   }
   while (at < bytes.byteLength) {
     const [id, n, count] = read(Uint32Array, 3);
-    if (!id || id > 33 || !n || n > 65535 || !count || count % 3 || out.has(id)) throw Error('Invalid model');
+    if (!id || id > 33 + clipCount.length || !n || n > 65535 || !count || count % 3 || out.has(id))
+      throw Error('Invalid model');
     const g = new T.BufferGeometry();
     g.setAttribute(
       'position',
@@ -55,10 +60,11 @@ export function unpack(bytes) {
     g.setAttribute('uv', new T.BufferAttribute(read(Uint16Array, n * 2), 2, true));
     g.setAttribute('normal', new T.BufferAttribute(read(Int8Array, n * 3), 3, true));
     at += at % 2;
-    if (id <= 4) {
+    if (id <= 4 || id >= 34) {
       g.setAttribute('joint', new T.BufferAttribute(read(Uint8Array, n * 4), 4));
       g.setAttribute('weight', new T.BufferAttribute(read(Uint8Array, n * 4), 4, true));
-      g.userData.clips = read(Int16Array, 11 * frames * stride);
+      if (g.attributes.joint.array.some((j) => j >= 23)) throw Error('Invalid joint');
+      g.userData.clips = read(Int16Array, (id <= 4 ? 11 : clipCount[id - 34]) * frames * stride);
       g.boundingSphere = new T.Sphere(new T.Vector3(0, 0.8, 0), 2.4);
     }
     const ix = read(Uint16Array, count);
@@ -123,6 +129,9 @@ function material(map, animated = false, wear = -1) {
     uniforms: {
       sheet: { value: map },
       ...(aged ? { patina: { value: patinaMap() }, vehicle: { value: wear } } : {}),
+      ...(animated
+        ? { patina: { value: patinaMap() }, profile: { value: new T.Vector4() }, dark: { value: 0 } }
+        : {}),
       hurt: { value: 0 },
       indoor: { value: 0 },
       pose: { value: animated ? new Float32Array(stride) : null },
@@ -133,6 +142,7 @@ function material(map, animated = false, wear = -1) {
  ${
    animated
      ? `
+ varying vec3 bind,viewRay;
  attribute vec4 joint,weight;
  uniform vec4 pose[69];
  void bone(float id,float w,inout vec3 p,inout vec3 n){
@@ -154,12 +164,14 @@ function material(map, animated = false, wear = -1) {
  ${aged ? 'localPos=p;world=(modelMatrix*vec4(p,1.)).xyz;' : ''}
  st=uv;N=normalize(mat3(modelMatrix)*n);
  vec4 v=modelViewMatrix*vec4(p,1.);
+ ${animated ? 'bind=position;viewRay=v.xyz;' : ''}
  depth=-v.z;gl_Position=projectionMatrix*v;
  }`,
     fragmentShader: `
  varying vec2 st; varying vec3 N; varying float depth;
  uniform sampler2D sheet;uniform float hurt,indoor;
  ${aged ? weathering + grime : ''}
+ ${animated ? surface : ''}
  void main(){
  vec4 paint=texture2D(sheet,st);
  if(paint.a<.41)discard;
@@ -167,6 +179,15 @@ function material(map, animated = false, wear = -1) {
  float sun=max(0.,dot(n,normalize(vec3(-.823,1.,.464))));
  vec3 light=mix(vec3(.56,.62,.66)+.14*n.y+sun*vec3(.28,.265,.24),vec3(.92,.83,.72)*(.98+.15*n.y+.12*sun),indoor);
  ${aged ? 'if(depth<45.)paint.rgb=ageProp(paint.rgb,n);' : ''}
+ ${
+   animated
+     ? `
+ if(profile.z>0.)paint.rgb=infectedSurface(paint.rgb,n,sun);
+ float cone=smoothstep(.90,.993,-normalize(viewRay).z);
+ light*=1.-indoor*dark*(.79-.73*cone);
+ `
+     : ''
+ }
  vec3 color=paint.rgb*light+vec3(.34,.05,.015)*hurt;
  gl_FragColor=vec4(mix(color,vec3(.49,.55,.56),1.-exp(-max(0.,depth-6.)*.017)),1.);
  }`,
@@ -182,8 +203,8 @@ export function district(assets) {
       /* Each missing pack falls back independently. */
     }
   }
-  const { districtAtlas, infectedAtlas } = assets;
-  for (const map of [districtAtlas, infectedAtlas])
+  const { districtAtlas, infectedAtlas, specialAtlas } = assets;
+  for (const map of [districtAtlas, infectedAtlas, specialAtlas])
     if (map) {
       map.flipY = false;
       map.needsUpdate = true;
@@ -218,50 +239,54 @@ export function district(assets) {
     limit = [5, 8, 10][q];
     reach = [13, 20, 25][q];
   }
+  const blend = poseBlender();
   function actor(e, a, game, index) {
+    const dist = Math.hypot(a.x - game.player.x, a.z - game.player.z);
+    if (game.original || index >= limit || dist > reach) return;
+    const special = specialAtlas && models.get(specialIds[a.type]);
+    if (!special && (a.type === 'crawl' || !infectedAtlas)) return;
     const id = e.elite ? 3 : game.level.hotel && a.id % 2 === 0 ? 4 : 1 + (a.id % 4);
-    const g = models.get(id);
-    if (
-      !infectedAtlas ||
-      !g ||
-      a.type === 'crawl' ||
-      game.original ||
-      index >= limit ||
-      Math.hypot(a.x - game.player.x, a.z - game.player.z) > reach
-    )
-      return;
-    const mat = (e.districtMaterial ??= material(infectedAtlas, true));
+    const g = special || models.get(id);
+    if (!g) return;
+    const atlas = special ? specialAtlas : infectedAtlas;
+    const mat = (e.districtMaterial ??= material(atlas, true));
     e.skin.material = mat;
     e.skin.geometry = g;
     e.root.rotation.set(0, -a.yaw, 0);
     e.root.position.y = 0;
-    // Match character proportions to the game-space head and feet.
-    e.root.scale.y *= 1.78 / [1.74, 1.61, 1.81, 1.73][id - 1];
     const u = mat.uniforms;
+    u.sheet.value = atlas;
+    skinProfile(u, a, game, special && specialIds[a.type]);
     u.indoor.value = game.level.hotel && a.z > 0 ? 1 : 0;
     u.hurt.value = a.hp ? e.hit : 0;
     let clip = 1,
       time = a.phase / (Math.PI * 2);
-    if (!a.hp) {
-      clip = 9 + (a.id % 2);
-      time = e.down / 1.23;
-    } else if (a.stun > 0) {
-      clip = 8;
-      time = 1 - a.stun / 1.3;
-    } else if (a.hit > 0) {
-      clip = Math.abs(a.twist) > 0.23 ? (a.twist > 0 ? 6 : 7) : 5;
-      time = 1 - a.hit / 0.18;
-    } else if (a.swipe > 0) {
-      clip = 3 + (a.id % 2);
-      time = 1 - a.swipe;
-    } else if (!a.awake || Math.hypot(a.x - game.player.x, a.z - game.player.z) < 1.28) {
-      clip = 0;
-      time = (game.time + a.id) / 3;
-    } else if (a.speed > 2.5 || a.rush > 0) clip = 2;
+    if (special) {
+      // Model heights and ground offsets are baked into the special clips.
+      [clip, time] = specialMotion(a, game.time, e.down, dist);
+    } else {
+      e.root.scale.y *= 1.78 / [1.74, 1.61, 1.81, 1.73][id - 1];
+      if (!a.hp) {
+        clip = 9 + (a.id % 2);
+        time = e.down / 1.23;
+      } else if (a.stun > 0) {
+        clip = 8;
+        time = 1 - a.stun / 1.3;
+      } else if (a.hit > 0) {
+        clip = Math.abs(a.twist) > 0.23 ? (a.twist > 0 ? 6 : 7) : 5;
+        time = 1 - a.hit / 0.18;
+      } else if (a.swipe > 0) {
+        clip = 3 + (a.id % 2);
+        time = 1 - a.swipe;
+      } else if (!a.awake || dist < 1.28) {
+        clip = 0;
+        time = (game.time + a.id) / 3;
+      } else if (a.speed > 2.5 || a.rush > 0) clip = 2;
+    }
     const t = (clip < 3 ? time - Math.floor(time) : Math.min(1, Math.max(0, time))) * (frames - 1);
     const frame = Math.min(frames - 2, Math.floor(t)),
       f = t - frame;
-    if (clip >= 9) {
+    if (!special && clip >= 9) {
       const y = floorOffset[id - 1],
         k = (clip - 9) * frames + frame;
       e.root.position.y = (-e.root.scale.y * ((1 - f) * y[k] + f * y[k + 1])) / 1000;
@@ -270,6 +295,16 @@ export function district(assets) {
       dst = u.pose.value,
       base = (clip * frames + frame) * stride;
     for (let k = 0; k < stride; k++) dst[k] = (src[base + k] * (1 - f) + src[base + k + stride] * f) / 4096;
+    if (special) {
+      blend(a, clip, game.time, dst);
+      return true;
+    }
   }
-  return { item, place, actor, detail, has: (id) => !!districtAtlas && models.has(id) };
+  return {
+    item,
+    place,
+    actor,
+    detail,
+    has: (id) => !!(id >= 34 ? specialAtlas : id <= 4 ? infectedAtlas : districtAtlas) && models.has(id),
+  };
 }

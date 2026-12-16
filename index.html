@@ -71,9 +71,14 @@
       }
     };
     window.commercialBreak = function () {
+      var finishAudio = window.beginHotelRewardAudio && window.beginHotelRewardAudio();
       setTimeout(function () {
-        if (window.myGameInstance) {
-          window.myGameInstance.SendMessage(window._pokiBridge, "commercialBreakCompleted");
+        try {
+          if (window.myGameInstance) {
+            window.myGameInstance.SendMessage(window._pokiBridge, "commercialBreakCompleted");
+          }
+        } finally {
+          if (finishAudio) finishAudio();
         }
       }, 100);
     };
@@ -117,57 +122,130 @@
       window.addEventListener("pageshow", wake);
       window.addEventListener("focus", wake);
     })();
-    // Capture before Unity handles the tap, including when it pauses before the SDK call.
-    window.installHotelRewardAudio = function (audio, makeClip) {
-      var tap = null, sequence = 0;
-      function currentMusic() {
-        var ctx = audio.audioContext, instances = audio.audioInstances;
-        for (var id in instances) {
-          var ch = instances[id], src = ch && ch.source;
-          if (!src || !ch.loop || src.isPausedMockNode || src.isStopped || ch.isPaused()) continue;
-          var buffer = src.buffer, media = src.mediaElement;
-          var duration = buffer ? buffer.duration : media && media.duration;
-          if (!(duration > 5) || !isFinite(duration) || !(ch.gain.gain.value > 0)) continue;
-          var pos = media ? media.currentTime : (ctx.currentTime - src.playbackStartTime) * src.playbackRate.value;
-          return {id:id, ch:ch, src:src, volume:ch.gain.gain.value,
-                  pos:Math.max(0, pos || 0) % duration, time:performance.now()};
+    // Unity pauses the music immediately before either break. It can then unload
+    // the clip and reuse its channel for coins, even before the popup closes.
+    window.installHotelRewardAudio = function (audio) {
+      const ctx = audio.audioContext;
+      let track = null, player = null, timer = 0, breaks = 0;
+      let prefsFile, prefsStamp, prefs = {};
+
+      // The in-memory WebGL save reflects the Music switch even when Unity has
+      // already released its music channel. Read only the two fields we need.
+      function options() {
+        const root = window.myGameInstance?.Module?.__unityIdbfsMount?.contents;
+        if (!root) return prefs;
+        for (const folder of Object.values(root)) {
+          const file = folder?.contents?.PlayerPrefs;
+          if (!file?.contents?.subarray) continue;
+          if (file === prefsFile && file.timestamp === prefsStamp) return prefs;
+          const bytes = file.contents.subarray(0, file.usedBytes);
+          const text = new TextDecoder("latin1").decode(bytes);
+          if (!text.startsWith("UnityPrf")) continue;
+          const hotel = text.match(/\x0ecurrentHotelId.[Hh]otel_\d+/);
+          if (!hotel) continue;
+          prefsFile = file;
+          prefsStamp = file.timestamp;
+          prefs = { hotel: hotel[0].slice(16), muted: text.includes("\x0eIsMusicEnabled\xfe\0\0\0\0") };
+          break;
+        }
+        return prefs;
+      }
+
+      function music(includePaused) {
+        for (const channel of Object.values(audio.audioInstances)) {
+          const src = channel?.source;
+          if (!src || !channel.loop || src.isStopped || src.scheduledStopTime != null) continue;
+          const duration = src.buffer?.duration || src.mediaElement?.duration;
+          if (!(duration > 5 && isFinite(duration))) continue;
+          if (!includePaused && channel.isPaused()) continue;
+          const volume = channel.gain.gain.value;
+          if (volume <= 0) continue;
+          const offset = src.playbackPausedAtPosition ?? src.mediaElement?.currentTime ??
+                         src.estimatePlaybackPosition?.();
+          return { buffer: src.buffer, media: src.mediaElement ? src : null,
+                   position: Math.max(0, offset || 0) % duration, volume,
+                   start: src.loopStart || 0, end: src.loopEnd || duration,
+                   rate: channel.pitch || 1 };
         }
         return null;
       }
-      function remember() {
-        sequence++;
-        tap = currentMusic();
+
+      function stopPlayer() {
+        if (!player) return;
+        const { source, gain } = player;
+        player = null;
+        if (source.mediaElement) source.mediaElement.pause();
+        else source.stop();
+        source.disconnect(gain);
+        gain.disconnect();
       }
-      window.addEventListener(window.PointerEvent ? 'pointerdown' : 'touchstart', remember,
-                              {capture:true, passive:true});
+      function clearTrack() {
+        clearInterval(timer);
+        timer = 0;
+        stopPlayer();
+        track = null;
+      }
+      function playSavedLoop() {
+        const gain = ctx.createGain();
+        const source = track.buffer ? ctx.createBufferSource() : track.media;
+        if (track.buffer) {
+          source.buffer = track.buffer;
+          source.loop = true;
+          source.loopStart = track.start;
+          source.loopEnd = track.end;
+          source.playbackRate.value = track.rate;
+        } else {
+          source.mediaElement.loop = true;
+          source.mediaElement.currentTime = track.position;
+        }
+        gain.gain.value = track.volume;
+        source.connect(gain);
+        gain.connect(ctx.destination);
+        player = { source, gain };
+        if (track.buffer) source.start(0, track.position);
+        else source.mediaElement.play().catch(function () {});
+      }
+
+      function sync() {
+        if (!track) return;
+        const settings = options();
+        if (ctx.state === "closed" || (track.hotel && settings.hotel && settings.hotel !== track.hotel)) {
+          clearTrack();
+          return;
+        }
+        if (breaks || document.hidden || settings.muted) {
+          if (player) player.gain.gain.value = 0;
+          return;
+        }
+        // A newly started hotel soundtrack always takes over.
+        if (music(false)) {
+          clearTrack();
+          return;
+        }
+        if (ctx.state !== "running") return;
+        if (!player) playSavedLoop();
+        else player.gain.gain.value = track.volume;
+      }
+      function onGesture() {
+        if (!player || !player.source.mediaElement || breaks || document.hidden || options().muted) return;
+        const media = player.source.mediaElement;
+        if (media.paused) media.play().catch(function () {});
+      }
+      window.addEventListener("pointerup", onGesture, true);
+      document.addEventListener("visibilitychange", sync);
+      window.addEventListener("pageshow", sync);
       window.beginHotelRewardAudio = function () {
-        var before = tap && performance.now() - tap.time < 2000 ? tap : currentMusic();
-        tap = null;
-        var ticket = ++sequence;
+        if (!track) {
+          const song = music(true);
+          if (!song) return;
+          song.hotel = options().hotel;
+          track = song;
+        }
+        breaks++;
+        if (player) player.gain.gain.value = 0;
         return function () {
-          if (!before) return;
-          function restore() {
-            if (ticket !== sequence || document.hidden) return;
-            var ch = before.ch, src = ch.source, ctx = audio.audioContext;
-            if (audio.audioInstances[before.id] !== ch || !ch.loop || ctx.state === 'closed') return;
-            if (ctx.state !== 'running') ctx.resume().catch(function () {});
-            if (src && src !== before.src && (!src.buffer || src.buffer !== before.src.buffer)) return;
-            if (src && src.isPausedMockNode) {
-              if (!isFinite(src.playbackPausedAtPosition)) src.playbackPausedAtPosition = before.pos;
-              ch.resume();
-            } else if (src && src.mediaElement && ch.isPaused()) {
-              ch.resume();
-            } else if (!src && before.src.buffer && !currentMusic()) {
-              ch.playSoundClip(makeClip(before.src.buffer, false), ctx.currentTime, before.pos);
-            }
-            if (ch.source && ch.gain.gain.value === 0) ch.setVolume(before.volume);
-          }
-          function settled() {
-            setTimeout(restore, 160);
-            setTimeout(restore, 750);
-          }
-          if (document.hidden) document.addEventListener('visibilitychange', settled, {once:true});
-          else settled();
+          if (--breaks || !track) return;
+          if (!timer) timer = setInterval(sync, 250);
         };
       };
     };

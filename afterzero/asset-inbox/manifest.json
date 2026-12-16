@@ -526,8 +526,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "24-first-aid-bag",
+      "order": 24,
+      "category": "props",
+      "path": "afterzero/asset-inbox/props/24-first-aid-bag",
+      "total_tris": 1680,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1346584,
+      "textures": [
+        "prop_BaseColor (1024x1024 JPEG)",
+        "prop_Metallic-prop_Roughness (512x512 PNG)",
+        "prop_Normal (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:52:03",
-  "total_assets": 24
+  "updated_at": "2026-12-16 12:52:59",
+  "total_assets": 25
 }

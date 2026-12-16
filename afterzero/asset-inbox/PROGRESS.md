@@ -1,0 +1,9 @@
+# Afterzero 3D Asset Inbox — Tiến độ sản xuất
+
+Cập nhật lần cuối: 2026-12-16 12:17:15
+Tổng số asset đã hoàn tất trên `asset-inbox`: **2**
+
+| # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
+|---:|---|---|---:|---|---:|---|
+| 0 | `afterzero-fps-arms` | fps-arms | 9,224 | 37 bones / 0 anims | 5.30 MB | `afterzero/asset-inbox/afterzero-fps-arms` |
+| 1 | `01-zombie-office-male` | zombies | 8,082 | 23 bones / 11 anims | 8.19 MB | `afterzero/asset-inbox/zombies/01-zombie-office-male` |

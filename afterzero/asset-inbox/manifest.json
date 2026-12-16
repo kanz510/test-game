@@ -1,0 +1,62 @@
+{
+  "project": "Afterzero",
+  "branch": "asset-inbox",
+  "assets": [
+    {
+      "id": "afterzero-fps-arms",
+      "order": 0,
+      "category": "fps-arms",
+      "path": "afterzero/asset-inbox/afterzero-fps-arms",
+      "total_tris": 9224,
+      "bones_count": 37,
+      "animations": [],
+      "glb_bytes": 5560136,
+      "textures": [
+        "skin_v2_BaseColor (2048x2048 JPEG)",
+        "skin_v2_Normal (2048x2048 PNG)",
+        "skin_v2_Roughness (1024x1024 PNG)",
+        "sleeve_v2_BaseColor (1024x1024 JPEG)",
+        "sleeve_v2_Normal (1024x1024 PNG)",
+        "sleeve_v2_Roughness (512x512 PNG)",
+        "watch_dial (512x512 PNG)"
+      ],
+      "lods": []
+    },
+    {
+      "id": "01-zombie-office-male",
+      "order": 1,
+      "category": "zombies",
+      "path": "afterzero/asset-inbox/zombies/01-zombie-office-male",
+      "total_tris": 8082,
+      "bones_count": 23,
+      "animations": [
+        "Attack_01",
+        "Attack_02",
+        "Death_01",
+        "Death_02",
+        "Hit_Front",
+        "Hit_Left",
+        "Hit_Right",
+        "Idle",
+        "Run",
+        "Stagger",
+        "Walk"
+      ],
+      "glb_bytes": 8584944,
+      "textures": [
+        "outfit_BaseColor (2048x2048 JPEG)",
+        "outfit_Metallic-outfit_Roughness (1024x1024 PNG)",
+        "outfit_Normal (2048x2048 PNG)",
+        "skin_BaseColor (2048x2048 JPEG)",
+        "skin_Normal (2048x2048 PNG)",
+        "skin_Roughness (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
+    }
+  ],
+  "updated_at": "2026-12-16 12:17:15",
+  "total_assets": 2
+}

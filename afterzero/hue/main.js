@@ -5,7 +5,7 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=7';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=12';
-import { gameView, loadArt } from './view.js?day=16';
+import { gameView, loadArt } from './view.js?day=17';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {

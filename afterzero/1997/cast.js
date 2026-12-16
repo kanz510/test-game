@@ -1215,8 +1215,8 @@ void main(){
     const inspecting = cosmetic && game.displayProp && !game.inHand;
     weaponRig.visible = p.hp > 0 && !inspecting;
     if (cosmetic) {
-      cosmetic.position.set(0.01, -0.088 - 0.018 * aim, -0.074);
-      cosmetic.scale.setScalar(0.692);
+      cosmetic.position.set(0.01, -0.079 - 0.012 * aim, -0.074);
+      cosmetic.scale.setScalar(0.692 * 0.9);
       cosmetic.material.uniforms.room.value = game.level.hotel ? 1 : 0;
       cosmetic.material.uniforms.pulse.value = kick;
       part.visible = false;

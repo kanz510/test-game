@@ -30,19 +30,20 @@ def mat(axes,point,scale=.87):
  m=np.eye(4);m[:3,:3]=axes*scale;m[:3,3]=point;return m
 pose={36:world[36]}
 for side,s in [('L',-1),('R',1)]:
- w=np.array([-.145,-.109,-.150] if s<0 else [.105,-.189,.193])
+ w=np.array([-.15,-.105,-.144] if s<0 else [.116,-.165,.191])
  el=np.array([-.235,-.25,.075] if s<0 else [.25,-.36,.385])
  sh=np.array([-.31,-.36,.28] if s<0 else [.30,-.48,.56])
  upper,fore,hand=[name[f'{n}_{side}'] for n in ['UpperArm','Forearm','Hand']]
  # Align each segment, preserving the roll relative to the palm.
  for idx,a,t in [(upper,sh,el),(fore,el,w)]:
   axes=basis([.91,.13,.4] if s<0 else [-0.1,-s,.05],t-a); length=np.linalg.norm(t-a); original=np.linalg.norm(world[fore if idx==upper else hand][:3,3]-world[idx][:3,3]);
-  m=mat(axes,a);m[:3,1]=axes[:,1]*length/original;pose[idx]=m
- pose[hand]=mat(basis([.61,.20,.78],[.78,.21,-.61]) if s<0 else basis([0,-s,0],[-.78,-.07,-.62]),w)
+  m=mat(axes,a,scale=.87*1.15);m[:3,1]=axes[:,1]*length/original;pose[idx]=m
+ pose[hand]=mat(basis([.52,.52,.74],[.82,.23,-.61]) if s<0 else basis([0,-s,0],[-.78,-.07,-.62]),w,scale=.87*1.20)
  def descend(n):
   for k in j['nodes'][n].get('children',[]):
-   m=local(k);key=j['nodes'][k]['name'];seg=int(key.split('_')[1]);a=(.80,.97,.6)[seg-1]
-   if key.startswith('Thumb'): a=(.20,.35,.35)[seg-1]
+   m=local(k);key=j['nodes'][k]['name'];seg=int(key.split('_')[1]);a=(.65,.92,.6)[seg-1]
+   if key.startswith("Thumb"): a=((.06,.21,.18) if s<0 else (.20,.35,.35))[seg-1]
+   if s<0 and key.startswith(("Ring","Pinky")): a*=.87
    if key.startswith('Index') and side=='R': a*=.76
    m[:3,:3]=m[:3,:3]@R.from_rotvec([-a,0,0]).as_matrix()
    pose[k]=pose[n]@m;descend(k)
@@ -79,7 +80,7 @@ for node in j['nodes']:
   uv=(np.clip(uv,0,1)*[w-2,h-2]+[x+1,y+1])/[2048,1024]
   ix=accessor(prim['indices']).ravel()
   parts[side].append((p,normal,uv,ix))
-with open(out/'arms16.bin','wb') as f:
+with open(out/'arms17.bin','wb') as f:
  for group in parts:
   p,n,uv=(np.concatenate([a[i] for a in group]) for i in range(3));ix=np.concatenate([a[3]+sum(len(x[0]) for x in group[:k]) for k,a in enumerate(group)])
   print(len(p),len(ix)//3,p.min(0),p.max(0))

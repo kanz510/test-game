@@ -2,7 +2,7 @@ import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=12';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=16';
+import { createCast } from '../1997/cast.js?day=17';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -39,7 +39,7 @@ export async function loadArt(progress) {
     walkerFile: 'walker10.bin',
     scooter: 'scooter9.jpg',
     scooterFile: 'scooter9.bin',
-    armsFile: 'arms16.bin',
+    armsFile: 'arms17.bin',
     armsMap: 'arms16.jpg',
     armsNormal: 'armsnormal16.jpg',
     grain: 'grain.webp',

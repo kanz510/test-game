@@ -5,7 +5,7 @@ import * as T from '../three.js';
 import { fpsArms } from './fps-arms.js';
 
 test('Anti arms use two valid meshes and follow the existing reload animation', () => {
-  const bytes = readFileSync(new URL('./arms16.bin', import.meta.url));
+  const bytes = readFileSync(new URL('./arms17.bin', import.meta.url));
   const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const parent = new T.Group(),
     atlas = new T.Texture();

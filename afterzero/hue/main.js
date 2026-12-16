@@ -603,10 +603,22 @@ const acts = {
     game.aiming = aiming = !aiming;
   },
 };
-for (const [id, fn] of Object.entries(acts))
-  $(id).onclick = () => {
+// A secondary touch does not reliably synthesize a click on iOS.
+for (const [id, fn] of Object.entries(acts)) {
+  const button = $(id);
+  const activate = () => {
     if (mode === 'play' && !game.explore) fn();
   };
+  button.onpointerdown = (e) => {
+    if (e.button !== 0 || mode !== 'play' || game.explore) return;
+    e.preventDefault();
+    activate();
+  };
+  // Keep keyboard and assistive activation, ignore the click following a press.
+  button.onclick = (e) => {
+    if (e.detail === 0 && !e.pointerType) activate();
+  };
+}
 const keys = { KeyJ: 'jump', KeyE: 'use', KeyH: 'heal', KeyR: 'reload', KeyQ: 'shove', KeyC: 'aim' };
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
@@ -651,6 +663,7 @@ for (const name of ['look', 'joystick', 'fire']) {
     if (name === 'look' && mouse && !game.explore) role = e.button === 2 ? 'look' : 'fire';
     const p = { role, x: e.clientX, y: e.clientY };
     if (role === 'joystick') {
+      if ([...pointers.values()].some((other) => other.role === 'joystick')) return;
       resetStick();
       const b = stick.getBoundingClientRect();
       if (name === role) {
@@ -689,8 +702,9 @@ for (const name of ['look', 'joystick', 'fire']) {
       (e) => {
         const p = pointers.get(e.pointerId);
         if (p?.role === 'joystick') resetStick();
-        if (p?.role === 'fire') $('fire').classList.remove('held');
         pointers.delete(e.pointerId);
+        if (p?.role === 'fire' && ![...pointers.values()].some((other) => other.role === 'fire'))
+          $('fire').classList.remove('held');
       };
 }
 window.addEventListener('contextmenu', (e) => e.preventDefault());

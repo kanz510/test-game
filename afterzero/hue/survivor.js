@@ -1,7 +1,7 @@
 import * as T from '../three.js';
 
 // Leading indices are the lower body. Share the buffers with the portrait and projected silhouette.
-export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
+export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }, prop) {
   if (!heroFile || !heroMap) return null;
   const header = new DataView(heroFile),
     n = header.getUint32(0, true),
@@ -30,10 +30,11 @@ export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
     breath: { value: 0 },
     room: { value: 0 },
     firstPerson: { value: 0 },
+    following: { value: 0 },
   };
   const vertexShader = `
  uniform vec4 motion;
- uniform float breath,room,firstPerson,lift;
+ uniform float breath,room,firstPerson,lift,following;
  varying vec2 tex;
  varying vec3 N,rest;
  vec2 around(vec2 point,vec2 pivot,float angle){
@@ -60,10 +61,10 @@ export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
  p.z+=breath*smoothstep(.99,1.46,position.y);
  float arm=smoothstep(.196,.265,abs(position.x))*smoothstep(.68,.81,position.y)*(1.-smoothstep(1.32,1.49,position.y));
  float elbow=arm*(1.-smoothstep(1.,1.205,position.y));
- p.yz=around(p.yz,vec2(1.138,.02),-elbow*(firstPerson*.95+.25*motion.w));
- p.yz=around(p.yz,vec2(1.425,.025),arm*(.2*motion.w*stride-.15*firstPerson));
+ p.yz=around(p.yz,vec2(1.138,.02),-elbow*(firstPerson*.95+.25*motion.w+.35*following));
+ p.yz=around(p.yz,vec2(1.425,.025),arm*(.2*motion.w*stride-.15*firstPerson-.21*following));
  #ifndef SHADE
- p.z-=firstPerson*.43*smoothstep(.12,1.0,position.y);
+ p.z-=(1.-following)*firstPerson*.43*smoothstep(.12,1.0,position.y);
  #endif
  vec4 w=modelMatrix*vec4(p,1.);
  #ifdef SHADE
@@ -120,11 +121,16 @@ export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
   );
   shadow.frustumCulled = false;
   scene.add(body, shadow);
-  return (game) => {
+  if (prop) {
+    prop.visible = false;
+    scene.add(prop);
+  }
+  return (game, third = false) => {
     const p = game.player,
       show = game.portrait;
-    body.visible = !!show || (!game.explore && game.pitch < -0.56);
-    shadow.visible = !!show || (!game.explore && game.pitch < -0.05);
+    if (prop) prop.visible = third;
+    body.visible = third || !!show || (!game.explore && game.pitch < -0.56);
+    shadow.visible = third || !!show || (!game.explore && game.pitch < -0.05);
     if (!body.visible && !shadow.visible) return;
     const forward = p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw),
       side = p.vx * Math.cos(p.yaw) + p.vz * Math.sin(p.yaw);
@@ -134,12 +140,21 @@ export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
       const fast = game.gait === 2;
       uniforms.motion.value.set(game.time * (fast ? 11 : 7), fast ? 0.38 : 0.22, 0, fast ? 1 : 0.64);
     }
+    uniforms.following.value = third ? 1 : 0;
     uniforms.firstPerson.value = show ? 0 : 1;
     uniforms.room.value = game.level.hotel ? 1 : 0;
     uniforms.breath.value = 0.008 * Math.sin(game.time * 2.45);
     body.position.set(p.x, 0.009, show ? 82 : p.z);
     body.rotation.y = show ? game.turn : Math.PI - p.yaw;
-    body.geometry.setDrawRange(0, show ? g.index.count : lower);
+    if (third && prop) {
+      prop.rotation.set(game.pitch * 0.42, -p.yaw, 0, 'YXZ');
+      prop.scale.setScalar(0.6);
+      prop.position
+        .set(0.24, 1.29 + (game.lift || 0) + 0.016 * p.pace * Math.cos(2 * p.phase), -0.46)
+        .applyAxisAngle(body.up, -p.yaw)
+        .add(body.position);
+    }
+    body.geometry.setDrawRange(0, show || third ? g.index.count : lower);
     shadow.position.copy(body.position);
     shadow.rotation.copy(body.rotation);
   };

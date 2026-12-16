@@ -99,6 +99,7 @@ svg {
 }
 .menu button,
 #homeTools button,
+#right #camera,
 #right #gait,
 #right #compare,
 #right #places {
@@ -179,6 +180,7 @@ svg {
 #right {
   align-items: center;
 }
+#right #camera,
 #right #gait,
 #right #compare,
 #right #places {

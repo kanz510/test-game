@@ -412,8 +412,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "19-wood-dining-chair",
+      "order": 19,
+      "category": "morin",
+      "path": "afterzero/asset-inbox/morin/19-wood-dining-chair",
+      "total_tris": 1848,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 995820,
+      "textures": [
+        "morin_BaseColor (1024x1024 JPEG)",
+        "morin_Metallic-morin_Roughness (512x512 PNG)",
+        "morin_Normal (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:47:46",
-  "total_assets": 18
+  "updated_at": "2026-12-16 12:50:06",
+  "total_assets": 19
 }

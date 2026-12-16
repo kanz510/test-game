@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:28:32
-Tổng số asset đã hoàn tất trên `asset-inbox`: **4**
+Cập nhật lần cuối: 2026-12-16 12:29:43
+Tổng số asset đã hoàn tất trên `asset-inbox`: **5**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -9,3 +9,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **4**
 | 1 | `01-zombie-office-male` | zombies | 8,082 | 23 bones / 11 anims | 8.19 MB | `afterzero/asset-inbox/zombies/01-zombie-office-male` |
 | 2 | `02-zombie-female-sunjacket` | zombies | 8,133 | 23 bones / 11 anims | 8.78 MB | `afterzero/asset-inbox/zombies/02-zombie-female-sunjacket` |
 | 3 | `03-zombie-security-guard` | zombies | 8,081 | 23 bones / 11 anims | 8.35 MB | `afterzero/asset-inbox/zombies/03-zombie-security-guard` |
+| 4 | `04-zombie-morin-staff` | zombies | 8,105 | 23 bones / 11 anims | 8.23 MB | `afterzero/asset-inbox/zombies/04-zombie-morin-staff` |

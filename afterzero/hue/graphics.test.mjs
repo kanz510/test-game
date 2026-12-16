@@ -110,7 +110,7 @@ test('daylight, river, and rain expose and update stormFlash for 3D lightning', 
   assert.equal(scene.children[0].material.uniforms.stormFlash.value, 0.75);
 });
 
-test('Hue 32 entry points load the expected revisions', () => {
+test('Hue 33 entry points load the expected revisions', () => {
   const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   const mainSrc = readFileSync(new URL('./main.js', import.meta.url), 'utf8');
   const viewSrc = readFileSync(new URL('./view.js', import.meta.url), 'utf8');
@@ -124,9 +124,9 @@ test('Hue 32 entry points load the expected revisions', () => {
   const castSrc = readFileSync(new URL('../1997/cast.js', import.meta.url), 'utf8');
 
   assert.match(html, /href="screen\.css\?day=30"/);
-  assert.match(html, /src="main\.js\?day=32"/);
+  assert.match(html, /src="main\.js\?day=33"/);
   assert.match(mainSrc, /from '\.\/special-preview\.js\?day=32'/);
-  assert.match(mainSrc, /from '\.\/view\.js\?day=32'/);
+  assert.match(mainSrc, /from '\.\/view\.js\?day=33'/);
   assert.match(mainSrc, /from '\.\/route\.js\?day=32'/);
   assert.match(mainSrc, /from '\.\/weapons\.js\?day=30'/);
   assert.match(viewSrc, /from '\.\/rain\.js\?day=30'/);
@@ -136,7 +136,7 @@ test('Hue 32 entry points load the expected revisions', () => {
   assert.match(viewSrc, /from '\.\/materials\.js\?day=30'/);
   assert.match(viewSrc, /from '\.\/salon\.js\?day=30'/);
   assert.match(viewSrc, /from '\.\/detail-level\.js\?day=30'/);
-  assert.match(viewSrc, /from '\.\.\/1997\/cast\.js\?day=31'/);
+  assert.match(viewSrc, /from '\.\.\/1997\/cast\.js\?day=33'/);
   assert.match(matSrc, /from '\.\/pbr\.js\?day=30'/);
   assert.match(salonSrc, /from '\.\/pbr\.js\?day=30'/);
   assert.match(distSrc, /special-surface\.js\?day=31/);

@@ -8,7 +8,7 @@ import { soundscape } from '../1997/sound.js?day=21';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=32';
 import { activeWeapon, formatWeaponHud } from './weapons.js?day=30';
-import { gameView, loadArt } from './view.js?day=32';
+import { gameView, loadArt } from './view.js?day=33';
 import { createTouchController, createFramePacer } from './touch-control.js?day=27';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';

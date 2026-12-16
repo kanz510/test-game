@@ -797,7 +797,7 @@ void main(){
     material.uniforms.damage.value = hit * 0.85;
     material.uniforms.mutant.value = e.elite ? 1 : 0;
   }
-  const devices = [{ name: 'VIPER', max: 36, load: 1.29 }];
+  const devices = ['viper', 'ember', 'helix'];
   // Original stylized Sculta exterior props, packed separately from the city assets.
   const propColors = [
     0x333a3b, 0x242929, 0x686761, 0x1c2020, 0x87482b, 0x96613d, 0x6b3823, 0x495339, 0x95815d, 0x836c3d,
@@ -834,19 +834,41 @@ void main(){
     }
     return new T.Mesh(b.build(), handMat);
   }
-  const propMuzzle = [0.56],
-    propMountY = [-0.032],
-    propMountZ = [-0.07];
-  const weaponRig = group(hands),
-    projectors = devices.map((d) => {
-      const key = d.name.toLowerCase(),
-        pivot = group(weaponRig);
-      pivot.add(cosmetic || gameProp(key));
-      pivot.reloadProp = gameProp(key + 'feed');
-      pivot.add(pivot.reloadProp);
-      pivot.visible = false;
-      return pivot;
-    });
+  // Existing Sculta artwork is already packed with the game. Allocate a variant
+  // only when first shown and keep its transforms separate from the hand rig.
+  const weaponRig = group(hands);
+  const projectors = [];
+  let activeProp = null;
+  function showProp(index) {
+    let pivot = projectors[index];
+    if (!pivot) {
+      const key = devices[index];
+      pivot = projectors[index] = group(weaponRig);
+      pivot.name = 'view-' + key;
+      if (index === 0 && cosmetic) pivot.add(cosmetic);
+      else {
+        const art = gameProp(key);
+        pivot.add(art);
+        if (index === 1) {
+          art.scale.set(1.14, 1.04, .95);
+          art.position.set(.005, -.014, -.068);
+        } else if (index === 2) {
+          art.scale.set(.71, .73, .40);
+          art.position.set(.002, -.023, .024);
+        } else {
+          pivot.reloadProp = gameProp(key + 'feed');
+          pivot.add(pivot.reloadProp);
+        }
+      }
+    }
+    if (pivot !== activeProp) {
+      if (activeProp) activeProp.visible = false;
+      activeProp = pivot;
+      pivot.visible = true;
+      handMat.uniforms.art.value = index;
+    }
+    return pivot;
+  }
   // A continuous rounded sleeve, cuff and finger joints in one indexed draw.
   function gloveMesh() {
     const b = new Batch();
@@ -1149,7 +1171,7 @@ void main(){
 
   const turntable = cosmetic ? cosmetic.clone() : null;
   if (turntable) hands.add(turntable);
-  projectors[0].visible = true;
+  showProp(0);
   const pool = Array.from({ length: 24 }, (_, i) => actor(i + 1));
 
   const special = {
@@ -1171,7 +1193,7 @@ void main(){
     const reloadDur = game.loadout ? (slotIdx === 1 ? 2.1 : slotIdx === 2 ? 1.35 : 1.8) : 1.42;
     const kick = p.flash * 10,
       reloading = game.reloadTime,
-      index = 0,
+      index = slotIdx,
       drop = Math.max(0, (p.pushTime || 0) - 0.56) * 1.8;
     const loading = reloading > 0,
       pose = reloadPose(loading ? 1 - reloading / reloadDur : 0);
@@ -1194,22 +1216,24 @@ void main(){
       -0.042 * (1 - aim) + drop * 0.81 + 0.51 * tilt,
       'YXZ',
     );
-    const part = projectors[index].reloadProp,
+    const part = showProp(index).reloadProp,
       fall = loading ? pose.offset : 0;
-    part.visible = !loading || pose.prop;
-    part.position.set(0.057 * fall, propMountY[index] - 0.235 * fall, propMountZ[index] + 0.042 * fall);
-    part.rotation.z = 0.38 * fall;
+    if (part) {
+      part.visible = !loading || pose.prop;
+      part.position.set(.057 * fall, -.032 - .235 * fall, -.07 + .042 * fall);
+      part.rotation.z = .38 * fall;
+    }
     reloadHand.visible = true;
     const travel = loading ? pose.tilt : 0;
     reloadHand.position.set(
-      -0.008 - 0.011 * (slotIdx === 2) + (slotIdx === 1 ? 0.012 : 0) - 0.027 * travel,
-      0.014 - 0.007 * (slotIdx === 2) - (slotIdx === 1 ? 0.01 : 0) - 0.087 * travel - 0.132 * fall,
-      (slotIdx === 2 ? -0.025 : 0) + 0.121 * travel,
+      (slotIdx === 2 ? .016 : slotIdx === 1 ? .021 : -.008) - 0.027 * travel,
+      (slotIdx === 2 ? .029 : slotIdx === 1 ? .022 : .014) - 0.087 * travel - 0.132 * fall,
+      (slotIdx === 2 ? .055 : 0) + 0.121 * travel,
     );
     reloadHand.rotation.z = -0.07 * travel + 0.34 * fall + (slotIdx === 1 ? -0.06 : slotIdx === 2 ? 0.05 : 0);
     if (updateArms) updateArms(reloadHand, game.level.hotel, kick, game.level.dark || 0, game.level.lightning || 0);
 
-    flashSprite.position.set(0, 0.012, -propMuzzle[index] - 0.015);
+    flashSprite.position.set(0, 0.012, index === 1 ? -.67 : index === 2 ? -.21 : -.575);
     flashSprite.visible = kick > 0.19;
     flashSprite.scale.setScalar(kick * (slotIdx === 1 ? 0.92 : slotIdx === 2 ? 0.52 : 0.69));
     flashSprite.material.color.setHex(slotIdx === 1 ? 0xff9a44 : slotIdx === 2 ? 0xffe082 : 0xffb347);
@@ -1220,22 +1244,10 @@ void main(){
     const inspecting = cosmetic && game.displayProp && !game.inHand;
     weaponRig.visible = p.hp > 0 && !inspecting;
     if (cosmetic) {
-      if (slotIdx === 1) {
-        cosmetic.position.set(0.012, -0.088 - 0.01 * aim, -0.068);
-        cosmetic.scale.set(0.74, 0.67, 0.68);
-        cosmetic.rotation.set(-0.025, 0, 0);
-      } else if (slotIdx === 2) {
-        cosmetic.position.set(0.004, -0.072 - 0.008 * aim, -0.056);
-        cosmetic.scale.set(0.49, 0.54, 0.42);
-        cosmetic.rotation.set(0.02, 0, 0);
-      } else {
-        cosmetic.position.set(0.01, -0.079 - 0.012 * aim, -0.074);
-        cosmetic.scale.setScalar(0.692 * 0.9);
-        cosmetic.rotation.set(0, 0, 0);
-      }
+      cosmetic.position.set(.01, -.079 - .012 * aim, -.074);
+      cosmetic.scale.setScalar(.692 * .9);
       cosmetic.material.uniforms.room.value = game.level.hotel ? 1 : 0;
       cosmetic.material.uniforms.pulse.value = kick;
-      part.visible = false;
       turntable.visible = !!inspecting;
       if (inspecting) {
         turntable.rotation.set(game.tilt, game.turn, 0, 'XYZ');

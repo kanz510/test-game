@@ -117,10 +117,69 @@
       window.addEventListener("pageshow", wake);
       window.addEventListener("focus", wake);
     })();
+    // Capture before Unity handles the tap, including when it pauses before the SDK call.
+    window.installHotelRewardAudio = function (audio, makeClip) {
+      var tap = null, sequence = 0;
+      function currentMusic() {
+        var ctx = audio.audioContext, instances = audio.audioInstances;
+        for (var id in instances) {
+          var ch = instances[id], src = ch && ch.source;
+          if (!src || !ch.loop || src.isPausedMockNode || src.isStopped || ch.isPaused()) continue;
+          var buffer = src.buffer, media = src.mediaElement;
+          var duration = buffer ? buffer.duration : media && media.duration;
+          if (!(duration > 5) || !isFinite(duration) || !(ch.gain.gain.value > 0)) continue;
+          var pos = media ? media.currentTime : (ctx.currentTime - src.playbackStartTime) * src.playbackRate.value;
+          return {id:id, ch:ch, src:src, volume:ch.gain.gain.value,
+                  pos:Math.max(0, pos || 0) % duration, time:performance.now()};
+        }
+        return null;
+      }
+      function remember() {
+        sequence++;
+        tap = currentMusic();
+      }
+      window.addEventListener(window.PointerEvent ? 'pointerdown' : 'touchstart', remember,
+                              {capture:true, passive:true});
+      window.beginHotelRewardAudio = function () {
+        var before = tap && performance.now() - tap.time < 2000 ? tap : currentMusic();
+        tap = null;
+        var ticket = ++sequence;
+        return function () {
+          if (!before) return;
+          function restore() {
+            if (ticket !== sequence || document.hidden) return;
+            var ch = before.ch, src = ch.source, ctx = audio.audioContext;
+            if (audio.audioInstances[before.id] !== ch || !ch.loop || ctx.state === 'closed') return;
+            if (ctx.state !== 'running') ctx.resume().catch(function () {});
+            if (src && src !== before.src && (!src.buffer || src.buffer !== before.src.buffer)) return;
+            if (src && src.isPausedMockNode) {
+              if (!isFinite(src.playbackPausedAtPosition)) src.playbackPausedAtPosition = before.pos;
+              ch.resume();
+            } else if (src && src.mediaElement && ch.isPaused()) {
+              ch.resume();
+            } else if (!src && before.src.buffer && !currentMusic()) {
+              ch.playSoundClip(makeClip(before.src.buffer, false), ctx.currentTime, before.pos);
+            }
+            if (ch.source && ch.gain.gain.value === 0) ch.setVolume(before.volume);
+          }
+          function settled() {
+            setTimeout(restore, 160);
+            setTimeout(restore, 750);
+          }
+          if (document.hidden) document.addEventListener('visibilitychange', settled, {once:true});
+          else settled();
+        };
+      };
+    };
     window.rewardedBreak = function () {
+      var finishAudio = window.beginHotelRewardAudio && window.beginHotelRewardAudio();
       setTimeout(function () {
-        if (window.myGameInstance) {
-          window.myGameInstance.SendMessage(window._pokiBridge, "rewardedBreakCompleted", "true");
+        try {
+          if (window.myGameInstance) {
+            window.myGameInstance.SendMessage(window._pokiBridge, "rewardedBreakCompleted", "true");
+          }
+        } finally {
+          if (finishAudio) finishAudio();
         }
       }, 50);
     };
@@ -234,7 +293,7 @@
     var loaderUrl = buildUrl + "/ea153e321edf23b9a40b38d65ce41d01.loader.js?v=" + MOD_VERSION;
     var config = {
       dataUrl: buildUrl + "/101a0553a2917fd4c62a7e2159d30814.data",
-      frameworkUrl: buildUrl + "/2809ee090e7f1bf0e1a32425590981e7.framework.js?v=audio-3",
+      frameworkUrl: buildUrl + "/2809ee090e7f1bf0e1a32425590981e7.framework.js?v=audio-4",
       codeUrl: buildUrl + "/9d94f3fbc22c5914756c67722e0cdaca.wasm",
       companyName: "master",
       productName: "My Hotel",

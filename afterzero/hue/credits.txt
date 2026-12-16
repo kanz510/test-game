@@ -34,3 +34,5 @@ Người sống sót · Tripo H2.5 · 01a27cb5-1c0d-7d70-ae56-d1092e3c2911. Tố
 Người sống sót phiên bản 12 · Ảnh tham chiếu do người chơi cung cấp từ Gemini. Tripo H2.5 01a27cc2-6b76-754b-8bc4-32a1e09396a8. Đã tinh giản hình học và bổ sung chi tiết mặt, ba lô, chuyển động khớp chân và tay cho bản Huế.
 
 Đạo cụ viễn tưởng Afterzero · Tripo H2.5 01a27ccf-4edc-709b-8b93-2a052d2a267a. Ảnh mẫu do người chơi cung cấp từ Gemini. Mô hình và vật liệu đã được tối ưu cho WebGL.
+
+Tay FPS 16 · Asset của Anti cho Afterzero, nhánh asset-inbox, commit 576120d0d7312972636078dc7e68f30af111e5dc. Nguồn lưới giải phẫu Blender Foundation Human Base Meshes Bundle v1.0.0 (CC0 1.0, theo README của asset). Tư thế cầm đạo cụ viễn tưởng đã được căn lại, nén texture màu và pháp tuyến; bản web sử dụng hai mesh ở tư thế đã bake từ rig gốc.

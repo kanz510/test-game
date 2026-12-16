@@ -1,0 +1,92 @@
+import * as T from '../three.js';
+
+// The artist's articulated poses are baked to two compact independent meshes.
+// Both are carried by the existing view-model rig, including its recoil and reload motion.
+export function fpsArms(bytes, atlas, normalMap, parent) {
+  if (!bytes || !atlas) return null;
+  const data = new DataView(bytes);
+  let offset = 0;
+  const geometries = [];
+  for (let i = 0; i < 2; i++) {
+    if (offset + 8 > bytes.byteLength) return null;
+    const n = data.getUint32(offset, true),
+      k = data.getUint32(offset + 4, true);
+    offset += 8;
+    if (!n || n > 65535 || !k || k % 3 || offset + n * 32 + k * 2 > bytes.byteLength) return null;
+    const g = new T.BufferGeometry();
+    for (const [name, size] of [
+      ['position', 3],
+      ['normal', 3],
+      ['uv', 2],
+    ]) {
+      g.setAttribute(name, new T.BufferAttribute(new Float32Array(bytes, offset, n * size), size));
+      offset += n * size * 4;
+    }
+    g.setIndex(new T.BufferAttribute(new Uint16Array(bytes, offset, k), 1));
+    offset += k * 2;
+    geometries.push(g);
+    if (offset % 4 && i === 0) return null;
+  }
+  if (offset !== bytes.byteLength) return null;
+  atlas.flipY = false;
+  atlas.needsUpdate = true;
+  if (normalMap) {
+    normalMap.flipY = false;
+    normalMap.needsUpdate = true;
+  }
+  const material = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: {
+      atlas: { value: atlas },
+      normalMap: { value: normalMap || atlas },
+      hasNormal: { value: normalMap ? 1 : 0 },
+      room: { value: 0 },
+      flash: { value: 0 },
+    },
+    vertexShader: `
+      varying vec3 norm, eye; varying vec2 tex;
+      void main() {
+        vec4 pos=modelViewMatrix*vec4(position,1.);
+        eye=pos.xyz; norm=normalMatrix*normal; tex=uv;
+        gl_Position=projectionMatrix*pos;
+      }`,
+    fragmentShader: `
+      uniform sampler2D atlas,normalMap; uniform float flash,room,hasNormal;
+      varying vec3 norm,eye; varying vec2 tex;
+      void main() {
+        vec3 n=normalize(norm); if(!gl_FrontFacing)n=-n;
+        vec3 base=texture2D(atlas,tex).rgb;
+        if(hasNormal>.5){
+          vec3 p1=dFdx(eye),p2=dFdy(eye);
+          vec2 t1=dFdx(tex),t2=dFdy(tex);
+          vec3 t=cross(p2,n)*t1.x+cross(n,p1)*t2.x;
+          vec3 b=cross(p2,n)*t1.y+cross(n,p1)*t2.y;
+          float mag=max(dot(t,t),dot(b,b));
+          if(mag>1e-12){
+            vec3 detail=texture2D(normalMap,tex).xyz*2.-1.;
+            detail.xy*=.42;
+            n=normalize(mat3(t*inversesqrt(mag),b*inversesqrt(mag),n)*detail);
+          }
+        }
+        vec3 key=normalize(vec3(-.49,.81,.43));
+        float lambert=max(0.,dot(n,key));
+        float bounce=.5+.5*n.y;
+        vec3 color=base*(.60+.42*lambert+.14*bounce);
+        color*=mix(vec3(1.),vec3(.88,.80,.72),room);
+        color+=base*vec3(1.,.48,.17)*flash*.26;
+        gl_FragColor=vec4(color,1.);
+      }`,
+  });
+  const [left, right] = geometries.map((g) => {
+    const mesh = new T.Mesh(g, material);
+    parent.add(mesh);
+    return mesh;
+  });
+  return (fallback, room, flash) => {
+    left.position.copy(fallback.position);
+    left.rotation.copy(fallback.rotation);
+    material.uniforms.room.value = room ? 1 : 0;
+    material.uniforms.flash.value = flash;
+    fallback.visible = false;
+  };
+}

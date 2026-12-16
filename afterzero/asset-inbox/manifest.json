@@ -789,8 +789,45 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "spitter",
+      "order": 36,
+      "category": "zombies-special",
+      "path": "afterzero/asset-inbox/zombies-special/spitter",
+      "total_tris": 9951,
+      "bones_count": 23,
+      "animations": [
+        "Attack_01",
+        "Attack_02",
+        "Death_01",
+        "Death_02",
+        "Hit_Front",
+        "Hit_Left",
+        "Hit_Right",
+        "Idle",
+        "Recover",
+        "Run",
+        "Spit",
+        "Spit_Windup",
+        "Stagger",
+        "Walk"
+      ],
+      "glb_bytes": 10326060,
+      "textures": [
+        "outfit_BaseColor (2048x2048 JPEG)",
+        "outfit_Metallic-outfit_Roughness (1024x1024 PNG)",
+        "outfit_Normal (2048x2048 PNG)",
+        "skin_BaseColor (2048x2048 JPEG)",
+        "skin_Normal (2048x2048 PNG)",
+        "skin_Roughness (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 14:13:05",
-  "total_assets": 36
+  "updated_at": "2026-12-16 14:19:15",
+  "total_assets": 37
 }

@@ -5,7 +5,7 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=7';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=7';
-import { gameView, loadArt } from './view.js?day=10';
+import { gameView, loadArt } from './view.js?day=11';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -355,6 +355,10 @@ function showModel(bike) {
   $('places').lastChild.textContent = bike ? 'Zombie' : 'Xe máy';
 }
 function places() {
+  if (game.portrait) {
+    start(false, true);
+    return;
+  }
   if (game.compare) return showModel(!game.bike);
   if (!game.explore || mode !== 'play') return;
   sound.pause();
@@ -458,7 +462,14 @@ async function start(explore, shortRoute = true, hotelStart = false, compare = f
     $('compare').hidden = !compare;
     $('compare').textContent = 'Xem cũ';
     $('places').lastChild.textContent = 'Đổi điểm';
-    if (compare) {
+    game.portrait = compare && heroLink;
+    if (game.portrait) {
+      Object.assign(game.player, { x: 0, z: 84.75, yaw: 0 });
+      game.pitch = -0.237;
+      game.turn = -0.32;
+      $('compare').textContent = 'Cận cảnh';
+      $('places').lastChild.textContent = 'Sinh tồn';
+    } else if (compare) {
       game.time = 2.37;
       for (const [x, z] of [
         [0, 82],
@@ -504,12 +515,23 @@ async function start(explore, shortRoute = true, hotelStart = false, compare = f
   }
 }
 const hotelLink = new URLSearchParams(location.search).has('morin');
-const sampleLink = new URLSearchParams(location.search).has('mau');
+const heroLink = new URLSearchParams(location.search).has('hero');
+const sampleLink = heroLink || new URLSearchParams(location.search).has('mau');
 $('compare').onclick = () => {
+  if (game.portrait) {
+    game.close = !game.close;
+    game.player.z = game.close ? 83.15 : 84.75;
+    game.pitch = game.close ? -0.105 : -0.237;
+    $('compare').textContent = game.close ? 'Toàn thân' : 'Cận cảnh';
+    return;
+  }
   game.original = !game.original;
   $('compare').textContent = game.original ? 'Xem mới' : 'Xem cũ';
 };
-if (sampleLink) {
+if (heroLink) {
+  $('start').firstChild.textContent = 'Xem nhân vật ';
+  document.querySelector('.chapter').lastChild.textContent = 'Người sống sót • Vuốt ngang để xoay';
+} else if (sampleLink) {
   $('start').firstChild.textContent = 'So sánh ';
   document.querySelector('.chapter').lastChild.textContent = 'Zombie Tripo • So sánh với mẫu áo xanh';
 } else if (hotelLink) {
@@ -581,8 +603,12 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => buttons.delete(e.code));
 function drag(viewX, viewY) {
   const factor = (prefs.sensitivity * (aiming ? 1.1 : 2.1)) / Math.max(330, innerHeight);
+  if (game.portrait) {
+    game.turn += viewX * factor * 2.8;
+    return;
+  }
   game.player.yaw += viewX * factor;
-  game.pitch = limit(game.pitch - viewY * factor, -1.02, 1.13);
+  game.pitch = limit(game.pitch - viewY * factor, -1.47, 1.13);
 }
 for (const name of ['look', 'joystick', 'fire']) {
   const button = $(name);
@@ -683,9 +709,11 @@ function hud(now) {
     game.compare
       ? renderer.software
         ? 'Cần WebGL'
-        : game.original
-          ? 'Bản cũ'
-          : 'Bản mới'
+        : game.portrait
+          ? 'Người sống sót'
+          : game.original
+            ? 'Bản cũ'
+            : 'Bản mới'
       : game.area || 'Cầu Trường Tiền',
   );
   $('tip').hidden = now > tipEnd;
@@ -859,7 +887,8 @@ function loop(now) {
     ((buttons.has('ArrowRight') ? 1 : 0) - (buttons.has('ArrowLeft') ? 1 : 0)) * budget * 2.3;
   while (budget > 0 && game.mode === 'play') {
     const dt = Math.min(budget, 1 / 60);
-    if (!game.compare) game.update(dt, input);
+    if (game.portrait) game.time += dt;
+    else if (!game.compare) game.update(dt, input);
 
     budget -= dt;
   }

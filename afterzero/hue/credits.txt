@@ -28,3 +28,5 @@ Xe tay ga đỏ · Tripo Studio HD 2.5 · 01a27ac9-51b0-7ab3-b540-38452b172043. 
 Nhân vật áo xanh dựa trên bộ xương của game. Tham khảo hình dáng từ ảnh xem trước Meshy T3 (01a27ac6-84ea-731f-8ee3-d3e568739384), https://www.meshy.ai/ · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Không chứa tệp 3D của Meshy.
 
 Zombie áo vàng · Tripo Studio H2.5 · 01a27c4f-483b-756c-aca7-8aa70cb0137b. Giảm đa giác, chỉnh tư thế, gán trọng số cho 15 khớp và nén texture trong bản Huế.
+
+Người sống sót · Tripo H2.5 · 01a27cb5-1c0d-7d70-ae56-d1092e3c2911. Tối ưu lưới và ảnh bề mặt cho di động, thêm chuyển động và bóng đổ.

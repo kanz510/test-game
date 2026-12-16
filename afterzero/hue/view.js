@@ -1,6 +1,7 @@
+import { survivor } from './survivor.js?day=11';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=10';
+import { createCast } from '../1997/cast.js?day=11';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -25,6 +26,8 @@ export async function loadArt(progress) {
     canopy: '../1997/canopy.webp',
     skyMap: 'sky.webp',
     road: 'road.webp',
+    heroMap: 'hero11.jpg',
+    heroFile: 'hero11.bin',
     walkerMap: 'walker10.jpg',
     walkerFile: 'walker10.bin',
     scooter: 'scooter9.jpg',
@@ -47,7 +50,8 @@ export async function loadArt(progress) {
             data = await r.arrayBuffer();
           } else data = await loader.loadAsync(url);
         } catch (error) {
-          if (!['walkerMap', 'walkerFile', 'scooter', 'scooterFile'].includes(name)) throw error;
+          if (!['heroMap', 'heroFile', 'walkerMap', 'walkerFile', 'scooter', 'scooterFile'].includes(name))
+            throw error;
           // Keep the street playable when the optional near model cannot load.
           data = null;
         }
@@ -160,6 +164,7 @@ export function gameView(renderer, assets, level, compact = false) {
   const wind = flagAnchors ? breeze(exterior, mat, flagAnchors) : null;
   const wildlife = traffic(exterior, mat);
   let inside;
+  const hero = !renderer.software && survivor(scene, assets);
   const cast = createCast(scene, cam, hands, assets, !!renderer.software, true, dress);
   const splatter = impacts(scene, !!renderer.software),
     shadows = renderer.software ? () => {} : silhouettes(scene);
@@ -268,6 +273,7 @@ export function gameView(renderer, assets, level, compact = false) {
       p.hurt * 0.128 + p.pace * 0.005 * Math.cos(p.phase) + p.kick * 0.23 * Math.sin(game.ammo * 8),
       'YXZ',
     );
+    if (hero) hero(game);
     cam.fov = 60 - 17 * zoom;
     cam.updateProjectionMatrix();
     eye.fov = 63 - 8 * zoom;

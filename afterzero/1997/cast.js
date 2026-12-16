@@ -152,7 +152,7 @@ vec3 flashes(vec3 wp, vec3 n){
    alb*=.62+.71*fine.b+.36*raw.b;
    if(code>11.5)alb*=.86+.21*grain.b;
    else{
-    float piping=1.-smoothstep(.0007,.0028,abs(obj.x+obj.z*.422+.175));
+    float piping=col.r>.53?0.:1.-smoothstep(.0007,.0028,abs(obj.x+obj.z*.422+.175));
     alb*=.96+.45*piping+.27*(grain.r-.51);
    }
    steel=0.;sheen=.17;
@@ -829,8 +829,8 @@ void main(){
         height = d.length();
       const rot = new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.normalize());
       const st = b.k.length,
-        count = 16,
-        rows = 12,
+        count = rx < 0.004 ? 5 : 16,
+        rows = rx < 0.004 ? 3 : 12,
         flat = bead > 0 ? 0.25 : 0.63;
       let tint = rgb(tone);
       for (let j = 0; j <= rows; j++) {
@@ -853,10 +853,20 @@ void main(){
         }
       }
     }
-    const a = 0x323836,
-      pad = 0x555442,
-      bone = 0x46483c;
-    form([-0.262, -0.245, 0.17], [-0.092, -0.093, -0.172], 0.082, 0.074, 0x3c4943, 11, 1, 0.112);
+    const survivor = !!assets.heroFile;
+    const a = survivor ? 0x9c6449 : 0x323836,
+      pad = survivor ? 0xb77d5d : 0x555442,
+      bone = survivor ? 0xa97454 : 0x46483c;
+    form(
+      [-0.262, -0.245, 0.17],
+      [-0.092, -0.093, -0.172],
+      0.082,
+      0.074,
+      survivor ? 0x996349 : 0x3c4943,
+      11,
+      1,
+      survivor ? 0.022 : 0.112,
+    );
     form([-0.147, -0.147, -0.083], [-0.083, -0.083, -0.176], 0.065, 0.063, 0x26312f, 12, 0.96, 0.08);
     form([-0.128, -0.127, -0.11], [-0.109, -0.109, -0.139], 0.068, 0.065, 0x545143, 12, 1, 0.061);
     form([-0.111, -0.111, -0.14], [-0.084, -0.084, -0.177], 0.064, 0.061, 0x17201f, 12, 0.94, 0.048);
@@ -871,6 +881,30 @@ void main(){
       form([-0.004, -0.057, z], [0.053, -0.032, z], 0.016, 0.016, a, 12);
       form([0.047, -0.047, z], [0.053, 0.007 - j * 0.004, z], 0.014, 0.015, pad, 12);
       form([-0.08, -0.044, z + 0.009], [-0.059, -0.063, z - 0.003], 0.017, 0.015, pad, 12);
+    }
+    if (survivor) {
+      form([-0.261, -0.247, 0.173], [-0.156, -0.15, -0.044], 0.087, 0.082, 0x51513b, 11, 0.96, 0.108);
+      form([-0.18, -0.171, 0.013], [-0.153, -0.144, -0.046], 0.092, 0.084, 0x696342, 11, 1, 0.074);
+      form([-0.149, -0.146, -0.07], [-0.13, -0.128, -0.105], 0.081, 0.078, 0x332b24, 12);
+      const watchStart = b.p.length;
+      // Round brushed case, dark dial and pale markings on the left wrist.
+      form([-0.151, -0.083, -0.117], [-0.151, -0.067, -0.117], 0.039, 0.038, 0x887e68, 12);
+      form([-0.151, -0.07, -0.117], [-0.151, -0.063, -0.117], 0.033, 0.032, 0x171e21, 12);
+      for (let j = 0; j < 12; j++) {
+        const x = -0.151 + 0.026 * cos((j * PI) / 6),
+          z = -0.117 + 0.026 * sin((j * PI) / 6);
+        form([x, -0.066, z], [x, -0.062, z], 0.0017, 0.0017, 0xf4d68c, 11);
+      }
+      form([-0.15, -0.062, -0.117], [-0.141, -0.062, -0.135], 0.0017, 0.0017, 0xffebc1, 11);
+      form([-0.15, -0.062, -0.117], [-0.163, -0.062, -0.122], 0.002, 0.002, 0xffebc1, 11);
+      for (let i = watchStart; i < b.p.length; i += 3) {
+        const y = b.p[i + 1] + 0.063,
+          z = b.p[i + 2] + 0.117;
+        b.p[i] += 0.034;
+        b.p[i + 1] = -0.042 + 0.68 * y - 0.733 * z;
+        b.p[i + 2] = -0.083 + 0.733 * y + 0.68 * z;
+      }
+      return b.build();
     }
     const tag = new Batch();
     tag.model('badge', -0.138, -0.091, -0.137, 0.91, 0.366, 0xef6b26);
@@ -939,7 +973,12 @@ void main(){
       wy = mix(-0.234, index === 2 ? -0.182 : -0.148, aim);
     weaponRig.position.set(
       wx + 0.017 * walk * sin(step) + 0.048 * tilt,
-      wy + 0.009 * walk * cos(step * 2) - 0.19 * drop - 0.067 * tilt + sin(clock * 2.6) * 0.003,
+      wy +
+        0.009 * walk * cos(step * 2) -
+        0.19 * drop -
+        0.067 * tilt +
+        sin(clock * 2.6) * 0.003 +
+        (assets.heroFile ? 0.005 * (walk + Math.max(0, 1 - p.hp / 55)) * sin(clock * 4.4) : 0),
       -0.553 + 0.116 * aim + kick * 0.097,
     );
     weaponRig.rotation.set(

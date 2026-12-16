@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:40:18
-Tổng số asset đã hoàn tất trên `asset-inbox`: **9**
+Cập nhật lần cuối: 2026-12-16 12:41:40
+Tổng số asset đã hoàn tất trên `asset-inbox`: **10**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -13,4 +13,5 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **9**
 | 5 | `05-honda-wave-alpha` | vehicles | 5,716 | Static | 2.01 MB | `afterzero/asset-inbox/vehicles/05-honda-wave-alpha` |
 | 6 | `06-honda-vision` | vehicles | 5,960 | Static | 1.90 MB | `afterzero/asset-inbox/vehicles/06-honda-vision` |
 | 7 | `07-honda-air-blade` | vehicles | 6,016 | Static | 1.90 MB | `afterzero/asset-inbox/vehicles/07-honda-air-blade` |
+| 8 | `08-toyota-vios` | vehicles | 10,392 | Static | 1.49 MB | `afterzero/asset-inbox/vehicles/08-toyota-vios` |
 | 9 | `09-hue-cyclo` | vehicles | 6,132 | Static | 1.70 MB | `afterzero/asset-inbox/vehicles/09-hue-cyclo` |

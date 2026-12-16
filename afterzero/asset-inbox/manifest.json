@@ -216,6 +216,25 @@
       ]
     },
     {
+      "id": "08-toyota-vios",
+      "order": 8,
+      "category": "vehicles",
+      "path": "afterzero/asset-inbox/vehicles/08-toyota-vios",
+      "total_tris": 10392,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1565080,
+      "textures": [
+        "vehicle_trim_BaseColor (2048x2048 JPEG)",
+        "vehicle_trim_Metallic-vehicle_trim_Roughness (1024x1024 PNG)",
+        "vehicle_trim_Normal (2048x2048 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
+    },
+    {
       "id": "09-hue-cyclo",
       "order": 9,
       "category": "vehicles",
@@ -235,6 +254,6 @@
       ]
     }
   ],
-  "updated_at": "2026-12-16 12:40:18",
-  "total_assets": 9
+  "updated_at": "2026-12-16 12:41:40",
+  "total_assets": 10
 }

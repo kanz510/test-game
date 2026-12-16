@@ -680,6 +680,25 @@
       ]
     },
     {
+      "id": "32-dented-cardboard-box",
+      "order": 32,
+      "category": "props",
+      "path": "afterzero/asset-inbox/props/32-dented-cardboard-box",
+      "total_tris": 828,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 397808,
+      "textures": [
+        "prop_BaseColor (512x512 JPEG)",
+        "prop_Metallic-prop_Roughness (512x512 PNG)",
+        "prop_Normal (512x512 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
+    },
+    {
       "id": "33-motorbike-helmet",
       "order": 33,
       "category": "props",
@@ -699,6 +718,6 @@
       ]
     }
   ],
-  "updated_at": "2026-12-16 12:59:38",
-  "total_assets": 33
+  "updated_at": "2026-12-16 12:59:46",
+  "total_assets": 34
 }

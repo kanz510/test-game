@@ -51,7 +51,16 @@ function geom(attrs, ix) {
   return g;
 }
 
-export function createCast(scene, cam, hands, assets, software, daylight = false, dress = null) {
+export function createCast(
+  scene,
+  cam,
+  hands,
+  assets,
+  software,
+  daylight = false,
+  dress = null,
+  cosmetic = null,
+) {
   const { grit, streetMap, weave, faceAtlas, file, propFile, details, aoFile } = assets;
   const models = readModels(file),
     props = readModels(propFile);
@@ -813,7 +822,7 @@ void main(){
     projectors = devices.map((d) => {
       const key = d.name.toLowerCase(),
         pivot = group(weaponRig);
-      pivot.add(gameProp(key));
+      pivot.add(cosmetic || gameProp(key));
       pivot.reloadProp = gameProp(key + 'feed');
       pivot.add(pivot.reloadProp);
       pivot.visible = false;
@@ -945,6 +954,8 @@ void main(){
   );
   weaponRig.add(flashSprite);
 
+  const turntable = cosmetic ? cosmetic.clone() : null;
+  if (turntable) hands.add(turntable);
   projectors[0].visible = true;
   const pool = Array.from({ length: 24 }, (_, i) => actor(i + 1));
 
@@ -1008,7 +1019,20 @@ void main(){
     handMat.uniforms.flash.value = kick;
 
     handMat.uniforms.charge.value = game.ammo / 36;
-    weaponRig.visible = p.hp > 0;
+    const inspecting = cosmetic && game.displayProp && !game.inHand;
+    weaponRig.visible = p.hp > 0 && !inspecting;
+    if (cosmetic) {
+      cosmetic.position.set(0.01, -0.088 - 0.018 * aim, -0.074);
+      cosmetic.scale.setScalar(0.692);
+      cosmetic.material.uniforms.room.value = game.level.hotel ? 1 : 0;
+      cosmetic.material.uniforms.pulse.value = kick;
+      part.visible = false;
+      turntable.visible = !!inspecting;
+      if (inspecting) {
+        turntable.rotation.set(game.tilt, game.turn, 0, 'XYZ');
+        turntable.position.set(0, -0.036, -1.08);
+      }
+    }
     common.clk.value = clock;
     stageLights.forEach((v) => (v.w = 0));
     stageLights[0].set(p.x, 1.54, p.z, kick * 2 + 0.24);

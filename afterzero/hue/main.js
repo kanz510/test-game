@@ -5,7 +5,7 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=7';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=12';
-import { gameView, loadArt } from './view.js?day=12';
+import { gameView, loadArt } from './view.js?day=13';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -356,7 +356,7 @@ function showModel(bike) {
   $('places').lastChild.textContent = bike ? 'Zombie' : 'Xe máy';
 }
 function places() {
-  if (game.portrait) {
+  if (game.portrait || game.displayProp) {
     start(false, true);
     return;
   }
@@ -463,10 +463,18 @@ async function start(explore, shortRoute = true, hotelStart = false, compare = f
     $('compare').hidden = !compare;
     $('compare').textContent = 'Xem cũ';
     $('places').lastChild.textContent = 'Đổi điểm';
-    game.portrait = compare && heroLink;
+    game.displayProp = compare && propLink;
+    game.portrait = compare && heroLink && !propLink;
     $('gait').hidden = !game.portrait;
     $('gait').textContent = 'Đi bộ';
-    if (game.portrait) {
+    if (game.displayProp) {
+      Object.assign(game.player, { x: 0, z: 84, yaw: 0 });
+      game.pitch = -0.1;
+      game.turn = 1.05;
+      game.tilt = 0.22;
+      $('compare').textContent = 'Xem trên tay';
+      $('places').lastChild.textContent = 'Sinh tồn';
+    } else if (game.portrait) {
       Object.assign(game.player, { x: 0, z: 84.75, yaw: 0 });
       game.pitch = -0.237;
       game.turn = -0.32;
@@ -518,13 +526,19 @@ async function start(explore, shortRoute = true, hotelStart = false, compare = f
   }
 }
 const hotelLink = new URLSearchParams(location.search).has('morin');
+const propLink = new URLSearchParams(location.search).has('prop');
 const heroLink = new URLSearchParams(location.search).has('hero');
-const sampleLink = heroLink || new URLSearchParams(location.search).has('mau');
+const sampleLink = propLink || heroLink || new URLSearchParams(location.search).has('mau');
 $('gait').onclick = () => {
   game.gait = ((game.gait || 0) + 1) % 3;
   $('gait').textContent = ['Đi bộ', 'Chạy', 'Đứng yên'][game.gait];
 };
 $('compare').onclick = () => {
+  if (game.displayProp) {
+    game.inHand = !game.inHand;
+    $('compare').textContent = game.inHand ? 'Xoay 360°' : 'Xem trên tay';
+    return;
+  }
   if (game.portrait) {
     game.close = !game.close;
     game.player.z = game.close ? 82.74 : 84.75;
@@ -535,7 +549,10 @@ $('compare').onclick = () => {
   game.original = !game.original;
   $('compare').textContent = game.original ? 'Xem mới' : 'Xem cũ';
 };
-if (heroLink) {
+if (propLink) {
+  $('start').firstChild.textContent = 'Xem mẫu ';
+  document.querySelector('.chapter').lastChild.textContent = 'Đạo cụ Afterzero • Vuốt để xoay';
+} else if (heroLink) {
   $('start').firstChild.textContent = 'Xem nhân vật ';
   document.querySelector('.chapter').lastChild.textContent = 'Người sống sót • Vuốt ngang để xoay';
 } else if (sampleLink) {
@@ -611,6 +628,11 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => buttons.delete(e.code));
 function drag(viewX, viewY) {
   const factor = (prefs.sensitivity * (aiming ? 1.1 : 2.1)) / Math.max(330, innerHeight);
+  if (game.displayProp && !game.inHand) {
+    game.turn += viewX * factor * 2.45;
+    game.tilt = limit(game.tilt + viewY * factor * 1.8, -1.48, 1.48);
+    return;
+  }
   if (game.portrait) {
     game.turn += viewX * factor * 2.8;
     return;
@@ -625,7 +647,7 @@ for (const name of ['look', 'joystick', 'fire']) {
     e.preventDefault();
     const mouse = e.pointerType === 'mouse';
     let role = name;
-    if (name === 'look' && !mouse && e.clientX < innerWidth * 0.4) role = 'joystick';
+    if (name === 'look' && !game.compare && !mouse && e.clientX < innerWidth * 0.4) role = 'joystick';
     if (name === 'look' && mouse && !game.explore) role = e.button === 2 ? 'look' : 'fire';
     const p = { role, x: e.clientX, y: e.clientY };
     if (role === 'joystick') {
@@ -717,11 +739,15 @@ function hud(now) {
     game.compare
       ? renderer.software
         ? 'Cần WebGL'
-        : game.portrait
-          ? 'Người sống sót'
-          : game.original
-            ? 'Bản cũ'
-            : 'Bản mới'
+        : game.displayProp
+          ? art.displayFile && art.displayMap
+            ? 'AFTERZERO'
+            : 'Thiếu mẫu 3D'
+          : game.portrait
+            ? 'Người sống sót'
+            : game.original
+              ? 'Bản cũ'
+              : 'Bản mới'
       : game.area || 'Cầu Trường Tiền',
   );
   $('tip').hidden = now > tipEnd;

@@ -89,8 +89,42 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "03-zombie-security-guard",
+      "order": 3,
+      "category": "zombies",
+      "path": "afterzero/asset-inbox/zombies/03-zombie-security-guard",
+      "total_tris": 8081,
+      "bones_count": 23,
+      "animations": [
+        "Attack_01",
+        "Attack_02",
+        "Death_01",
+        "Death_02",
+        "Hit_Front",
+        "Hit_Left",
+        "Hit_Right",
+        "Idle",
+        "Run",
+        "Stagger",
+        "Walk"
+      ],
+      "glb_bytes": 8753020,
+      "textures": [
+        "outfit_BaseColor (2048x2048 JPEG)",
+        "outfit_Metallic-outfit_Roughness (1024x1024 PNG)",
+        "outfit_Normal (2048x2048 PNG)",
+        "skin_BaseColor (2048x2048 JPEG)",
+        "skin_Normal (2048x2048 PNG)",
+        "skin_Roughness (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:27:01",
-  "total_assets": 3
+  "updated_at": "2026-12-16 12:28:32",
+  "total_assets": 4
 }

@@ -507,8 +507,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "23-french-double-doors",
+      "order": 23,
+      "category": "morin",
+      "path": "afterzero/asset-inbox/morin/23-french-double-doors",
+      "total_tris": 4500,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1972840,
+      "textures": [
+        "morin_BaseColor (2048x2048 JPEG)",
+        "morin_Metallic-morin_Roughness (1024x1024 PNG)",
+        "morin_Normal (2048x2048 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:51:55",
-  "total_assets": 23
+  "updated_at": "2026-12-16 12:52:03",
+  "total_assets": 24
 }

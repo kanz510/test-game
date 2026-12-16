@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:44:16
-Tổng số asset đã hoàn tất trên `asset-inbox`: **12**
+Cập nhật lần cuối: 2026-12-16 12:45:22
+Tổng số asset đã hoàn tất trên `asset-inbox`: **13**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -17,3 +17,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **12**
 | 9 | `09-hue-cyclo` | vehicles | 6,132 | Static | 1.70 MB | `afterzero/asset-inbox/vehicles/09-hue-cyclo` |
 | 10 | `10-phuong-vi` | vegetation | 2,416 | Static | 1.72 MB | `afterzero/asset-inbox/vegetation/10-phuong-vi` |
 | 11 | `11-me-tay` | vegetation | 3,002 | Static | 1.62 MB | `afterzero/asset-inbox/vegetation/11-me-tay` |
+| 12 | `12-bang-lang-tim` | vegetation | 2,416 | Static | 1.61 MB | `afterzero/asset-inbox/vegetation/12-bang-lang-tim` |

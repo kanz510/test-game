@@ -294,8 +294,29 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "12-bang-lang-tim",
+      "order": 12,
+      "category": "vegetation",
+      "path": "afterzero/asset-inbox/vegetation/12-bang-lang-tim",
+      "total_tris": 2416,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1690416,
+      "textures": [
+        "bark_BaseColor (1024x1024 JPEG)",
+        "bark_Normal (1024x1024 PNG)",
+        "bark_Roughness (512x512 PNG)",
+        "foliage_BaseColor (512x512 PNG)",
+        "foliage_Normal (512x512 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:44:16",
-  "total_assets": 12
+  "updated_at": "2026-12-16 12:45:22",
+  "total_assets": 13
 }

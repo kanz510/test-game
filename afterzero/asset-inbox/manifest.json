@@ -393,8 +393,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "17-wood-coffee-table",
+      "order": 17,
+      "category": "morin",
+      "path": "afterzero/asset-inbox/morin/17-wood-coffee-table",
+      "total_tris": 832,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1254444,
+      "textures": [
+        "morin_BaseColor (1024x1024 JPEG)",
+        "morin_Metallic-morin_Roughness (512x512 PNG)",
+        "morin_Normal (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:46:31",
-  "total_assets": 17
+  "updated_at": "2026-12-16 12:47:46",
+  "total_assets": 18
 }

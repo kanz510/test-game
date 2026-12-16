@@ -899,8 +899,44 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "crawler",
+      "order": 39,
+      "category": "zombies-special",
+      "path": "afterzero/asset-inbox/zombies-special/crawler",
+      "total_tris": 9799,
+      "bones_count": 23,
+      "animations": [
+        "Attack_01",
+        "Attack_02",
+        "Crawl",
+        "Crawl_Attack",
+        "Death_01",
+        "Death_02",
+        "Hit_Front",
+        "Hit_Left",
+        "Hit_Right",
+        "Idle",
+        "Run",
+        "Stagger",
+        "Walk"
+      ],
+      "glb_bytes": 9757984,
+      "textures": [
+        "outfit_BaseColor (2048x2048 JPEG)",
+        "outfit_Metallic-outfit_Roughness (1024x1024 PNG)",
+        "outfit_Normal (2048x2048 PNG)",
+        "skin_BaseColor (2048x2048 JPEG)",
+        "skin_Normal (2048x2048 PNG)",
+        "skin_Roughness (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 14:45:13",
-  "total_assets": 39
+  "updated_at": "2026-12-16 14:47:03",
+  "total_assets": 40
 }

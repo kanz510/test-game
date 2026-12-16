@@ -414,6 +414,25 @@
       ]
     },
     {
+      "id": "18-dining-table-white-cloth",
+      "order": 18,
+      "category": "morin",
+      "path": "afterzero/asset-inbox/morin/18-dining-table-white-cloth",
+      "total_tris": 834,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1192080,
+      "textures": [
+        "morin_BaseColor (1024x1024 JPEG)",
+        "morin_Metallic-morin_Roughness (512x512 PNG)",
+        "morin_Normal (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
+    },
+    {
       "id": "19-wood-dining-chair",
       "order": 19,
       "category": "morin",
@@ -452,6 +471,6 @@
       ]
     }
   ],
-  "updated_at": "2026-12-16 12:50:15",
-  "total_assets": 20
+  "updated_at": "2026-12-16 12:51:39",
+  "total_assets": 21
 }

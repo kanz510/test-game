@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:50:15
-Tổng số asset đã hoàn tất trên `asset-inbox`: **20**
+Cập nhật lần cuối: 2026-12-16 12:51:39
+Tổng số asset đã hoàn tất trên `asset-inbox`: **21**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -23,5 +23,6 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **20**
 | 15 | `15-crystal-chandelier` | morin | 1,912 | Static | 0.65 MB | `afterzero/asset-inbox/morin/15-crystal-chandelier` |
 | 16 | `16-classic-sofa` | morin | 2,992 | Static | 1.10 MB | `afterzero/asset-inbox/morin/16-classic-sofa` |
 | 17 | `17-wood-coffee-table` | morin | 832 | Static | 1.20 MB | `afterzero/asset-inbox/morin/17-wood-coffee-table` |
+| 18 | `18-dining-table-white-cloth` | morin | 834 | Static | 1.14 MB | `afterzero/asset-inbox/morin/18-dining-table-white-cloth` |
 | 19 | `19-wood-dining-chair` | morin | 1,848 | Static | 0.95 MB | `afterzero/asset-inbox/morin/19-wood-dining-chair` |
 | 20 | `20-hotel-luggage-cart` | morin | 1,928 | Static | 1.14 MB | `afterzero/asset-inbox/morin/20-hotel-luggage-cart` |

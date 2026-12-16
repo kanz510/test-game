@@ -1,5 +1,5 @@
 import * as T from '../three.js';
-import { pbrGlsl } from './pbr.js?day=29';
+import { pbrGlsl } from './pbr.js?day=30';
 
 // The artist's articulated poses are baked to two compact independent meshes.
 // Both are carried by the existing view-model rig, including its recoil and reload motion.

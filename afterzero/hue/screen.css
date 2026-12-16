@@ -222,6 +222,7 @@ svg {
     #jump,
     #heal,
     #aim,
+    #weapon,
     #fire,
     #shove,
     #reload,
@@ -501,6 +502,33 @@ svg {
   position: absolute;
   right: calc(var(--right) + 2.26 * var(--b));
   bottom: calc(var(--bt) + 10vh + 2.06 * var(--b));
+}
+#weapon {
+  position: absolute;
+  right: var(--right);
+  bottom: calc(var(--bt) + 16vh + var(--b) * 2.95);
+}
+#weapon b {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  font: 14px az;
+  background: #1a3538;
+  border: 1px solid #ffd89499;
+  color: #ffe3a6;
+  padding: 1px 5px;
+  border-radius: 8px;
+  line-height: 1.1;
+}
+#ammo .wname {
+  font-size: 0.56em;
+  color: var(--accent);
+  letter-spacing: 0.06em;
+  margin-right: 0.25em;
+  padding: 0.14em 0.42em;
+  border: 1px solid #ffd58a66;
+  border-radius: 3px;
+  background: #081518b0;
 }
 #blackout,#lightning{position:absolute;inset:0;pointer-events:none;opacity:0}
 #blackout{background:radial-gradient(circle at 50% 50%,rgba(255,236,197,.1) 0%,rgba(238,231,192,.04) 11vh,rgba(4,13,18,.4) 29vh,rgba(2,8,13,.73) 55vh);transition:opacity .1s}

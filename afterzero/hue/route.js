@@ -1,14 +1,25 @@
-import {prepare,nearby,search,flank} from './encounters.js?day=21';
+import { prepare, nearby, search, flank, triggerAlarm, detonateCanister, updateWorldEvents } from './encounters.js?day=30';
 import { weather } from './storm.js?day=21';
-import { special, interruptSpecial } from './skills.js?day=29';
-import { createDirector, PHASES } from './director.js?day=29';
+import { special, interruptSpecial } from './skills.js?day=30';
+import { createDirector, PHASES } from './director.js?day=30';
+import {
+  createLoadout,
+  activeWeapon,
+  selectSlot,
+  cycleSlot,
+  consumeShot,
+  startReload,
+  tickWeapon,
+  refillAmmo,
+  weaponDamageAt,
+} from './weapons.js?day=30';
 // Local metres. The origin is Hùng Vương × Lê Lợi. Looking south, +X is to the right.
 // Geometry from © OpenStreetMap contributors, ODbL 1.0. See credits.txt.
-import { Campaign, fresh } from '../1997/campaign.js?morning=1';
+import { Campaign, fresh, heightScale } from '../1997/campaign.js?morning=1';
 import { atStreet } from '../1997/paths.js?hu97=1';
 import { streets } from '../1997/streets.js?hu97=1';
 
-import { interior, hotelEvents } from './interior.js?day=21';
+import { interior, hotelEvents } from './interior.js?day=30';
 export const line = streets.bridge.nodes;
 export const center = (z) => atStreet(line, z);
 export const south = line[2][1];
@@ -290,6 +301,130 @@ function lastSpan() {
   return level;
 }
 
+function traceRay(game, yaw, pitch, maxRange = 64) {
+  const p = game.player;
+  const dx = Math.sin(yaw);
+  const dz = -Math.cos(yaw);
+  let best = null;
+  let nearest = maxRange;
+  for (const e of game.enemies) {
+    if (e.hp <= 0) continue;
+    const x = e.x - p.x;
+    const z = e.z - p.z;
+    const depth = x * dx + z * dz;
+    if (depth <= 0 || depth >= nearest) continue;
+    const height = heightScale(e.type);
+    const width = height > 1 ? height * 1.3 : 1;
+    const side = Math.abs(x * dz - z * dx) / width;
+    const y = game.eyeHeight + Math.tan(pitch) * depth;
+    const h = y / height;
+    const tolerance = Math.min(0.16, depth * (game.aiming ? 0.003 : 0.007));
+    if (h < -0.02 || h > 1.92 + tolerance * 0.45 || side > 0.51 + tolerance) continue;
+    let zone;
+    if (h >= 1.61) {
+      if (side > 0.18 + tolerance * 0.44) continue;
+      zone = 'head';
+    } else if (h < 0.92) {
+      if (side > 0.31 + tolerance) continue;
+      zone = 'leg';
+    } else {
+      zone = side > 0.245 + tolerance * 0.46 ? 'arm' : 'body';
+    }
+    if (!game.nav.visible(p, e, game.eyeHeight, y)) continue;
+    nearest = depth;
+    best = { e, zone, x: p.x + dx * depth, z: p.z + dz * depth, y, dist: depth };
+  }
+  return best;
+}
+
+function traceCanister(game, yaw, pitch, maxRange = 64) {
+  const list = game.canisters;
+  if (!list?.length) return null;
+  const p = game.player;
+  const dx = Math.sin(yaw);
+  const dz = -Math.cos(yaw);
+  let best = null;
+  let nearest = maxRange;
+  for (const c of list) {
+    if (c.exploded) continue;
+    const x = c.x - p.x;
+    const z = c.z - p.z;
+    const depth = x * dx + z * dz;
+    if (depth <= 0.15 || depth >= nearest) continue;
+    const side = Math.abs(x * dz - z * dx);
+    if (side > 0.48) continue;
+    const y = game.eyeHeight + Math.tan(pitch) * depth;
+    const baseY = c.y ?? 0;
+    if (y < baseY - 0.12 || y > baseY + 1.18) continue;
+    if (!game.nav.visible(p, c, game.eyeHeight, Math.max(baseY + 0.2, Math.min(baseY + 0.95, y)))) continue;
+    nearest = depth;
+    best = { canister: c, dist: depth, x: p.x + dx * depth, y, z: p.z + dz * depth };
+  }
+  return best;
+}
+
+function traceAlarm(game, yaw, pitch, maxRange = 64) {
+  const list = game.alarms;
+  if (!list?.length) return null;
+  const p = game.player;
+  const dx = Math.sin(yaw);
+  const dz = -Math.cos(yaw);
+  let best = null;
+  let nearest = maxRange;
+  for (const a of list) {
+    if (a.triggered) continue;
+    const c = Math.cos(a.yaw || 0);
+    const s = Math.sin(a.yaw || 0);
+    const rx = p.x - a.x;
+    const rz = p.z - a.z;
+    const ox = c * rx - s * rz;
+    const oz = s * rx + c * rz;
+    const ldx = c * dx - s * dz;
+    const ldz = s * dx + c * dz;
+    const halfW = (a.w || 1.82) * 0.5 + 0.04;
+    const halfD = (a.d || 4.31) * 0.5 + 0.04;
+    let tNear = 0;
+    let tFar = nearest;
+    for (const [o, d, half] of [
+      [ox, ldx, halfW],
+      [oz, ldz, halfD],
+    ]) {
+      if (Math.abs(d) < 1e-6) {
+        if (Math.abs(o) > half) {
+          tNear = 1;
+          tFar = 0;
+          break;
+        }
+      } else {
+        const t1 = (-half - o) / d;
+        const t2 = (half - o) / d;
+        tNear = Math.max(tNear, Math.min(t1, t2));
+        tFar = Math.min(tFar, Math.max(t1, t2));
+      }
+    }
+    if (tNear > tFar || tFar <= 0.15) continue;
+    const tHit = Math.max(0.15, tNear);
+    if (tHit >= nearest) continue;
+    const y = game.eyeHeight + Math.tan(pitch) * tHit;
+    if (y < -0.05 || y > (a.h || 1.47) + 0.05) continue;
+    const tCheck = Math.max(0.1, tHit - 0.35);
+    const checkPt = { x: p.x + dx * tCheck, z: p.z + dz * tCheck };
+    if (!game.nav.visible(p, checkPt, game.eyeHeight, Math.max(0.2, Math.min(1.4, y)))) continue;
+    nearest = tHit;
+    best = { alarm: a, dist: tHit, x: p.x + dx * tHit, y, z: p.z + dz * tHit };
+  }
+  return best;
+}
+
+function cloneLoadout(loadout) {
+  if (!loadout) return null;
+  return {
+    active: loadout.active,
+    order: [...loadout.order],
+    slots: Object.fromEntries(Object.entries(loadout.slots).map(([k, v]) => [k, { ...v }])),
+  };
+}
+
 export class Crossing extends Campaign {
   constructor(explore, emit, random = Math.random, shortRoute = false) {
     const morinRun = shortRoute && !explore;
@@ -306,8 +441,58 @@ export class Crossing extends Campaign {
     this.explore = explore;
     if(!explore) prepare(this);
   }
+  get ammo() {
+    return this.loadout ? activeWeapon(this.loadout).state.mag : (this._ammo ?? 30);
+  }
+  set ammo(v) {
+    if (this.loadout) activeWeapon(this.loadout).state.mag = v;
+    else this._ammo = v;
+  }
+  get reserve() {
+    return this.loadout ? activeWeapon(this.loadout).state.reserve : (this._reserve ?? 150);
+  }
+  set reserve(v) {
+    if (this.loadout) {
+      const { spec, state } = activeWeapon(this.loadout);
+      if (!spec.infinite) state.reserve = v;
+      else if (Number.isFinite(v)) this.loadout.slots.m4a1.reserve = v;
+    } else {
+      this._reserve = v;
+    }
+  }
+  get reloadTime() {
+    if (this._suppressLegacyReload) return 0;
+    return this.loadout ? activeWeapon(this.loadout).state.reloadTime : (this._reloadTime ?? 0);
+  }
+  set reloadTime(v) {
+    if (this.loadout) activeWeapon(this.loadout).state.reloadTime = v;
+    else this._reloadTime = v;
+  }
+  get magSize() {
+    return this.loadout ? activeWeapon(this.loadout).spec.magSize : 36;
+  }
+  get alarms() {
+    return this.level?.alarms || [];
+  }
+  get activeAlarms() {
+    return this.alarms.filter((a) => a.triggered && a.timer > 0);
+  }
+  get alarmFlash() {
+    let peak = 0;
+    for (const a of this.alarms) if (a.triggered && a.timer > 0 && a.flash > peak) peak = a.flash;
+    return peak;
+  }
+  get canisters() {
+    return this.level?.canisters || [];
+  }
   enter(id) {
     super.enter(id);
+    if (this._pendingLoadout) {
+      this.loadout = this._pendingLoadout;
+      this._pendingLoadout = null;
+    } else {
+      this.loadout = createLoadout('m4a1');
+    }
     this.director ??= createDirector({}, this.random);
     this.director.reset(this.random);
     this.directorPhase = this.director.phase;
@@ -317,7 +502,43 @@ export class Crossing extends Campaign {
     this.shakeX = 0;
     this.shakeY = 0;
     this.tracers = [];
+    this.blasts = [];
     this.hitConfirm = null;
+    this._prevFireHeld = false;
+    this._fireHeld = false;
+    this._moving = false;
+    this._suppressLegacyReload = false;
+  }
+  selectWeapon(slot) {
+    if (!this.loadout || this.explore || this.mode !== 'play' || this.player.hp <= 0) return null;
+    const res = selectSlot(this.loadout, slot);
+    if (res.changed) {
+      this.emit('weapon', res.weapon);
+      this.emit('sound', 'tick');
+    }
+    return res;
+  }
+  cycleWeapon(delta = 1) {
+    if (!this.loadout || this.explore || this.mode !== 'play' || this.player.hp <= 0) return null;
+    const res = cycleSlot(this.loadout, delta);
+    if (res.changed) {
+      this.emit('weapon', res.weapon);
+      this.emit('sound', 'tick');
+    }
+    return res;
+  }
+  reload() {
+    if (!this.loadout) return super.reload();
+    if (this.mode !== 'play' || this.player.hp <= 0) return null;
+    const res = startReload(this.loadout);
+    if (res.started) this.emit('sound', 'reload');
+    return res;
+  }
+  detonateCanister(canister) {
+    return detonateCanister(this, canister);
+  }
+  triggerAlarm(alarm, reason = 'manual') {
+    return triggerAlarm(this, alarm, reason);
   }
   addShake(amount) {
     this.shake = Math.min(1, (this.shake || 0) + Math.max(0, amount));
@@ -335,6 +556,15 @@ export class Crossing extends Campaign {
   use(){
     const a=this.action;
     if(a?.stash)return search(this,a.stash);
+    if (a?.item?.type === 'ammo' && this.loadout) {
+      refillAmmo(this.loadout, { slot: 'm4a1', amount: 60 });
+      refillAmmo(this.loadout, { slot: 'm870', amount: 12 });
+      a.item.used = true;
+      this.emit('tip', 'Đã lấy đạn');
+      if (!this.ammo) this.reload();
+      this.emit('sound', 'item');
+      return;
+    }
     super.use();
   }
 
@@ -352,6 +582,7 @@ export class Crossing extends Campaign {
   }
   update(dt, input) {
     if (this.mode === 'play') {
+      tickWeapon(this.loadout, dt);
       this.hitstop = Math.max(0, (this.hitstop || 0) - dt);
       this.shake = Math.max(0, (this.shake || 0) - dt * 2.8);
       const amp = this.shake * this.shake * 0.045;
@@ -365,36 +596,146 @@ export class Crossing extends Campaign {
       }
       if (this.player.jumpTime > 0)
         this.player.jumpTime = Math.max(0, this.player.jumpTime - dt);
+      const firePressed = !!input?.fire;
+      this._fireHeld = firePressed && this._prevFireHeld;
+      this._prevFireHeld = firePressed;
+      this._moving = Math.hypot(input?.side || 0, input?.forward || 0) > 0.1;
     }
-    super.update(dt, input);
+    this._suppressLegacyReload = true;
+    try {
+      super.update(dt, input);
+    } finally {
+      this._suppressLegacyReload = false;
+      this._fireHeld = false;
+      this._moving = false;
+    }
+    updateWorldEvents(this, dt);
   }
   fire() {
-    const prevAmmo = this.ammo;
-    const prevHits = this.hits.length;
-    super.fire();
-    if (this.ammo < prevAmmo) {
-      const p = this.player;
-      const pitch = this.pitch + p.kick;
-      const dx = Math.sin(p.yaw);
-      const dz = -Math.cos(p.yaw);
-      const y1 = this.eyeHeight - 0.08;
-      const hit = this.hits.length > prevHits ? this.hits[this.hits.length - 1] : null;
-      const x2 = hit ? hit.x : p.x + dx * 36;
-      const y2 = hit ? hit.y : y1 + Math.tan(pitch) * 36;
-      const z2 = hit ? hit.z : p.z + dz * 36;
+    if (this.explore || this.mode !== 'play') return;
+    const p = this.player;
+    const moving = !!this._moving || Math.hypot(p.vx || 0, p.vz || 0) > 0.35;
+    const held = !!this._fireHeld;
+    const shot = consumeShot(this.loadout, {
+      aiming: !!this.aiming,
+      moving,
+      held,
+      alive: p.hp > 0,
+      pinned: p.pin > 0,
+      autoReload: true,
+      rng: this.random,
+    });
+    if (!shot.fired) {
+      if (shot.autoReloaded) this.emit('sound', 'reload');
+      else if (shot.reason === 'empty') {
+        const { spec, state } = activeWeapon(this.loadout);
+        if (!spec.infinite && state.reserve <= 0 && !state.mag) this.push();
+      }
+      return;
+    }
+
+    p.cool = 0;
+    p.flash = shot.muzzle?.flashDuration ?? 0.098;
+    this.alert = 3.5;
+    this.emit('sound', 'shot');
+    if (shot.autoReloaded) this.emit('sound', 'reload');
+
+    const baseYaw = p.yaw;
+    const basePitch = this.pitch + p.kick;
+    const y1 = this.eyeHeight - 0.08;
+    const x1 = p.x + Math.cos(baseYaw) * 0.14;
+    const z1 = p.z + Math.sin(baseYaw) * 0.14;
+
+    const enemyHits = new Map();
+    const canistersToBlow = new Set();
+    const alarmsToRing = new Set();
+
+    for (const pellet of shot.pellets) {
+      const yaw = baseYaw + pellet.yaw;
+      const pitch = basePitch + pellet.pitch;
+      const dx = Math.sin(yaw);
+      const dz = -Math.cos(yaw);
+
+      const eHit = traceRay(this, yaw, pitch, shot.range);
+      const cHit = traceCanister(this, yaw, pitch, shot.range);
+      const aHit = traceAlarm(this, yaw, pitch, shot.range);
+
+      let endDist = shot.range;
+      let hitPoint = null;
+      let isCrit = false;
+
+      if (cHit && (!eHit || cHit.dist <= eHit.dist) && (!aHit || cHit.dist <= aHit.dist)) {
+        endDist = cHit.dist;
+        hitPoint = cHit;
+        canistersToBlow.add(cHit.canister);
+      } else if (aHit && (!eHit || aHit.dist <= eHit.dist)) {
+        endDist = aHit.dist;
+        hitPoint = aHit;
+        alarmsToRing.add(aHit.alarm);
+      } else if (eHit) {
+        endDist = eHit.dist;
+        hitPoint = eHit;
+        isCrit = eHit.zone === 'head';
+        const dmg = weaponDamageAt(shot.weapon, eHit.dist, eHit.zone);
+        let entry = enemyHits.get(eHit.e);
+        if (!entry) {
+          entry = { enemy: eHit.e, damage: 0, pellets: 0, impact: eHit };
+          enemyHits.set(eHit.e, entry);
+        }
+        entry.damage += dmg;
+        entry.pellets += 1;
+        if (eHit.zone === 'head' && entry.impact.zone !== 'head') {
+          entry.impact = eHit;
+        }
+      }
+
+      const x2 = hitPoint ? hitPoint.x : p.x + dx * endDist;
+      const y2 = hitPoint ? hitPoint.y : y1 + Math.tan(pitch) * endDist;
+      const z2 = hitPoint ? hitPoint.z : p.z + dz * endDist;
       this.addTracer(
-        p.x + Math.cos(p.yaw) * 0.14,
+        x1,
         y1,
-        p.z + Math.sin(p.yaw) * 0.14,
+        z1,
         x2,
         y2,
         z2,
-        hit?.zone === 'head' ? 0xffd27a : 0xffe4a8,
-        hit?.zone === 'head',
+        isCrit ? 0xffd27a : shot.tracer?.color ?? 0xffe4a8,
+        isCrit,
       );
-      this.addShake(0.085);
-      this.director?.recordShot?.(this.ammo, 36, this.reserve);
     }
+
+    let anyHit = false;
+    let anyCrit = false;
+    for (const { enemy, damage, pellets, impact } of enemyHits.values()) {
+      if (damage <= 0) continue;
+      anyHit = true;
+      if (impact.zone === 'head') anyCrit = true;
+      this.damage(enemy, damage, impact);
+      if (enemy.hp > 0) {
+        const heavy = enemy.type === 'boss' || enemy.type === 'brute';
+        const staggerScale = heavy ? 0.5 : 1;
+        enemy.stagger = Math.max(enemy.stagger || 0, shot.stagger * Math.min(2.2, 0.7 + pellets * 0.25) * staggerScale);
+        if (shot.knockback > 0.18) {
+          const d = Math.max(0.25, Math.hypot(enemy.x - p.x, enemy.z - p.z));
+          const pushDist = shot.knockback * Math.min(2.4, 0.6 + pellets * 0.28) * (heavy ? 0.35 : 1);
+          this.nav.slide(enemy, ((enemy.x - p.x) / d) * pushDist, ((enemy.z - p.z) / d) * pushDist);
+          interruptSpecial(this, enemy, 'shotgun');
+        }
+      }
+    }
+    if (anyHit) {
+      this.hit = 0.114;
+      this.critical = anyCrit;
+    }
+
+    for (const canister of canistersToBlow) detonateCanister(this, canister);
+    for (const alarm of alarmsToRing) triggerAlarm(this, alarm, 'shot');
+
+    p.kick = Math.min(shot.recoil.maxKick, p.kick + shot.recoil.pitch);
+    p.yaw += shot.recoil.yaw;
+    this.addShake(shot.recoil.screenKick * 2.2);
+    const spec = activeWeapon(this.loadout).spec;
+    this.director?.recordShot?.(shot.mag, spec.magSize, shot.reserve);
   }
   push() {
     const p = this.player;
@@ -430,8 +771,10 @@ export class Crossing extends Campaign {
       kits: this.kits,
       kills: this.kills,
       time: this.time,
+      loadout: cloneLoadout(this.loadout),
     };
-    const { hp, reserve, kits } = this.arrival;
+    const { hp, reserve, kits, loadout } = this.arrival;
+    this._pendingLoadout = cloneLoadout(loadout);
     this.enter(1);
     prepare(this);
     Object.assign(this, { reserve, kits });
@@ -522,8 +865,9 @@ export class Crossing extends Campaign {
     if (this.morinRun && !this.level.hotel && effect === 'finish') return this.enterHotel();
     super.advance();
     if (effect === 'drawer') {
-      const found = Math.min(324 - this.reserve, 30);
-      this.reserve += found;
+      const m4 = this.loadout ? refillAmmo(this.loadout, { slot: 'm4a1', amount: 30 }).added : 0;
+      const sg = this.loadout ? refillAmmo(this.loadout, { slot: 'm870', amount: 8 }).added : 0;
+      const found = m4 + sg;
       if (!this.ammo) this.reload();
       this.emit('tip', (found ? '+' + found + ' đạn' : 'Đã đầy đạn') + ' • Rẽ phải vào phòng ăn lấy thêm');
     }
@@ -538,6 +882,10 @@ export class Crossing extends Campaign {
     }
     if (!this.morinRun) return;
     if (effect === 'search') {
+      if (this.loadout) {
+        this.loadout.slots.m4a1.reserve = Math.min(180, this.loadout.slots.m4a1.reserve);
+        refillAmmo(this.loadout, { slot: 'm870', amount: 16 });
+      }
       this.level.supply.used = true;
       this.emit('sound', 'horn');
     }

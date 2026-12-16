@@ -2,7 +2,7 @@ import { surface, skinProfile } from './special-surface.js?day=26';
 import { specialIds, clipCount, specialMotion, poseBlender } from './special-motion.js?day=26';
 import { patinaMap, weathering } from './patina.js?day=24';
 import { shadows } from './sun.js?day=5';
-import { pbrGlsl } from './pbr.js?day=29';
+import { pbrGlsl } from './pbr.js?day=30';
 import * as T from '../three.js';
 
 export const districtFiles = {

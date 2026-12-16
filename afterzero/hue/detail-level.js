@@ -1,4 +1,67 @@
 import * as T from '../three.js';
+
+// Quality tier pixel caps tuned for iOS WebKit / iPhone 16 Pro Max (A18 Pro).
+export const QUALITY_TIERS = Object.freeze({ low: 0, balanced: 1, high: 2 });
+export const PIXEL_BUDGETS = Object.freeze([412_000, 854_000, 2_150_000]);
+export const HIGH_QUALITY_PIXEL_CAP = 2_150_000;
+const QUALITY_FACTORS = Object.freeze([0.68, 1, 1.39]);
+
+function normalizeSetting(setting = 1) {
+  if (typeof setting === 'string') {
+    const key = setting.toLowerCase();
+    if (key === 'low') return 0;
+    if (key === 'high') return 2;
+    return 1;
+  }
+  if (!Number.isFinite(setting)) return 1;
+  return Math.max(0, Math.min(2, Math.trunc(setting)));
+}
+
+export function resolveQualityTier(setting = 1, scale = 1, software = false) {
+  if (software || (Number.isFinite(scale) && scale < 0.78)) return 0;
+  return normalizeSetting(setting);
+}
+
+export function pixelBudget(setting = 1) {
+  return PIXEL_BUDGETS[normalizeSetting(setting)];
+}
+
+export function adaptRenderScale(scale = 1, fps = 60, capped = false) {
+  if (capped) return 1;
+  const current = Number.isFinite(scale) ? scale : 1;
+  const adjustment =
+    fps < 20 ? -0.21 : fps < 28 ? -0.115 : fps > 34 && fps < 42 ? -0.055 : fps > 56 ? 0.04 : 0;
+  return Math.max(0.61, Math.min(1, current + adjustment));
+}
+
+export function computeRenderResolution(
+  width,
+  height,
+  { setting = 1, scale = 1, dpr = 1, software = false } = {},
+) {
+  const tier = normalizeSetting(setting);
+  const quality = resolveQualityTier(tier, scale, software);
+  const budget = PIXEL_BUDGETS[tier];
+  const safeW = Math.max(1, Number(width) || 1);
+  const safeH = Math.max(1, Number(height) || 1);
+  const safeDpr = Math.max(1, Number.isFinite(dpr) ? dpr : 1);
+  const safeScale = Math.max(0.25, Math.min(1, Number.isFinite(scale) ? scale : 1));
+  const native = Math.min(safeDpr, Math.sqrt(budget / (safeW * safeH)));
+  const fullWidth = Math.max(1, Math.floor(safeW * native));
+  const fullHeight = Math.max(1, Math.floor(safeH * native));
+  return {
+    setting: tier,
+    quality,
+    budget,
+    native,
+    fullWidth,
+    fullHeight,
+    width: Math.max(1, Math.floor(fullWidth * safeScale)),
+    height: Math.max(1, Math.floor(fullHeight * safeScale)),
+    refWidth: tier === 2 ? 484 : 320,
+  };
+}
+
 // The opaque street batches share a single index buffer at every quality.
 // Sort by the shortest triangle edge so we can trim sub-pixel fittings in
 // one draw call. The close-up meshes and the baked sunlight stay unchanged.
@@ -49,7 +112,7 @@ export function prepareStreet(groups, groves) {
       );
     for (const mesh of groves.children)
       mesh.visible = reflect || frustum.intersectsBox(mesh.geometry.boundingBox);
-    const factor = [0.68, 1, 1.39][quality];
+    const factor = QUALITY_FACTORS[quality] ?? 1;
     for (const { geom, counts, min, max, mesh } of batches) {
       if (!reflect && !frustum.intersectsBox(geom.boundingBox)) {
         mesh.visible = false;

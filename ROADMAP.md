@@ -51,26 +51,29 @@ Mục tiêu: Nâng độ chân thực ánh sáng, vật liệu PBR, bóng đổ 
 
 ---
 
-## Giai đoạn 3 — Chiều sâu Gameplay FPS phong cách Left 4 Dead (Đang thực hiện · Huế 29)
+## Giai đoạn 3 — Chiều sâu Gameplay FPS phong cách Left 4 Dead (Hoàn tất · Huế 30)
 
 Mục tiêu: Mang lại nhịp căng thẳng – bùng nổ – hồi phục đặc trưng của Left 4 Dead và khai thác hết bộ 6 zombie đặc biệt.
 
-1. **AI Director thích ứng nhịp trận đấu (`director.js`, `route.js` — Hoàn tất Wave 1):**
+1. **AI Director thích ứng nhịp trận đấu (`director.js`, `route.js` — Hoàn tất · Huế 29):**
    - Theo dõi cường độ chiến đấu (`intensity`: sát thương nhận vào, hạ gục gần đây, áp lực băng đạn/nạp đạn, số zombie áp sát) để luân chuyển tự nhiên các pha *BUILD → PEAK → RELAX*, điều tiết timer horde, cooldown 6 zombie đặc biệt và bảo vệ người chơi khi máu thấp.
-2. **Chống trả & tương tác kỹ năng Zombie đặc biệt (`skills.js`, `acid.js`, `route.js`, `view.js`, `main.js` — Hoàn tất Wave 1):**
+2. **Chống trả & tương tác kỹ năng Zombie đặc biệt (`skills.js`, `acid.js`, `route.js`, `view.js`, `main.js` — Hoàn tất · Huế 29):**
    - Hiển thị quỹ đạo đạn cầu dịch độc của `Spitter` (`fromX`/`fromZ` → `tx`/`tz`) trước khi nổ thành vũng axit shader GGX/caustics (`pool.life < 5.1`).
    - Cho phép dùng `Shove` (`push()`) ngắt đòn vồ giữa không trung của `Hunter` hoặc ngắt tiếng thét gọi bầy của `Screamer` (`interruptSpecial`), kèm húc đẩy lùi & va tường của `Brute`.
    - Bổ sung telemetry `hitstop`, `shakeX`/`shakeY`, vệt đạn `tracers` (`InstancedMesh`) và phản hồi nở tâm ngắm `hitConfirm` trên `#sight`.
-3. **Hệ thống 3 vũ khí Left 4 Dead (`weapons.js` — Module độc lập hoàn tất, tích hợp UI/HUD ở Wave 2):**
-   - Hoàn thiện module thuần ESM cho `M4A1` (tự động), `M870` (pump shotgun 8 viên đạn rải) và `Beretta M9` (lục phụ đạn dự trữ vô hạn).
-   - **Wave 2 tiếp theo:** Tích hợp HUD/nút đổi 3 vũ khí, sự kiện động bối cảnh Huế, đồng bộ `?day=30` và kiểm thử WebGL2.
+3. **Hệ thống 3 vũ khí Left 4 Dead (`weapons.js`, `route.js`, `main.js`, `index.html`, `screen.css`, `1997/cast.js` — Hoàn tất · Huế 30):**
+   - Tích hợp trọn vẹn 3 khe vũ khí `M4A1` (tự động), `M870` (pump shotgun 8 viên đạn rải kèm stagger/knockback mạnh) và `Beretta M9` (lục phụ đạn dự trữ vô hạn `∞`), giữ tương thích ngược cho các bài test `campaign`/`route`/`encounters`/`1997`.
+   - Bổ sung nút chạm đổi súng `#weapon` sạch va chạm trên HUD 932×430, phím `1`/`2`/`3` và `Tab`, hiển thị tên súng + đạn trên `#ammo`, và phân biệt dáng cầm/tia lửa trên `cast.js`.
+4. **Sự kiện động bối cảnh Huế (`encounters.js`, `interior.js`, `route.js`, `view.js` — Hoàn tất · Huế 30):**
+   - **Báo động xe ô tô:** Các xe có báo động trên cầu Trường Tiền / ngã tư Lê Lợi kích hoạt khi bị bắn hoặc va chạm/nhảy lên, gọi bầy horde qua AI Director và nháy đèn pha/hậu 3D (`createAlarmLights`).
+   - **Bình gas & bình chữa cháy nổ:** Đặt dọc cầu Trường Tiền và trong nội thất/sân vườn khách sạn Morin (`game.canisters`); bắn trúng gây nổ AoE sát thương/choáng/ngắt chiêu zombie, kích hoạt phản ứng dây chuyền, `hitstop`/`shake` và vòng sóng xung kích 3D (`createBlastWaves`).
 
 ---
 
-## Giai đoạn 4 — Tinh chỉnh hiệu năng iPhone 16 Pro Max & Kiểm thử phát hành
+## Giai đoạn 4 — Tinh chỉnh hiệu năng iPhone 16 Pro Max & Kiểm thử phát hành (Hoàn tất · Huế 30)
 
 Mục tiêu: Đạt chất lượng phát hành ổn định trên Safari iOS (A18 Pro) và trình duyệt di động.
 
-1. Tinh chỉnh ngưỡng pixel cho cấp **Chi tiết cao** (`prefs.quality = 2`) phù hợp màn hình `2868×1320` của iPhone 16 Pro Max mà không gây throttling nhiệt kéo dài.
-2. Kiểm tra rò rỉ bộ nhớ GPU, loại bỏ hoàn toàn các phân bổ tạm trong render loop.
-3. Chạy trọn bộ kịch bản kiểm thử tự động + Playwright WebGL qua cả 4 chế độ (`Sinh tồn`, `Cả tuyến`, `Dạo phố`, `?morin`, `?infected`) với 0 lỗi trước khi gắn mốc phát hành trên `main`.
+1. Nâng ngưỡng pixel cấp **Chi tiết cao** (`prefs.quality = 2`) trong [`detail-level.js`](./afterzero/hue/detail-level.js) lên `2_150_000` (`HIGH_QUALITY_PIXEL_CAP`) phù hợp A18 Pro iPhone 16 Pro Max trong khi vẫn giữ các mức cân bằng/nhẹ và co giãn thích ứng (`computeRenderResolution`, `adaptRenderScale`).
+2. Loại bỏ phân bổ đối tượng tạm trong vòng lặp `render` của [`view.js`](./afterzero/hue/view.js) (`Vector3`/`Matrix4`/`Quaternion`/`Color`/mảng hằng) và tối ưu `WebGLRenderTarget` phản chiếu mặt sàn Morin (`stencilBuffer: false`, `generateMipmaps: false`, `LinearFilter`).
+3. Đồng bộ cache-bust `?day=30` trên toàn bộ module Huế và `afterzero/1997/cast.js`, vượt qua `93/93` unit/simulation tests (`node --test afterzero/hue/*.test.mjs afterzero/1997/*.test.mjs`) và kiểm thử WebGL2 thực tế trên cấu hình di động `932×430 @ 3x` qua `/afterzero/hue/index.html`, `?morin`, và `?infected`.

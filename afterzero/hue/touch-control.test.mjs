@@ -201,16 +201,16 @@ test('fpsArms updates dark and lightning uniforms while remaining 3-arg compatib
   assert.equal(uniforms.lightning.value, 0);
 });
 
-test('Cache-bust query tags stay aligned across Phase 1 & Hue 29 entrypoints', () => {
+test('Cache-bust query tags stay aligned across Phase 1 & Hue 30 entrypoints', () => {
   const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   const mainSrc = readFileSync(new URL('./main.js', import.meta.url), 'utf8');
   const viewSrc = readFileSync(new URL('./view.js', import.meta.url), 'utf8');
   const castSrc = readFileSync(new URL('../1997/cast.js', import.meta.url), 'utf8');
 
-  assert.match(html, /src="main\.js\?day=29"/);
-  assert.match(mainSrc, /from '\.\/view\.js\?day=29'/);
+  assert.match(html, /src="main\.js\?day=30"/);
+  assert.match(mainSrc, /from '\.\/view\.js\?day=30'/);
   assert.match(mainSrc, /from '\.\/touch-control\.js\?day=27'/);
-  assert.match(viewSrc, /from '\.\/district\.js\?day=29'/);
-  assert.match(viewSrc, /from '\.\.\/1997\/cast\.js\?day=29'/);
-  assert.match(castSrc, /from '\.\.\/hue\/fps-arms\.js\?day=29'/);
+  assert.match(viewSrc, /from '\.\/district\.js\?day=30'/);
+  assert.match(viewSrc, /from '\.\.\/1997\/cast\.js\?day=30'/);
+  assert.match(castSrc, /from '\.\.\/hue\/fps-arms\.js\?day=30'/);
 });

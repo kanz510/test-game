@@ -1,7 +1,7 @@
 import { lobbyBase, panel } from './signs.js?day=25';
 import { decay } from './ruins.js?day=24';
 import { weathering } from './patina.js?day=24';
-import { pbrGlsl } from './pbr.js?day=29';
+import { pbrGlsl } from './pbr.js?day=30';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { streetTree } from './trees.js?day=5';

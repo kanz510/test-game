@@ -1,6 +1,6 @@
 import * as T from '../three.js';
 import { patinaMap } from './patina.js?day=24';
-import { pbrGlsl } from './pbr.js?day=29';
+import { pbrGlsl } from './pbr.js?day=30';
 
 // Pooled corrosive acid puddles and lazy Spitter arc projectile globs.
 // Shares unit geometries and avoids runtime buffer/mesh churn.

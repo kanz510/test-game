@@ -1,4 +1,4 @@
-import { infectedPreview } from './special-preview.js?day=29';
+import { infectedPreview } from './special-preview.js?day=30';
 import { lens } from './lens.js?day=23';
 import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
@@ -6,8 +6,9 @@ import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.j
 import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=21';
 import { soundtrack, direction } from './score.js?day=7';
-import { Crossing, views } from './route.js?day=29';
-import { gameView, loadArt } from './view.js?day=29';
+import { Crossing, views } from './route.js?day=30';
+import { activeWeapon, formatWeaponHud } from './weapons.js?day=30';
+import { gameView, loadArt } from './view.js?day=30';
 import { createTouchController, createFramePacer } from './touch-control.js?day=27';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
@@ -82,6 +83,7 @@ icon('aim', (ring, line) => {
 icon('jump', (_, line) => line('M4 12L12 4L20 12M12 4V18M5 21H19'));
 icon('heal', (_, line) => line('M9 4H15V9H20V15H15V20H9V15H4V9H9Z'));
 icon('reload', (_, line) => line('M19.5 10A8 8 0 1 0 18.5 17 M20 4V10H14'));
+icon('weapon', (_, line) => line('M4 8H19L15 4 M20 16H5L9 20'));
 icon('places', (ring, line) => {
   ring(3, 12, 10);
   line('M20 10C20 15 12 22 12 22S4 15 4 10a8 8 0 0 1 16 0Z');
@@ -256,8 +258,8 @@ function showTitle() {
 function instructions(back) {
   const mobile = matchMedia('(pointer: coarse)').matches;
   const move = mobile
-    ? 'Kéo bên trái để đi, kéo hết cỡ về trước để chạy. Vuốt bên phải để nhìn. Giữ nút bắn và rê để chỉnh hướng.'
-    : 'WASD để đi, Shift để chạy, kéo chuột để nhìn. Chuột trái để bắn, E để lấy đồ, R để nạp, H hồi máu, Q đẩy, C ngắm, Esc tạm dừng.';
+    ? 'Kéo bên trái để đi, kéo hết cỡ về trước để chạy. Vuốt bên phải để nhìn. Giữ nút bắn và rê để chỉnh hướng. Chạm nút đổi súng để chuyển M4A1 / M870 / M9.'
+    : 'WASD để đi, Shift để chạy, kéo chuột để nhìn. Chuột trái để bắn, 1/2/3 hoặc Tab đổi súng, E lấy đồ, R nạp, H hồi máu, Q đẩy, C ngắm, Esc tạm dừng.';
   panel(
     'Cách chơi',
     move +
@@ -628,7 +630,7 @@ const touch = createTouchController({
 const pacer = createFramePacer(13.5);
 function clear() {
   buttons.clear();
-  for (const id of ['jump', 'use', 'heal', 'reload', 'shove']) $(id).classList.remove('held');
+  for (const id of ['jump', 'use', 'heal', 'reload', 'shove', 'weapon']) $(id).classList.remove('held');
   touch.clear();
 }
 const acts = {
@@ -638,6 +640,7 @@ const acts = {
   reload: () => game.reload(),
   shove: () => game.push(),
   aim: () => touch.toggleAim(),
+  weapon: () => game.cycleWeapon(1),
 };
 // A secondary touch does not reliably synthesize a click on iOS.
 for (const [id, fn] of Object.entries(acts)) {
@@ -679,7 +682,13 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault();
   buttons.add(e.code);
   if (game.explore && e.code === 'KeyM') places();
-  if (!game.explore && keys[e.code]) acts[keys[e.code]]();
+  if (!game.explore) {
+    if (keys[e.code]) acts[keys[e.code]]();
+    else if (e.code === 'Digit1') game.selectWeapon(1);
+    else if (e.code === 'Digit2') game.selectWeapon(2);
+    else if (e.code === 'Digit3') game.selectWeapon(3);
+    else if (e.code === 'Tab') game.cycleWeapon(1);
+  }
 });
 window.addEventListener('keyup', (e) => buttons.delete(e.code));
 function drag(viewX, viewY) {
@@ -833,10 +842,19 @@ function hud(now) {
   const confirm = game.hitConfirm;
   const hitActive = game.hit > 0 || !!confirm;
   $('sight').classList.toggle('hit', hitActive);
-  const ammo = game.reloadTime > 0 ? 'Đang nạp…' : game.ammo + ' <small>/ ' + game.reserve + '</small>';
+  const wHud = game.loadout ? formatWeaponHud(game.loadout) : null;
+  const ammo = wHud
+    ? '<span class="wname">' + wHud.name + '</span> ' + wHud.ammoHtml
+    : game.reloadTime > 0
+      ? 'Đang nạp…'
+      : game.ammo + ' <small>/ ' + game.reserve + '</small>';
   if ($('ammo').dataset.value !== ammo) {
     $('ammo').dataset.value = ammo;
     $('ammo').innerHTML = ammo;
+  }
+  if (wHud) {
+    text($('weapon').lastElementChild, String(wHud.slot));
+    $('weapon').setAttribute('aria-label', 'Đổi vũ khí · ' + wHud.label);
   }
   text($('heal').lastElementChild, String(game.kits));
   $('aim').classList.toggle('on', touch.getState().aiming);
@@ -848,8 +866,10 @@ function hud(now) {
   drawCompass(now);
   $('sight').classList.toggle('critical', hitActive && !!(game.critical || confirm?.critical));
   $('sight').classList.toggle('kill', !!confirm?.kill);
+  const spreadExtra = game.loadout && activeWeapon(game.loadout).id === 'm870' ? 0.3 : 0;
   const bloom =
     1 +
+    spreadExtra +
     Math.min(0.65, p.kick * 6.5) +
     (confirm ? 0.22 * (1 - confirm.age / confirm.life) : 0) -
     (game.aiming ? 0.14 : 0);

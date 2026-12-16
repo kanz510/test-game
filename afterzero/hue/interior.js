@@ -70,6 +70,13 @@ export function interior() {
       { type: 'ammo', x: 6.5, z: 25 },
       { type: 'ammo', x: 9, z: 6 },
     ],
+    canisters: [
+      { id: 'ext-morin-lobby', kind: 'extinguisher', x: -1.6, y: 0, z: 21.4, radius: 4.8, damage: 175, exploded: false },
+      { id: 'can-morin-bar', kind: 'canister', x: 6.5, y: 0, z: 21.5, radius: 5.5, damage: 220, exploded: false },
+      { id: 'can-morin-dining', kind: 'canister', x: 9.0, y: 0, z: 9.0, radius: 5.5, damage: 220, exploded: false },
+      { id: 'ext-morin-courtyard', kind: 'extinguisher', x: -4.8, y: 0, z: -12.5, radius: 4.8, damage: 175, exploded: false },
+      { id: 'can-morin-gate-in', kind: 'canister', x: 4.4, y: 0, z: -20.5, radius: 5.5, damage: 220, exploded: false },
+    ],
     goals: [
       { x: -4, z: 23.7, title: 'Lục quầy lễ tân', action: 'Lục ngăn kéo', effect: 'drawer' },
       { x: 0, z: 13, title: 'Theo hành lang ra sân' },

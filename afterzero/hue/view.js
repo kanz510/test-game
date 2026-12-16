@@ -1,15 +1,15 @@
 import { movement } from './motion.js?day=23';
 import { leafDrift } from './leaves.js?day=23';
 import {searchView} from './search-view.js?day=21';
-import { shower } from './rain.js?day=29';
-import { districtFiles, district } from './district.js?day=29';
-import { createAcidPools } from './acid.js?day=29';
-import { streetProps } from './route.js?day=29';
+import { shower } from './rain.js?day=30';
+import { districtFiles, district } from './district.js?day=30';
+import { createAcidPools } from './acid.js?day=30';
+import { parking, streetProps } from './route.js?day=30';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=21';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=29';
+import { createCast } from '../1997/cast.js?day=30';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -19,11 +19,11 @@ import { hotel, city, hotelDoors } from './morin.js?day=25';
 import { streetscape } from './street.js?day=25';
 import { breeze } from './wind.js?day=25';
 import { parkedVehicles } from './vehicles.js?day=25';
-import { daylight, river } from './materials.js?day=29';
+import { daylight, river } from './materials.js?day=30';
 import { bakeSun } from './sun.js?day=5';
-import { prepareStreet } from './detail-level.js?day=5';
+import { prepareStreet, computeRenderResolution } from './detail-level.js?day=30';
 
-import { salon } from './salon.js?day=29';
+import { salon } from './salon.js?day=30';
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
   const urls = {
@@ -116,6 +116,63 @@ function supply(material, med) {
   }
   return end();
 }
+const EMPTY_ARRAY = Object.freeze([]);
+const CANOPY_RADII = Object.freeze([24, 43, 68]);
+const HEADLIGHT_OFFSETS = Object.freeze([
+  [-0.69, 0.64, -2.18],
+  [0.69, 0.64, -2.18],
+]);
+const TAILLIGHT_OFFSETS = Object.freeze([
+  [-0.68, 0.78, 2.15],
+  [0.68, 0.78, 2.15],
+]);
+const FAN_OFFSETS = Object.freeze([
+  [0, 0],
+  [1, 0.5],
+  [-1, 0.4],
+  [0.2, -1],
+]);
+const DEFAULT_TRACER_STYLE = Object.freeze({
+  color: 0xffe4a8,
+  critColor: 0xffd27a,
+  thickness: 1,
+  fanCount: 1,
+  fanSpread: 0,
+});
+const WEAPON_TRACER_STYLE = Object.freeze({
+  m4a1: Object.freeze({ color: 0xffe29a, critColor: 0xffd27a, thickness: 1, fanCount: 1, fanSpread: 0 }),
+  m870: Object.freeze({ color: 0xffc670, critColor: 0xff9a3c, thickness: 1.35, fanCount: 4, fanSpread: 0.048 }),
+  m9: Object.freeze({ color: 0xfff0b8, critColor: 0xffdf80, thickness: 0.85, fanCount: 1, fanSpread: 0 }),
+});
+const CAR_ANCHORS = parking
+  .filter(([type]) => type === 'car')
+  .map(([, x, z, yaw]) => ({ x, z, yaw }));
+
+function resolveCarYaw(x, z) {
+  let bestD2 = 20.25;
+  let yaw = 0;
+  for (let i = 0; i < CAR_ANCHORS.length; i++) {
+    const c = CAR_ANCHORS[i];
+    const dx = c.x - x;
+    const dz = c.z - z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      yaw = c.yaw;
+    }
+  }
+  return yaw;
+}
+
+export function createReflectionTarget(width = 416, height = 214) {
+  return new T.WebGLRenderTarget(width, height, {
+    stencilBuffer: false,
+    generateMipmaps: false,
+    minFilter: T.LinearFilter,
+    magFilter: T.LinearFilter,
+  });
+}
+
 function silhouettes(scene) {
   const mesh = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
@@ -132,9 +189,10 @@ function silhouettes(scene) {
   const m = new T.Matrix4(),
     scale = new T.Vector3();
   return (enemies) => {
+    const list = enemies ?? EMPTY_ARRAY;
     mesh.count = 0;
-    for (const e of enemies) {
-      if (mesh.count >= 48) break;
+    for (let i = 0; i < list.length && mesh.count < 48; i++) {
+      const e = list[i];
       mesh.setMatrixAt(mesh.count++, m.makeScale(1.3, 1, 1.04).setPosition(e.x, 0.035, e.z));
       m.makeRotationY(0.508)
         .scale(scale.set(e.hp ? 2.3 : 1.61, 1, 0.775))
@@ -152,8 +210,8 @@ function group(stage, material, draw) {
   return meshes;
 }
 
-function createTracers(scene) {
-  const max = 24;
+export function createTracers(scene) {
+  const max = 32;
   const mesh = new T.InstancedMesh(
     new T.BoxGeometry(0.016, 0.016, 1),
     new T.MeshBasicMaterial({
@@ -166,6 +224,7 @@ function createTracers(scene) {
     max,
   );
   mesh.frustumCulled = false;
+  mesh.visible = false;
   const a = new T.Vector3(),
     b = new T.Vector3(),
     delta = new T.Vector3(),
@@ -173,6 +232,9 @@ function createTracers(scene) {
     end = new T.Vector3(),
     mid = new T.Vector3(),
     scale = new T.Vector3(),
+    right = new T.Vector3(),
+    up = new T.Vector3(),
+    fanEnd = new T.Vector3(),
     zAxis = new T.Vector3(0, 0, 1);
   const quat = new T.Quaternion(),
     mat4 = new T.Matrix4(),
@@ -181,32 +243,418 @@ function createTracers(scene) {
   mesh.count = 0;
   scene.add(mesh);
   return (game) => {
-    const list = game.tracers || [];
+    const prevCount = mesh.count;
+    const list = game?.tracers ?? EMPTY_ARRAY;
+    const activeWeapon = game?.loadout?.active;
     mesh.count = 0;
     for (let i = 0; i < list.length && mesh.count < max; i++) {
       const tr = list[i];
+      if (!tr) continue;
       const t = Math.min(1, tr.age / (tr.life || 0.11));
       const head = Math.min(1, t * 2.2),
         tail = Math.max(0, t * 1.4 - 0.35);
       if (head <= tail) continue;
+      const weaponId = tr.weapon ?? activeWeapon;
+      const style = WEAPON_TRACER_STYLE[weaponId] ?? DEFAULT_TRACER_STYLE;
+      const fanCount =
+        weaponId === 'm870' && tr.pellet == null && tr.fan !== false && list.length <= 2
+          ? style.fanCount
+          : 1;
       a.set(tr.x1, tr.y1, tr.z1);
       b.set(tr.x2, tr.y2, tr.z2);
       delta.subVectors(b, a);
       const len = delta.length();
       if (len < 0.05) continue;
-      start.lerpVectors(a, b, tail);
-      end.lerpVectors(a, b, head);
-      mid.addVectors(start, end).multiplyScalar(0.5);
-      quat.setFromUnitVectors(zAxis, delta.divideScalar(len));
-      const thickness = (1 - t) * (tr.crit ? 1.5 : 1);
-      scale.set(thickness, thickness, Math.max(0.2, start.distanceTo(end)));
-      mesh.setMatrixAt(mesh.count, mat4.compose(mid, quat, scale));
-      col.setHex(tr.color ?? (tr.crit ? 0xffd27a : 0xffe4a8)).multiplyScalar(1 - t * 0.65);
-      mesh.setColorAt(mesh.count, col);
-      mesh.count++;
+      const baseThickness = (1 - t) * (tr.crit ? 1.5 : 1) * style.thickness;
+      const hex = tr.color ?? (tr.crit ? style.critColor : style.color);
+      if (fanCount > 1) {
+        right.set(-delta.z, 0, delta.x);
+        if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
+        else right.normalize();
+        up.crossVectors(right, delta).normalize();
+      }
+      for (let f = 0; f < fanCount && mesh.count < max; f++) {
+        if (f === 0) {
+          fanEnd.copy(b);
+        } else {
+          const offset = FAN_OFFSETS[f];
+          const spread = len * style.fanSpread;
+          fanEnd
+            .copy(b)
+            .addScaledVector(right, offset[0] * spread)
+            .addScaledVector(up, offset[1] * spread);
+        }
+        delta.subVectors(fanEnd, a);
+        const segLen = delta.length();
+        if (segLen < 0.05) continue;
+        start.lerpVectors(a, fanEnd, tail);
+        end.lerpVectors(a, fanEnd, head);
+        mid.addVectors(start, end).multiplyScalar(0.5);
+        quat.setFromUnitVectors(zAxis, delta.divideScalar(segLen));
+        const thickness = f === 0 ? baseThickness : baseThickness * 0.78;
+        scale.set(thickness, thickness, Math.max(0.2, start.distanceTo(end)));
+        mesh.setMatrixAt(mesh.count, mat4.compose(mid, quat, scale));
+        col.setHex(hex).multiplyScalar(1 - t * 0.65);
+        mesh.setColorAt(mesh.count, col);
+        mesh.count++;
+      }
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.visible = mesh.count > 0;
+    if (mesh.count > 0 || prevCount > 0) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  };
+}
+
+export function createAlarmLights(scene) {
+  const maxAlarms = 8;
+  const lightsMesh = new T.InstancedMesh(
+    new T.SphereGeometry(0.16, 8, 6),
+    new T.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.94,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+    maxAlarms * 4,
+  );
+  const beamsMesh = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.42,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+    maxAlarms * 2,
+  );
+  lightsMesh.frustumCulled = false;
+  beamsMesh.frustumCulled = false;
+  lightsMesh.visible = false;
+  beamsMesh.visible = false;
+  lightsMesh.count = 0;
+  beamsMesh.count = 0;
+  const pos = new T.Vector3(),
+    scale = new T.Vector3(),
+    up = new T.Vector3(0, 1, 0),
+    quat = new T.Quaternion(),
+    mat4 = new T.Matrix4(),
+    col = new T.Color(0xfff0b8);
+  lightsMesh.setColorAt(0, col);
+  beamsMesh.setColorAt(0, col);
+  scene.add(lightsMesh, beamsMesh);
+
+  return (game) => {
+    const prevLights = lightsMesh.count;
+    const prevBeams = beamsMesh.count;
+    lightsMesh.count = 0;
+    beamsMesh.count = 0;
+    const list = !game?.level?.hotel ? (game?.alarms ?? EMPTY_ARRAY) : EMPTY_ARRAY;
+    const time = game?.time ?? 0;
+
+    for (let i = 0; i < list.length && lightsMesh.count + 4 <= maxAlarms * 4; i++) {
+      const alarm = list[i];
+      if (!alarm || !alarm.triggered || !(alarm.timer > 0)) continue;
+      const ax = alarm.x || 0;
+      const ay = alarm.groundY ?? (alarm.h ? Math.max(0, (alarm.y ?? 0) - alarm.h * 0.5) : (alarm.y ?? 0));
+      const az = alarm.z || 0;
+      const yaw = Number.isFinite(alarm.yaw) ? alarm.yaw : resolveCarYaw(ax, az);
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      const strobe =
+        typeof alarm.flash === 'number'
+          ? Math.max(0.06, Math.min(1, alarm.flash))
+          : 0.5 + 0.5 * Math.sin(time * 18 + i * 1.7);
+      const headGain = 0.22 + 0.78 * strobe;
+      const tailGain = 0.22 + 0.78 * (1 - strobe * 0.65);
+
+      quat.setFromAxisAngle(up, yaw);
+
+      for (let k = 0; k < 2; k++) {
+        const hl = HEADLIGHT_OFFSETS[k];
+        pos.set(ax + hl[0] * cosY + hl[2] * sinY, ay + hl[1], az - hl[0] * sinY + hl[2] * cosY);
+        const hs = 0.95 + 0.45 * strobe;
+        scale.set(hs, hs, hs);
+        lightsMesh.setMatrixAt(lightsMesh.count, mat4.compose(pos, quat, scale));
+        col.setHex(0xfff0b8).multiplyScalar(headGain);
+        lightsMesh.setColorAt(lightsMesh.count, col);
+        lightsMesh.count++;
+
+        const tl = TAILLIGHT_OFFSETS[k];
+        pos.set(ax + tl[0] * cosY + tl[2] * sinY, ay + tl[1], az - tl[0] * sinY + tl[2] * cosY);
+        const ts = 0.9 + 0.4 * (1 - strobe * 0.5);
+        scale.set(ts, ts, ts);
+        lightsMesh.setMatrixAt(lightsMesh.count, mat4.compose(pos, quat, scale));
+        col.setHex(0xff2e1c).multiplyScalar(tailGain);
+        lightsMesh.setColorAt(lightsMesh.count, col);
+        lightsMesh.count++;
+      }
+
+      if (beamsMesh.count + 2 <= maxAlarms * 2) {
+        pos.set(ax - 3.45 * sinY, ay + 0.045, az - 3.45 * cosY);
+        scale.set(2.2, 1, 3.2);
+        beamsMesh.setMatrixAt(beamsMesh.count, mat4.compose(pos, quat, scale));
+        col.setHex(0xffe8a6).multiplyScalar(headGain * 0.8);
+        beamsMesh.setColorAt(beamsMesh.count, col);
+        beamsMesh.count++;
+
+        pos.set(ax + 3.25 * sinY, ay + 0.045, az + 3.25 * cosY);
+        scale.set(1.9, 1, 2.3);
+        beamsMesh.setMatrixAt(beamsMesh.count, mat4.compose(pos, quat, scale));
+        col.setHex(0xff3020).multiplyScalar(tailGain * 0.75);
+        beamsMesh.setColorAt(beamsMesh.count, col);
+        beamsMesh.count++;
+      }
+    }
+
+    lightsMesh.visible = lightsMesh.count > 0;
+    beamsMesh.visible = beamsMesh.count > 0;
+    if (lightsMesh.count > 0 || prevLights > 0) {
+      lightsMesh.instanceMatrix.needsUpdate = true;
+      if (lightsMesh.instanceColor) lightsMesh.instanceColor.needsUpdate = true;
+    }
+    if (beamsMesh.count > 0 || prevBeams > 0) {
+      beamsMesh.instanceMatrix.needsUpdate = true;
+      if (beamsMesh.instanceColor) beamsMesh.instanceColor.needsUpdate = true;
+    }
+  };
+}
+
+export function createBlastWaves(scene) {
+  const maxBlasts = 16;
+  const ringMesh = new T.InstancedMesh(
+    new T.RingGeometry(0.72, 1.0, 28).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({
+      color: 0xffffff,
+      side: T.DoubleSide,
+      transparent: true,
+      opacity: 0.92,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+    maxBlasts,
+  );
+  const flashMesh = new T.InstancedMesh(
+    new T.SphereGeometry(1, 14, 10),
+    new T.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.85,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+    maxBlasts,
+  );
+  ringMesh.frustumCulled = false;
+  flashMesh.frustumCulled = false;
+  ringMesh.visible = false;
+  flashMesh.visible = false;
+  ringMesh.count = 0;
+  flashMesh.count = 0;
+  const pos = new T.Vector3(),
+    scale = new T.Vector3(),
+    quat = new T.Quaternion(),
+    mat4 = new T.Matrix4(),
+    col = new T.Color(0xff9636);
+  ringMesh.setColorAt(0, col);
+  flashMesh.setColorAt(0, col);
+  scene.add(ringMesh, flashMesh);
+
+  return (game) => {
+    const prevRings = ringMesh.count;
+    const prevFlashes = flashMesh.count;
+    ringMesh.count = 0;
+    flashMesh.count = 0;
+    const list = game?.blasts ?? EMPTY_ARRAY;
+
+    for (let i = 0; i < list.length && ringMesh.count < maxBlasts; i++) {
+      const blast = list[i];
+      if (!blast) continue;
+      const maxLife = blast.maxLife > 0 ? blast.maxLife : 0.45;
+      const rawLife = Number.isFinite(blast.life) ? blast.life : 0;
+      const lifeRatio = Math.max(0, Math.min(1, rawLife / maxLife));
+      if (lifeRatio <= 0) continue;
+
+      const progress = 1 - lifeRatio;
+      const radius = blast.radius > 0 ? blast.radius : 4.2;
+      const bx = blast.x || 0;
+      const by = blast.y ?? 0;
+      const bz = blast.z || 0;
+      const isExtinguisher = blast.kind === 'extinguisher';
+      const decay = lifeRatio * lifeRatio;
+
+      const ringRadius = radius * (0.2 + 0.95 * (1 - (1 - progress) * (1 - progress)));
+      pos.set(bx, by + 0.08, bz);
+      scale.set(ringRadius, 1, ringRadius);
+      ringMesh.setMatrixAt(ringMesh.count, mat4.compose(pos, quat, scale));
+      col.setHex(isExtinguisher ? 0xb8ecff : 0xff9636).multiplyScalar(decay);
+      ringMesh.setColorAt(ringMesh.count, col);
+      ringMesh.count++;
+
+      const flashPulse = Math.sin(Math.min(1, progress * 3.0) * Math.PI * 0.5);
+      const flashScale = Math.max(0.18, radius * (0.16 + 0.36 * flashPulse) * (0.3 + 0.7 * lifeRatio));
+      pos.set(bx, by + 0.52, bz);
+      scale.set(flashScale, flashScale * 0.82, flashScale);
+      flashMesh.setMatrixAt(flashMesh.count, mat4.compose(pos, quat, scale));
+      col.setHex(isExtinguisher ? 0xdcf6ff : 0xffb854).multiplyScalar(decay);
+      flashMesh.setColorAt(flashMesh.count, col);
+      flashMesh.count++;
+    }
+
+    ringMesh.visible = ringMesh.count > 0;
+    flashMesh.visible = flashMesh.count > 0;
+    if (ringMesh.count > 0 || prevRings > 0) {
+      ringMesh.instanceMatrix.needsUpdate = true;
+      if (ringMesh.instanceColor) ringMesh.instanceColor.needsUpdate = true;
+    }
+    if (flashMesh.count > 0 || prevFlashes > 0) {
+      flashMesh.instanceMatrix.needsUpdate = true;
+      if (flashMesh.instanceColor) flashMesh.instanceColor.needsUpdate = true;
+    }
+  };
+}
+
+function mergeCanisterParts(parts) {
+  const pos = [];
+  const norm = [];
+  const col = [];
+  const idx = [];
+  const radial = 12;
+  const tmpColor = new T.Color();
+  for (const part of parts) {
+    const g = new T.CylinderGeometry(part.rTop, part.rBot, part.h, radial);
+    g.translate(0, part.y, 0);
+    const pAttr = g.attributes.position;
+    const nAttr = g.attributes.normal;
+    const base = pos.length / 3;
+    tmpColor.setHex(part.color);
+    for (let i = 0; i < pAttr.count; i++) {
+      pos.push(pAttr.getX(i), pAttr.getY(i), pAttr.getZ(i));
+      norm.push(nAttr.getX(i), nAttr.getY(i), nAttr.getZ(i));
+      col.push(tmpColor.r, tmpColor.g, tmpColor.b);
+    }
+    const gIdx = g.index;
+    for (let i = 0; i < gIdx.count; i++) idx.push(base + gIdx.getX(i));
+    g.dispose();
+  }
+  const out = new T.BufferGeometry();
+  out.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+  out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  out.setIndex(idx);
+  out.computeBoundingSphere();
+  return out;
+}
+
+export function createCanisters(scene) {
+  const maxCanisters = 16;
+  const mat = new T.ShaderMaterial({
+    uniforms: {
+      dark: { value: 0 },
+      flash: { value: 0 },
+      stormFlash: { value: 0 },
+      indoor: { value: 0 },
+    },
+    vertexShader: `
+      attribute vec3 color;
+      varying vec3 vColor, vNorm, vView;
+      void main() {
+        vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vNorm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+        vColor = color;
+        vec4 mv = viewMatrix * world;
+        vView = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying vec3 vColor, vNorm, vView;
+      uniform float dark, flash, stormFlash, indoor;
+      void main() {
+        vec3 n = normalize(vNorm);
+        vec3 v = normalize(vView);
+        vec3 sunDir = normalize(vec3(-0.55, 0.78, 0.32));
+        float diff = max(0.0, dot(n, sunDir));
+        float hemi = 0.5 + 0.5 * n.y;
+        float spec = pow(max(0.0, dot(reflect(-sunDir, n), v)), 18.0) * 0.26;
+        vec3 light = mix(
+          vec3(0.46, 0.52, 0.56) + 0.14 * hemi + diff * vec3(0.42, 0.39, 0.34),
+          vec3(0.68, 0.61, 0.53) * (0.85 + 0.22 * hemi),
+          indoor
+        );
+        float cone = smoothstep(0.84, 0.985, v.z);
+        float falloff = 1.0 / (1.0 + 0.015 * dot(vView, vView));
+        float dim = 1.0 - indoor * dark * (0.78 - 0.72 * cone * falloff);
+        vec3 c = vColor * light * dim + vec3(1.0, 0.94, 0.86) * spec * dim;
+        if (indoor < 0.5 && stormFlash > 0.001) {
+          c += vColor * vec3(0.32, 0.40, 0.52) * stormFlash * (0.35 + 0.65 * hemi);
+        }
+        c += vColor * vec3(1.0, 0.68, 0.30) * flash / (1.0 + dot(vView, vView));
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+
+  const canGeom = mergeCanisterParts([
+    { rTop: 0.145, rBot: 0.155, h: 0.05, y: 0.025, color: 0x3b3d40 },
+    { rTop: 0.165, rBot: 0.175, h: 0.42, y: 0.26, color: 0xc92a1a },
+    { rTop: 0.171, rBot: 0.171, h: 0.07, y: 0.31, color: 0xf0b832 },
+    { rTop: 0.11, rBot: 0.162, h: 0.08, y: 0.51, color: 0xb42214 },
+    { rTop: 0.045, rBot: 0.055, h: 0.09, y: 0.59, color: 0xd9a84e },
+    { rTop: 0.115, rBot: 0.115, h: 0.06, y: 0.58, color: 0x991c12 },
+  ]);
+  const extGeom = mergeCanisterParts([
+    { rTop: 0.098, rBot: 0.102, h: 0.48, y: 0.24, color: 0xd9231b },
+    { rTop: 0.103, rBot: 0.103, h: 0.14, y: 0.27, color: 0xeae6da },
+    { rTop: 0.055, rBot: 0.098, h: 0.06, y: 0.51, color: 0xc21e16 },
+    { rTop: 0.036, rBot: 0.048, h: 0.11, y: 0.59, color: 0x262b30 },
+    { rTop: 0.024, rBot: 0.042, h: 0.07, y: 0.66, color: 0x1a1e22 },
+  ]);
+
+  const canMesh = new T.InstancedMesh(canGeom, mat, maxCanisters);
+  const extMesh = new T.InstancedMesh(extGeom, mat, maxCanisters);
+  canMesh.frustumCulled = false;
+  extMesh.frustumCulled = false;
+  canMesh.visible = false;
+  extMesh.visible = false;
+  canMesh.count = 0;
+  extMesh.count = 0;
+  scene.add(canMesh, extMesh);
+
+  const pos = new T.Vector3(),
+    scale = new T.Vector3(1, 1, 1),
+    quat = new T.Quaternion(),
+    mat4 = new T.Matrix4();
+
+  return (game) => {
+    const prevCan = canMesh.count;
+    const prevExt = extMesh.count;
+    canMesh.count = 0;
+    extMesh.count = 0;
+    const list = game?.canisters ?? EMPTY_ARRAY;
+
+    mat.uniforms.dark.value = game?.level?.dark || 0;
+    mat.uniforms.flash.value = (game?.player?.flash || 0) * 9;
+    mat.uniforms.stormFlash.value = game?.level?.lightning || 0;
+    mat.uniforms.indoor.value = game?.level?.hotel ? 1 : 0;
+
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (!c || c.exploded) continue;
+      pos.set(c.x || 0, c.y ?? 0, c.z || 0);
+      mat4.compose(pos, quat, scale);
+      if (c.kind === 'extinguisher') {
+        if (extMesh.count < maxCanisters) extMesh.setMatrixAt(extMesh.count++, mat4);
+      } else if (canMesh.count < maxCanisters) {
+        canMesh.setMatrixAt(canMesh.count++, mat4);
+      }
+    }
+
+    canMesh.visible = canMesh.count > 0;
+    extMesh.visible = extMesh.count > 0;
+    if (canMesh.count > 0 || prevCan > 0) canMesh.instanceMatrix.needsUpdate = true;
+    if (extMesh.count > 0 || prevExt > 0) extMesh.instanceMatrix.needsUpdate = true;
   };
 }
 
@@ -218,7 +666,7 @@ export function gameView(renderer, assets, level, compact = false) {
   const cam = new T.PerspectiveCamera(60, 2, 0.072, 875);
   const eye = new T.PerspectiveCamera(63, 2, 0.018, 4);
   const mirror = new T.PerspectiveCamera();
-  const reflection = new T.WebGLRenderTarget(416, 214);
+  const reflection = createReflectionTarget(416, 214);
   for (const t of [assets.grit, assets.weave, assets.streetMap, assets.grain, assets.road])
     t.wrapS = t.wrapT = T.RepeatWrapping;
   assets.road.anisotropy = 2;
@@ -339,15 +787,17 @@ export function gameView(renderer, assets, level, compact = false) {
     bufferHeight = 0,
     preset = -1;
   function resize(w, h, setting = 1, scale = 1) {
-    quality = renderer.software || scale < 0.78 ? 0 : setting;
+    const res = computeRenderResolution(w, h, {
+      setting,
+      scale,
+      dpr: globalThis.devicePixelRatio || 1,
+      software: !!renderer.software,
+    });
+    quality = res.quality;
     art?.detail(quality);
     uniforms.quick.value = quality === 0 ? 1 : 0;
-    const budget = [412000, 854000, 1560000][setting];
-    const native = Math.min(globalThis.devicePixelRatio || 1, Math.sqrt(budget / (w * h)));
-    const fullWidth = Math.max(1, Math.floor(w * native)),
-      fullHeight = Math.max(1, Math.floor(h * native));
-    let width = Math.max(1, Math.floor(fullWidth * scale)),
-      height = Math.max(1, Math.floor(fullHeight * scale));
+    const { fullWidth, fullHeight } = res;
+    let { width, height } = res;
     if (renderer.software) renderer.setSize(width, height, false);
     else {
       // A new WebGL drawing buffer can flash black on WebKit. Reuse it when
@@ -369,8 +819,10 @@ export function gameView(renderer, assets, level, compact = false) {
     }
     flow.screen.value.set(width, height);
     eye.aspect = cam.aspect = w / h;
-    const refWidth = setting === 2 ? 484 : 320;
-    reflection.setSize(refWidth, Math.ceil((refWidth * h) / w));
+    const refHeight = Math.max(1, Math.ceil((res.refWidth * h) / Math.max(1, w)));
+    if (reflection.width !== res.refWidth || reflection.height !== refHeight) {
+      reflection.setSize(res.refWidth, refHeight);
+    }
     eye.updateProjectionMatrix();
     cam.updateProjectionMatrix();
     frame = 0;
@@ -381,11 +833,17 @@ export function gameView(renderer, assets, level, compact = false) {
   const rain=renderer.software?null:shower(scene);
   const showAcid=renderer.software?()=>{}:createAcidPools(scene);
   const showTracers=renderer.software?null:createTracers(scene);
+  const showAlarms=renderer.software?null:createAlarmLights(scene);
+  const showBlasts=renderer.software?null:createBlastWaves(scene);
+  const showCanisters=renderer.software?null:createCanisters(scene);
   function render(game) {
     rain?.(game,quality);
     searches?.(game);
     showAcid(game);
     showTracers?.(game);
+    showAlarms?.(game);
+    showBlasts?.(game);
+    showCanisters?.(game);
     const p = game.player;
     const dt = limit(game.time - previous, 0, 0.1);
     previous = game.time;
@@ -413,7 +871,7 @@ export function gameView(renderer, assets, level, compact = false) {
       spans(p.z, quality, renderer.software);
       parked?.(p, quality, game.original);
       for (const { near, far, x, z } of canopies) {
-        const radius = [24, 43, 68][quality] + (near.visible ? 3 : 0);
+        const radius = CANOPY_RADII[quality] + (near.visible ? 3 : 0);
         near.visible = (p.x - x) ** 2 + (p.z - z) ** 2 < radius * radius;
         far.visible = !near.visible;
       }
@@ -422,9 +880,9 @@ export function gameView(renderer, assets, level, compact = false) {
       wildlife(game.time);
     }
     cast.show(game, !game.explore && p.pace > 0.1, game.explore ? 0 : zoom);
-    shadows(game.enemies);
+    shadows(game.enemies ?? EMPTY_ARRAY);
     splatter(game);
-    const available = game.level.cases ?? game.level.loot;
+    const available = game.level?.cases ?? game.level?.loot ?? EMPTY_ARRAY;
     for (let i = 0; i < Math.max(cache.length, available.length); i++) {
       const item = available[i];
       if (item && cache[i]?.userData.type !== item.type) {

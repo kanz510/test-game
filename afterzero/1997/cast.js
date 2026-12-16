@@ -1,7 +1,7 @@
 import { heightScale } from './campaign.js?hu97=1';
 // Shares Afterzero's Sculta meshes, skinning, material shaders and first-person rig.
 import * as T from '../three.js';
-import { fpsArms } from '../hue/fps-arms.js?day=29';
+import { fpsArms } from '../hue/fps-arms.js?day=30';
 const V = T.Vector3,
   M = T.Matrix4,
   PI = Math.PI,
@@ -1166,15 +1166,18 @@ void main(){
       step = p.phase,
       walk = p.pace,
       aim = aiming;
+    const weaponId = game.loadout?.active || 'm4a1';
+    const slotIdx = weaponId === 'm870' ? 1 : weaponId === 'm9' ? 2 : 0;
+    const reloadDur = game.loadout ? (slotIdx === 1 ? 2.1 : slotIdx === 2 ? 1.35 : 1.8) : 1.42;
     const kick = p.flash * 10,
       reloading = game.reloadTime,
       index = 0,
       drop = Math.max(0, (p.pushTime || 0) - 0.56) * 1.8;
     const loading = reloading > 0,
-      pose = reloadPose(loading ? 1 - reloading / 1.42 : 0);
+      pose = reloadPose(loading ? 1 - reloading / reloadDur : 0);
     const tilt = loading ? pose.tilt : 0;
-    const wx = mix(0.242, 0, aim),
-      wy = mix(-0.234, index === 2 ? -0.182 : -0.148, aim);
+    const wx = mix(slotIdx === 2 ? 0.205 : 0.242, 0, aim),
+      wy = mix(slotIdx === 1 ? -0.244 : -0.234, slotIdx === 2 ? -0.182 : slotIdx === 1 ? -0.156 : -0.148, aim);
     weaponRig.position.set(
       wx + 0.017 * walk * sin(step) + 0.048 * tilt,
       wy +
@@ -1183,10 +1186,10 @@ void main(){
         0.067 * tilt +
         sin(clock * 2.6) * 0.003 +
         (assets.heroFile ? 0.005 * (walk + Math.max(0, 1 - p.hp / 55)) * sin(clock * 4.4) : 0),
-      -0.553 + 0.116 * aim + kick * 0.097,
+      -0.553 + (slotIdx === 2 ? 0.045 : slotIdx === 1 ? -0.025 : 0) + 0.116 * aim + kick * (slotIdx === 1 ? 0.135 : 0.097),
     );
     weaponRig.rotation.set(
-      0.084 - 0.086 * aim + kick * 0.108 - drop * 0.39 - 0.14 * tilt,
+      0.084 - 0.086 * aim + kick * (slotIdx === 1 ? 0.15 : 0.108) - drop * 0.39 - 0.14 * tilt,
       0.147 * (1 - aim) + drop * 0.45 + 0.28 * tilt,
       -0.042 * (1 - aim) + drop * 0.81 + 0.51 * tilt,
       'YXZ',
@@ -1199,25 +1202,37 @@ void main(){
     reloadHand.visible = true;
     const travel = loading ? pose.tilt : 0;
     reloadHand.position.set(
-      -0.008 - 0.011 * (index === 2) - 0.027 * travel,
-      0.014 - 0.007 * (index === 2) - 0.087 * travel - 0.132 * fall,
-      0.121 * travel,
+      -0.008 - 0.011 * (slotIdx === 2) + (slotIdx === 1 ? 0.012 : 0) - 0.027 * travel,
+      0.014 - 0.007 * (slotIdx === 2) - (slotIdx === 1 ? 0.01 : 0) - 0.087 * travel - 0.132 * fall,
+      (slotIdx === 2 ? -0.025 : 0) + 0.121 * travel,
     );
-    reloadHand.rotation.z = -0.07 * travel + 0.34 * fall;
+    reloadHand.rotation.z = -0.07 * travel + 0.34 * fall + (slotIdx === 1 ? -0.06 : slotIdx === 2 ? 0.05 : 0);
     if (updateArms) updateArms(reloadHand, game.level.hotel, kick, game.level.dark || 0, game.level.lightning || 0);
 
     flashSprite.position.set(0, 0.012, -propMuzzle[index] - 0.015);
     flashSprite.visible = kick > 0.19;
-    flashSprite.scale.setScalar(kick * 0.69);
+    flashSprite.scale.setScalar(kick * (slotIdx === 1 ? 0.92 : slotIdx === 2 ? 0.52 : 0.69));
+    flashSprite.material.color.setHex(slotIdx === 1 ? 0xff9a44 : slotIdx === 2 ? 0xffe082 : 0xffb347);
     flashSprite.material.opacity = kick;
     handMat.uniforms.flash.value = kick;
 
-    handMat.uniforms.charge.value = game.ammo / 36;
+    handMat.uniforms.charge.value = game.ammo / (game.magSize || 36);
     const inspecting = cosmetic && game.displayProp && !game.inHand;
     weaponRig.visible = p.hp > 0 && !inspecting;
     if (cosmetic) {
-      cosmetic.position.set(0.01, -0.079 - 0.012 * aim, -0.074);
-      cosmetic.scale.setScalar(0.692 * 0.9);
+      if (slotIdx === 1) {
+        cosmetic.position.set(0.012, -0.088 - 0.01 * aim, -0.068);
+        cosmetic.scale.set(0.74, 0.67, 0.68);
+        cosmetic.rotation.set(-0.025, 0, 0);
+      } else if (slotIdx === 2) {
+        cosmetic.position.set(0.004, -0.072 - 0.008 * aim, -0.056);
+        cosmetic.scale.set(0.49, 0.54, 0.42);
+        cosmetic.rotation.set(0.02, 0, 0);
+      } else {
+        cosmetic.position.set(0.01, -0.079 - 0.012 * aim, -0.074);
+        cosmetic.scale.setScalar(0.692 * 0.9);
+        cosmetic.rotation.set(0, 0, 0);
+      }
       cosmetic.material.uniforms.room.value = game.level.hotel ? 1 : 0;
       cosmetic.material.uniforms.pulse.value = kick;
       part.visible = false;

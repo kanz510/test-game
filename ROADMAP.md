@@ -1,0 +1,72 @@
+# ROADMAP.md — Lộ trình phát triển Afterzero Huế
+
+Lộ trình nâng cấp toàn diện **Afterzero Huế** (`afterzero/hue/`) theo định hướng đồ họa photorealistic tiệm cận Unreal Engine, gameplay FPS sinh tồn phong cách Left 4 Dead, và hiệu năng ổn định trên Safari iPhone 16 Pro Max.
+
+---
+
+## Giai đoạn 0 — Tiếp quản, đồng bộ & đánh giá hiện trạng (Hoàn tất)
+
+- Đồng bộ `main` với `origin/main` (`5f78511`) và tạo nhánh dự phòng `backup/pre-takeover-hue26`.
+- Kiểm toán toàn bộ mã nguồn `afterzero/hue/`, `afterzero/1997/`, pipeline đóng gói `asset-inbox`, toàn bộ 12 bộ `node --test` (54/54 PASS) và kiểm tra WebGL thực tế trên cấu hình iPhone 16 Pro Max (`932×430 @ 3x`).
+- Thiết lập [AGENTS.md](./AGENTS.md) và [ROADMAP.md](./ROADMAP.md) để quản lý xuyên suốt.
+
+---
+
+## Giai đoạn 1 — Sửa lỗi tồn đọng, ổn định cảm ứng đa điểm & khung hình Safari iOS
+
+Mục tiêu: Xử lý toàn bộ lỗi logic, điều khiển chạm và chiếu sáng tồn đọng trước khi nâng cấp đồ họa/gameplay.
+
+1. **Sửa lỗi điều khiển đa điểm (`afterzero/hue/main.js`):**
+   - Tách quyền điều khiển xoay camera khỏi ngón thứ hai khi đang giữ `#look` và `#fire` đồng thời (tránh nhân đôi delta `drag(dx, dy)` khi chơi 3 ngón / claw grip).
+   - Reset trạng thái `aiming` (`game.aiming`) và đồng bộ lớp `.held` trên nút `#aim` trong `clear()`, `pause()`, `showTitle()` để không bị kẹt FOV ngắm sau khi tạm dừng hoặc chuyển tab.
+   - Tính sẵn toạ độ tâm joystick để giảm reflow DOM khi chạm `pointerdown`.
+2. **Sửa lỗi chiếu sáng lúc mất điện trong Morin (`afterzero/hue/district.js`, `fps-arms.js`):**
+   - Bổ sung uniform `outage`, `torchDir`, `flash` cho vật liệu `room` (cửa Pháp #23, bình chữa cháy #28 và nội thất GLB trong Morin) để đồng bộ tối theo mất điện và vùng sáng đèn pin giống tường/sàn `salon.js`.
+   - Đồng bộ độ tối `room` / `outage` và ánh chớp tia lửa súng lên cặp tay FPS (`fps-arms.js`).
+3. **Ổn định nhịp khung hình 120Hz ProMotion & phục hồi WebGL (`afterzero/hue/main.js`, `view.js`):**
+   - Cải thiện điều kiện lọc frame-rate (`delta < 11` dễ tạo nhịp giật 60/40 FPS trên màn hình 120Hz của iPhone 16 Pro Max) thành bộ tích luỹ ổn định 60 FPS.
+   - Bổ sung phục hồi sạch khi `webglcontextlost` / fallback khi tạm dừng mà không làm mất ngữ cảnh màn chơi một cách đột ngột.
+4. **Kiểm thử tự động Giai đoạn 1:**
+   - Thêm unit test cho state machine đa điểm (`pointerdown`/`pointermove`/`pointercancel`/`clear`) và kiểm tra tính nhất quán query `?day=N` giữa `index.html` và các module.
+
+---
+
+## Giai đoạn 2 — Nâng cấp đồ họa tiệm cận Unreal Engine (Photorealistic Huế)
+
+Mục tiêu: Nâng độ chân thực ánh sáng, vật liệu PBR, bóng đổ và không khí hoang tàn mưa bão miền Trung mà vẫn giữ 60 FPS trên iPhone 16 Pro Max.
+
+1. **Ánh sáng điện ảnh & PBR chuẩn hóa (`materials.js`, `salon.js`, `district.js`, `fps-arms.js`):**
+   - Áp dụng curve **ACES Filmic Tone Mapping** và tính toán ánh sáng trong không gian tuyến tính đồng nhất trên toàn bộ shader ngoài trời, nội thất Morin, nhân vật và tay FPS.
+   - Nâng cấp specular theo mô hình GGX microfacet dựa trên độ nhám (roughness) vật liệu thật (thép ướt, mặt đường ngập nước, da/vải zombie, vữa rêu).
+2. **Pipeline Normal & Roughness từ Blender GLB (`pack-district.py`, `district.js`):**
+   - Đóng gói và sample thêm map Normal + Roughness cho các model GLB trọng tâm từ `asset-inbox` (xe máy, ô tô, nội thất Morin, 6 zombie đặc biệt).
+   - Cho phép xe cộ, đạo cụ và zombie hứng bóng đổ `sunAt(wp, n)` và ánh chớp đầu nòng súng (`flash`) thay vì chỉ dùng ánh sáng môi trường phẳng.
+3. **Không khí Huế hoang tàn, rong rêu & mưa giông:**
+   - Kết nối cường độ tia chớp (`game.level.lightning`) trực tiếp vào ánh sáng bầu trời, mặt sông Hương, vũng nước mặt đường và hạt mưa 3D thay vì chỉ nháy overlay CSS 2D.
+   - Thay vũng axit `Spitter` từ đĩa `MeshBasicMaterial` phẳng sang shader sủi bọt phát sáng có biên ướt bám mặt đường.
+   - Tăng chiều sâu vệt nước chảy, rêu chân tường, bụi bẩn tích tụ ở gầm xe và ánh đèn pin quét sương bụi bên trong Morin khi mất điện.
+
+---
+
+## Giai đoạn 3 — Chiều sâu Gameplay FPS phong cách Left 4 Dead
+
+Mục tiêu: Mang lại nhịp căng thẳng – bùng nổ – hồi phục đặc trưng của Left 4 Dead và khai thác hết bộ 6 zombie đặc biệt.
+
+1. **AI Director thích ứng nhịp trận đấu (`encounters.js`, `route.js`):**
+   - Theo dõi cường độ chiến đấu (`intensity`: sát thương nhận vào, lượng đạn, số zombie đang áp sát) để luân chuyển tự nhiên các pha *Build-Up → Peak Horde → Relax*, điều tiết đợt `runner`/horde và vị trí xuất hiện tiếp tế công bằng hơn.
+2. **Chống trả & tương tác kỹ năng Zombie đặc biệt (`skills.js`, `campaign.js`, `view.js`):**
+   - Hiển thị quỹ đạo đạn dịch độc của `Spitter` trước khi nổ thành vũng axit.
+   - Cho phép dùng `Shove` (đẩy) ngắt đòn vồ giữa không trung của `Hunter` hoặc ngắt tiếng hú triệu hồi bầy của `Screamer` với phản hồi âm thanh/rung hình rõ ràng.
+   - Rung camera có kiểm soát và hiệu ứng va đập khi `Brute` húc/giậm đất.
+3. **Cảm giác súng & vũ khí phụ:**
+   - Hoàn thiện độ giật nở tâm ngắm theo nhịp bắn liên tục, tia đạn/vỏ đạn và cân nhắc bổ sung vũ khí phụ/cận chiến để tăng lựa chọn sinh tồn khi hết băng đạn.
+
+---
+
+## Giai đoạn 4 — Tinh chỉnh hiệu năng iPhone 16 Pro Max & Kiểm thử phát hành
+
+Mục tiêu: Đạt chất lượng phát hành ổn định trên Safari iOS (A18 Pro) và trình duyệt di động.
+
+1. Tinh chỉnh ngưỡng pixel cho cấp **Chi tiết cao** (`prefs.quality = 2`) phù hợp màn hình `2868×1320` của iPhone 16 Pro Max mà không gây throttling nhiệt kéo dài.
+2. Kiểm tra rò rỉ bộ nhớ GPU, loại bỏ hoàn toàn các phân bổ tạm trong render loop.
+3. Chạy trọn bộ kịch bản kiểm thử tự động + Playwright WebGL qua cả 4 chế độ (`Sinh tồn`, `Cả tuyến`, `Dạo phố`, `?morin`, `?infected`) với 0 lỗi trước khi gắn mốc phát hành trên `main`.

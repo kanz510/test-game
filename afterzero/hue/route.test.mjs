@@ -153,3 +153,18 @@ test('Hotel transition keeps inventory and gives a quiet lobby, then a direction
   g.damage(enemy, 5, { x: enemy.x + 0.2, y: 1.3, z: enemy.z, zone: 'body' });
   assert.ok(enemy.twist > 0);
 });
+
+test('Jump follows one arc and lands before another jump', () => {
+  const game = new Crossing(false, () => {}, seeded(6), true);
+  const p = game.player,
+    ground = game.eyeHeight;
+  game.jump();
+  const tick = () => game.update(0.01, { forward: 0, side: 0 });
+  for (let i = 0; i < 27; i++) tick();
+  assert.ok(game.eyeHeight - ground > 0.35 && game.eyeHeight - ground < 0.37);
+  game.jump();
+  assert.ok(p.jumpTime < 0.36);
+  for (let i = 0; i < 36; i++) tick();
+  assert.equal(game.lift, 0);
+  assert.equal(p.jumpTime, 0);
+});

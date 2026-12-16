@@ -294,6 +294,23 @@ export class Crossing extends Campaign {
     this.explore = explore;
   }
 
+  jump() {
+    const p = this.player;
+    if (this.explore || this.mode !== 'play' || p.pin || p.hp <= 0 || p.jumpTime > 0) return;
+    p.jumpTime = 0.62;
+  }
+  get lift() {
+    const t = Math.min(0.54, 0.62 - (this.player.jumpTime || 0));
+    return 4.9 * t * (0.54 - t);
+  }
+  get eyeHeight() {
+    return super.eyeHeight + this.lift;
+  }
+  update(dt, input) {
+    if (this.mode === 'play' && this.player.jumpTime > 0)
+      this.player.jumpTime = Math.max(0, this.player.jumpTime - dt);
+    super.update(dt, input);
+  }
   enterHotel() {
     this.street = this.level;
     this.arrival = {

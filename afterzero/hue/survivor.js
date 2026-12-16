@@ -1,7 +1,7 @@
 import * as T from '../three.js';
 
 // Leading indices are the lower body. Share the buffers with the portrait and projected silhouette.
-export function survivor(scene, { heroFile, heroMap }) {
+export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
   if (!heroFile || !heroMap) return null;
   const header = new DataView(heroFile),
     n = header.getUint32(0, true),
@@ -21,6 +21,10 @@ export function survivor(scene, { heroFile, heroMap }) {
   outline.setAttribute('position', g.attributes.position);
   outline.setIndex(g.index);
   const uniforms = {
+    portrait: { value: portraitMap || heroMap },
+    pack: { value: packMap || heroMap },
+    detail: { value: new T.Vector2(+!!portraitMap, +!!packMap) },
+    lift: { value: 0 },
     cloth: { value: heroMap },
     motion: { value: new T.Vector4() },
     breath: { value: 0 },
@@ -29,20 +33,35 @@ export function survivor(scene, { heroFile, heroMap }) {
   };
   const vertexShader = `
  uniform vec4 motion;
- uniform float breath,room,firstPerson;
+ uniform float breath,room,firstPerson,lift;
  varying vec2 tex;
- varying vec3 N;
+ varying vec3 N,rest;
+ vec2 around(vec2 point,vec2 pivot,float angle){
+  float c=cos(angle),s=sin(angle);
+  return pivot+mat2(c,s,-s,c)*(point-pivot);
+ }
  void main(){
  vec3 p=position;
- float side=sign(p.x),leg=1.-smoothstep(.64,.96,p.y);
+ float side=sign(p.x);
  float phase=motion.x+step(0.,side)*3.14159;
- float stepLength=sin(phase)*leg;
- p.z+=stepLength*motion.y;
- p.x+=stepLength*motion.z;
- p.y+=max(0.,cos(phase))*.118*motion.w*(1.-smoothstep(.09,.64,p.y));
- p.z+=breath*smoothstep(.99,1.46,p.y);
- float arm=smoothstep(.17,.31,abs(p.x))*smoothstep(.77,.81,p.y)*(1.-smoothstep(1.32,1.51,p.y));
- p.x-=side*arm*max(0.,1.45-p.y)*.25;
+ float swing=max(0.,cos(phase));
+ float stride=sin(phase);
+ // Local pivots in metres. Blend across the thigh seam to keep the two legs joined.
+ float leg=1.-smoothstep(.73,.925,p.y);
+ float knee=1.-smoothstep(.40,.55,p.y);
+ float ankle=1.-smoothstep(.09,.17,p.y);
+ float flex=.72*swing*motion.w+1.48*lift;
+ float hip=-stride*motion.y*1.16-.52*flex;
+ p.yz=around(p.yz,vec2(.105,.01),-(hip+flex)*ankle*.83);
+ p.yz=around(p.yz,vec2(.465,.05),flex*knee);
+ p.yz=around(p.yz,vec2(.889,.027),hip*leg);
+ p.xy=around(p.xy,vec2(side*.11,.89),stride*motion.z*leg);
+ p.y+=lift+motion.w*.018*abs(stride);
+ p.z+=breath*smoothstep(.99,1.46,position.y);
+ float arm=smoothstep(.196,.265,abs(position.x))*smoothstep(.68,.81,position.y)*(1.-smoothstep(1.32,1.49,position.y));
+ float elbow=arm*(1.-smoothstep(1.,1.205,position.y));
+ p.yz=around(p.yz,vec2(1.138,.02),-elbow*(firstPerson*.95+.25*motion.w));
+ p.yz=around(p.yz,vec2(1.425,.025),arm*(.2*motion.w*stride-.15*firstPerson));
  #ifndef SHADE
  p.z-=firstPerson*.43*smoothstep(.12,1.0,position.y);
  #endif
@@ -51,7 +70,7 @@ export function survivor(scene, { heroFile, heroMap }) {
  w.xz+=vec2(.82,-.464)*p.y*(1.-room*.81);
  w.y=.033;
  #else
- N=mat3(modelMatrix)*normal;
+ rest=position;N=mat3(modelMatrix)*normal;
  tex=uv;
  #endif
  gl_Position=projectionMatrix*viewMatrix*w;
@@ -62,11 +81,22 @@ export function survivor(scene, { heroFile, heroMap }) {
       uniforms,
       vertexShader,
       fragmentShader: `
- varying vec2 tex; varying vec3 N;
- uniform sampler2D cloth;uniform float room;
+ varying vec2 tex; varying vec3 N,rest;
+ uniform sampler2D cloth,portrait,pack;uniform vec2 detail;uniform float room;
  void main(){
  vec3 n=normalize(N);
  vec3 base=texture2D(cloth,tex).rgb;
+ // Project reference patches in bind space. Feather edges into the generated atlas.
+ if(rest.y>1.55 && rest.z>.044){
+   vec2 q=vec2(.5+(rest.x+.004)/.258,.48+(rest.y-1.672)/.287);
+   float mask=(1.-smoothstep(.302,.403,length((q-vec2(.5,.477))*vec2(1.,.86))))*smoothstep(.052,.09,rest.z);
+   base=mix(base,texture2D(portrait,q).rgb,mask*detail.x);
+ }else if(rest.z<-.12){
+   vec2 q=vec2(.5-rest.x/.363,.5+(rest.y-1.188)/.485);
+   vec2 edge=abs(q-.5);
+   float mask=(1.-smoothstep(.34,.486,max(edge.x,edge.y)))*smoothstep(.14,.228,-rest.z);
+   base=mix(base,texture2D(pack,q).rgb,mask*detail.y);
+ }
  float direct=max(0.,dot(n,vec3(-.599,.728,.338)));
  vec3 light=vec3(.67,.71,.75)+.13*n.y+direct*vec3(.57,.52,.44);
  gl_FragColor=vec4(base*mix(light,vec3(.76,.69,.61)+.12*n.y,room),1.);
@@ -98,7 +128,12 @@ export function survivor(scene, { heroFile, heroMap }) {
     if (!body.visible && !shadow.visible) return;
     const forward = p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw),
       side = p.vx * Math.cos(p.yaw) + p.vz * Math.sin(p.yaw);
+    uniforms.lift.value = game.lift || 0;
     uniforms.motion.value.set(p.phase, (forward || 0) * 0.066, -(side || 0) * 0.043, p.pace);
+    if (show && game.gait) {
+      const fast = game.gait === 2;
+      uniforms.motion.value.set(game.time * (fast ? 11 : 7), fast ? 0.38 : 0.22, 0, fast ? 1 : 0.64);
+    }
     uniforms.firstPerson.value = show ? 0 : 1;
     uniforms.room.value = game.level.hotel ? 1 : 0;
     uniforms.breath.value = 0.008 * Math.sin(game.time * 2.45);

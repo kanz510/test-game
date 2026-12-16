@@ -1,4 +1,4 @@
-import { survivor } from './survivor.js?day=11';
+import { survivor } from './survivor.js?day=12';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { createCast } from '../1997/cast.js?day=11';
@@ -26,8 +26,10 @@ export async function loadArt(progress) {
     canopy: '../1997/canopy.webp',
     skyMap: 'sky.webp',
     road: 'road.webp',
-    heroMap: 'hero11.jpg',
-    heroFile: 'hero11.bin',
+    portraitMap: 'face12.jpg',
+    packMap: 'pack12.jpg',
+    heroMap: 'hero12.jpg',
+    heroFile: 'hero12.bin',
     walkerMap: 'walker10.jpg',
     walkerFile: 'walker10.bin',
     scooter: 'scooter9.jpg',
@@ -50,7 +52,18 @@ export async function loadArt(progress) {
             data = await r.arrayBuffer();
           } else data = await loader.loadAsync(url);
         } catch (error) {
-          if (!['heroMap', 'heroFile', 'walkerMap', 'walkerFile', 'scooter', 'scooterFile'].includes(name))
+          if (
+            ![
+              'portraitMap',
+              'packMap',
+              'heroMap',
+              'heroFile',
+              'walkerMap',
+              'walkerFile',
+              'scooter',
+              'scooterFile',
+            ].includes(name)
+          )
             throw error;
           // Keep the street playable when the optional near model cannot load.
           data = null;

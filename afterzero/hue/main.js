@@ -4,8 +4,8 @@ import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.j
 import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=7';
 import { soundtrack, direction } from './score.js?day=7';
-import { Crossing, views } from './route.js?day=7';
-import { gameView, loadArt } from './view.js?day=11';
+import { Crossing, views } from './route.js?day=12';
+import { gameView, loadArt } from './view.js?day=12';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -78,6 +78,7 @@ icon('aim', (ring, line) => {
   ring(5);
   line('M3 8V3H8 M16 3H21V8 M21 16V21H16 M8 21H3V16');
 });
+icon('jump', (_, line) => line('M4 12L12 4L20 12M12 4V18M5 21H19'));
 icon('heal', (_, line) => line('M9 4H15V9H20V15H15V20H9V15H4V9H9Z'));
 icon('reload', (_, line) => line('M19.5 10A8 8 0 1 0 18.5 17 M20 4V10H14'));
 icon('places', (ring, line) => {
@@ -463,6 +464,8 @@ async function start(explore, shortRoute = true, hotelStart = false, compare = f
     $('compare').textContent = 'Xem cũ';
     $('places').lastChild.textContent = 'Đổi điểm';
     game.portrait = compare && heroLink;
+    $('gait').hidden = !game.portrait;
+    $('gait').textContent = 'Đi bộ';
     if (game.portrait) {
       Object.assign(game.player, { x: 0, z: 84.75, yaw: 0 });
       game.pitch = -0.237;
@@ -517,11 +520,15 @@ async function start(explore, shortRoute = true, hotelStart = false, compare = f
 const hotelLink = new URLSearchParams(location.search).has('morin');
 const heroLink = new URLSearchParams(location.search).has('hero');
 const sampleLink = heroLink || new URLSearchParams(location.search).has('mau');
+$('gait').onclick = () => {
+  game.gait = ((game.gait || 0) + 1) % 3;
+  $('gait').textContent = ['Đi bộ', 'Chạy', 'Đứng yên'][game.gait];
+};
 $('compare').onclick = () => {
   if (game.portrait) {
     game.close = !game.close;
-    game.player.z = game.close ? 83.15 : 84.75;
-    game.pitch = game.close ? -0.105 : -0.237;
+    game.player.z = game.close ? 82.74 : 84.75;
+    game.pitch = game.close ? 0.042 : -0.237;
     $('compare').textContent = game.close ? 'Toàn thân' : 'Cận cảnh';
     return;
   }
@@ -570,6 +577,7 @@ function clear() {
   $('fire').classList.remove('held');
 }
 const acts = {
+  jump: () => game.jump(),
   use: () => game.use(),
   heal: () => game.heal(),
   reload: () => game.reload(),
@@ -582,7 +590,7 @@ for (const [id, fn] of Object.entries(acts))
   $(id).onclick = () => {
     if (mode === 'play' && !game.explore) fn();
   };
-const keys = { KeyE: 'use', KeyH: 'heal', KeyR: 'reload', KeyQ: 'shove', KeyC: 'aim' };
+const keys = { KeyJ: 'jump', KeyE: 'use', KeyH: 'heal', KeyR: 'reload', KeyQ: 'shove', KeyC: 'aim' };
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Escape' && mode === 'panel' && !$('listening').hidden) {

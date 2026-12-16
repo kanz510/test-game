@@ -30,3 +30,5 @@ Nhân vật áo xanh dựa trên bộ xương của game. Tham khảo hình dán
 Zombie áo vàng · Tripo Studio H2.5 · 01a27c4f-483b-756c-aca7-8aa70cb0137b. Giảm đa giác, chỉnh tư thế, gán trọng số cho 15 khớp và nén texture trong bản Huế.
 
 Người sống sót · Tripo H2.5 · 01a27cb5-1c0d-7d70-ae56-d1092e3c2911. Tối ưu lưới và ảnh bề mặt cho di động, thêm chuyển động và bóng đổ.
+
+Người sống sót phiên bản 12 · Ảnh tham chiếu do người chơi cung cấp từ Gemini. Tripo H2.5 01a27cc2-6b76-754b-8bc4-32a1e09396a8. Đã tinh giản hình học và bổ sung chi tiết mặt, ba lô, chuyển động khớp chân và tay cho bản Huế.

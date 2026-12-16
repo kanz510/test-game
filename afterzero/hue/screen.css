@@ -99,6 +99,7 @@ svg {
 }
 .menu button,
 #homeTools button,
+#right #gait,
 #right #compare,
 #right #places {
   display: flex;
@@ -178,6 +179,7 @@ svg {
 #right {
   align-items: center;
 }
+#right #gait,
 #right #compare,
 #right #places {
   width: auto;
@@ -217,6 +219,7 @@ svg {
     #labels,
     #ammo,
     #health,
+    #jump,
     #heal,
     #aim,
     #fire,
@@ -492,4 +495,10 @@ svg {
   #homeTools {
     gap: 2.2vw;
   }
+}
+
+#jump {
+  position: absolute;
+  right: calc(var(--right) + 2.26 * var(--b));
+  bottom: calc(var(--bt) + 10vh + 2.06 * var(--b));
 }

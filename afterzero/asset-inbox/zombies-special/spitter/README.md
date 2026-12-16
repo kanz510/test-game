@@ -6,10 +6,10 @@ Zombie đặc biệt **Spitter** (Huế hiện đại), nữ giới Việt Nam h
 
 ## Thông số kỹ thuật
 
-- **File chính (LOD0):** `model.glb` (`10,326,060` bytes ≈ `9.85 MB`, glTF 2.0 nhúng đầy đủ texture, xương & `14` animation)
+- **File chính (LOD0):** `model.glb` (`10,324,016` bytes ≈ `9.85 MB`, glTF 2.0 nhúng đầy đủ texture, xương & `14` animation)
 - **LOD bổ sung:**
-  - `lod1.glb`: `4,996` tam giác (`10,094,344` bytes)
-  - `lod2.glb`: `2,244` tam giác (`9,954,308` bytes)
+  - `lod1.glb`: `4,996` tam giác (`10,092,300` bytes)
+  - `lod2.glb`: `2,244` tam giác (`9,952,264` bytes)
 - **Tổng số tam giác (LOD0):** **`9,951` tam giác** (`Zombie_Body` + `Zombie_Outfit`, 2 draw calls)
 - **Kích thước thực (m):**
   - Hệ trục Three.js (`Y-up`, `-Z` hướng tới trước): **`0.80 × 1.64 × 0.31 m`** (cao `1.64 m`, chạm gốc `Y = 0`)

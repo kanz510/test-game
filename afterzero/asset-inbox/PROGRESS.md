@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:51:39
-Tổng số asset đã hoàn tất trên `asset-inbox`: **21**
+Cập nhật lần cuối: 2026-12-16 12:51:48
+Tổng số asset đã hoàn tất trên `asset-inbox`: **22**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -26,3 +26,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **21**
 | 18 | `18-dining-table-white-cloth` | morin | 834 | Static | 1.14 MB | `afterzero/asset-inbox/morin/18-dining-table-white-cloth` |
 | 19 | `19-wood-dining-chair` | morin | 1,848 | Static | 0.95 MB | `afterzero/asset-inbox/morin/19-wood-dining-chair` |
 | 20 | `20-hotel-luggage-cart` | morin | 1,928 | Static | 1.14 MB | `afterzero/asset-inbox/morin/20-hotel-luggage-cart` |
+| 21 | `21-decorative-flower-vase` | morin | 920 | Static | 1.05 MB | `afterzero/asset-inbox/morin/21-decorative-flower-vase` |

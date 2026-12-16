@@ -348,17 +348,44 @@ vec3 flashes(vec3 wp, vec3 n){
   const tailoredBody = dress && !software ? dress(human, geom) : null;
   const dressed = tailoredBody && simplify(tailoredBody, 0.0075);
   const nearby = tailoredBody && simplify(tailoredBody, 0.021);
+  // Packed rest pose matched to the existing 15 joints, with two weights per vertex.
+  function readWalker(bytes) {
+    if (!bytes || !assets.walkerMap || software) return null;
+    const n = new DataView(bytes).getUint32(0, true);
+    const g = new T.BufferGeometry();
+    const vertex = (name, arr, size, norm = false) =>
+      g.setAttribute(name, new T.BufferAttribute(arr, size, norm));
+    vertex(
+      'position',
+      Float32Array.from(new Int16Array(bytes, 4, 3 * n), (v) => v / 16000),
+      3,
+    );
+    vertex('uv', new Uint16Array(bytes, 4 + 6 * n, 2 * n), 2, true);
+    vertex('normal', new Int8Array(bytes, 4 + 10 * n, 3 * n), 3, true);
+    const data = new Uint8Array(bytes, 4 + 13 * n, 3 * n);
+    const skin = new Float32Array(4 * n);
+    for (let i = 0; i < n; i++) {
+      skin.set([data[i * 3], data[i * 3 + 1], data[i * 3 + 2] / 255, 8], 4 * i);
+    }
+    vertex('skin', skin, 4);
+    vertex('occlusion', new Uint8Array(n).fill(226), 1);
+    g.setIndex(new T.BufferAttribute(new Uint16Array(bytes, 4 + 16 * n), 1));
+    g.boundingSphere = new T.Sphere(new V(0, 0.96, 0), 1.55);
+    return g;
+  }
+  const walker = readWalker(assets.walkerFile);
   const skinVS = `
 uniform float jaw,variant,tailored;
 attribute vec4 skin;
 attribute float occlusion;
 uniform mat4 bones[15];
+varying vec2 skinUV;
 varying vec3 bindPos,wp,nn;
 varying float part,occ;
 void main(){
  mat4 bone=bones[int(skin.x)]*(1.-skin.z)+bones[int(skin.y)]*skin.z;
  mat4 obj=modelMatrix*bone;
- bindPos=position;part=skin.w;occ=occlusion/255.;
+ skinUV=uv; bindPos=position;part=skin.w;occ=occlusion/255.;
  vec3 sculpt=position;
  if(tailored>1.5){
   float sleeve=1.-smoothstep(.21,.31,abs(position.x));
@@ -395,9 +422,10 @@ void main(){
   const skinFS =
     fogCode +
     `
+varying vec2 skinUV;
 varying vec3 bindPos,wp,nn;
 varying float part,occ;
-uniform sampler2D faceAtlas;
+uniform sampler2D faceAtlas,walkerMap;
 uniform vec3 shirt;
 uniform float damage,mutant,variant,tailored;
 void main(){
@@ -420,7 +448,15 @@ void main(){
  float face=smoothstep(1.59,1.628,u.y);
  float front=smoothstep(.067,.122,u.z);
  float lightEye=0.;
- if(part>6.5){
+ if(part>7.5){
+  c=texture2D(walkerMap,skinUV).rgb;
+  c*=.8+.17*fiber.g+.15*dust.r;
+  float cloth=smoothstep(.9,1.05,u.y)*(1.-smoothstep(1.52,1.61,u.y))*(1.-smoothstep(.24,.34,u.x));
+  float spill=length((bindPos.xy-vec2(-.066,1.536))*vec2(1.45,.48))+.115*(dirt-.5)+.028*(fiber.g-.5);
+  c=mix(c,c*vec3(.67,.145,.106),cloth*front*(1.-smoothstep(.05,.119,spill)));
+  c*=1.-.19*cloth;
+  wet=.095+.24*face;
+ }else if(part>6.5){
   c=shirt*(.55+.38*fiber.g+.23*dust.b);
   c*=.6+.4*smoothstep(.012,.061,u.x);
   wet=.11;
@@ -578,6 +614,7 @@ void main(){
           ...uniforms({
             bones,
 
+            walkerMap: assets.walkerMap || faceAtlas,
             jaw: 0,
             variant: i,
             tailored: 0,
@@ -616,7 +653,7 @@ void main(){
       elite: false,
     };
   }
-  function animate(e) {
+  function animate(e, player) {
     const { root, bones, neck, material, phase: p, swipe, hit, down } = e;
     function bend(i, j, x, y, z, rx, ry, rz) {
       const rot = toJoint.makeRotationFromEuler(euler.set(rx, ry, rz, 'YXZ')).setPosition(x, y, z);
@@ -694,10 +731,10 @@ void main(){
     }
     neck.matrix.multiplyMatrices(bones[1], fromJoint.makeTranslation(0, 1.109, 0.008));
     neck.matrixWorldNeedsUpdate = true;
-    const dist = hypot(e.x - cam.position.x, e.z - cam.position.z);
+    const dist = hypot(e.x - player.x, e.z - player.z);
 
     const upgraded = dressed;
-    const civilian = !e.original && upgraded && !e.elite && e.id % 3 === 1;
+    const civilian = upgraded && !e.elite && e.id % 3 === 1;
     e.material.uniforms.tailored.value = civilian ? 2 : upgraded ? 1 : 0;
     if (civilian) e.material.uniforms.shirt.value = rgb(0x3a6e6a);
     e.skin.geometry = software
@@ -713,6 +750,10 @@ void main(){
           : dist < 31
             ? far
             : distant;
+    if (walker && !e.original && e.walker) {
+      if (dist < 24) e.skin.geometry = walker;
+      else material.uniforms.shirt.value = rgb(0xb0a255);
+    }
     root.scale.set(e.scale * (0.946 + 0.052 * (e.id % 3)), e.scale, e.scale);
     root.position.set(e.x, (-0.039 + bob + 0.84 * sin(fall * 1.57) - 0.74 * fall * fall) * e.scale, e.z);
     root.rotation.set(-1.53 * fall, e.yaw, 0.21 * fall, 'YXZ');
@@ -943,6 +984,7 @@ void main(){
       e.scale = a.type === 'crawl' ? 1 : heightScale(a.type);
       e.id = a.id;
       e.original = game.original;
+      e.walker = a.type === 'walker' && (a.id % 3 === 1 || (game.compare && i === 0));
       e.material.uniforms.variant.value = a.id % 17;
       e.x = a.x;
       e.z = a.z;
@@ -953,7 +995,7 @@ void main(){
       e.swipe = a.swipe || 0;
       e.elite = a.type === 'boss' || a.type === 'brute';
       e.material.uniforms.shirt.value = rgb(special[a.type] || fabrics[a.id % 6]);
-      animate(e);
+      animate(e, p);
       if (a.hp && a.twist && a.hit > 0) e.root.rotation.y += a.twist * a.hit * 2;
       if (a.hp && a.buckle) {
         const bend = Math.sin((Math.PI * a.buckle) / 0.42);

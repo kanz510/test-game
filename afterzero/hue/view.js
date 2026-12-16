@@ -1,6 +1,6 @@
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=9';
+import { createCast } from '../1997/cast.js?day=10';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -25,6 +25,8 @@ export async function loadArt(progress) {
     canopy: '../1997/canopy.webp',
     skyMap: 'sky.webp',
     road: 'road.webp',
+    walkerMap: 'walker10.jpg',
+    walkerFile: 'walker10.bin',
     scooter: 'scooter9.jpg',
     scooterFile: 'scooter9.bin',
     grain: 'grain.webp',
@@ -45,7 +47,7 @@ export async function loadArt(progress) {
             data = await r.arrayBuffer();
           } else data = await loader.loadAsync(url);
         } catch (error) {
-          if (!['scooter', 'scooterFile'].includes(name)) throw error;
+          if (!['walkerMap', 'walkerFile', 'scooter', 'scooterFile'].includes(name)) throw error;
           // Keep the street playable when the optional near model cannot load.
           data = null;
         }

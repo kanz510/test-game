@@ -1,7 +1,7 @@
 import { heightScale } from './campaign.js?hu97=1';
 // Shares Afterzero's Sculta meshes, skinning, material shaders and first-person rig.
 import * as T from '../three.js';
-import { fpsArms } from '../hue/fps-arms.js?day=16';
+import { fpsArms } from '../hue/fps-arms.js?day=27';
 const V = T.Vector3,
   M = T.Matrix4,
   PI = Math.PI,
@@ -1204,7 +1204,7 @@ void main(){
       0.121 * travel,
     );
     reloadHand.rotation.z = -0.07 * travel + 0.34 * fall;
-    if (updateArms) updateArms(reloadHand, game.level.hotel, kick);
+    if (updateArms) updateArms(reloadHand, game.level.hotel, kick, game.level.dark || 0, game.level.lightning || 0);
 
     flashSprite.position.set(0, 0.012, -propMuzzle[index] - 0.015);
     flashSprite.visible = kick > 0.19;

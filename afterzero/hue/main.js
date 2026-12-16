@@ -7,7 +7,8 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=21';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=26';
-import { gameView, loadArt } from './view.js?day=26';
+import { gameView, loadArt } from './view.js?day=27';
+import { createTouchController, createFramePacer } from './touch-control.js?day=27';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -36,10 +37,8 @@ let game,
   frameCount = 0,
   perfTime = 0;
 let tipEnd = 0,
-  subEnd = 0,
-  aiming = false;
+  subEnd = 0;
 const buttons = new Set(),
-  pointers = new Map(),
   vector = new T.Vector3();
 prefs.music ??= 56;
 const score = soundtrack();
@@ -123,6 +122,7 @@ function panel(title, description, actions, settings = false) {
 let pendingResize = false;
 function resize() {
   if (!view || contextLost || innerWidth < innerHeight || innerHeight <= 0) return;
+  stickHome = null;
   view.resize(innerWidth, innerHeight, renderer.software ? 0 : prefs.quality, hardware);
   pendingResize = false;
 }
@@ -285,6 +285,7 @@ function resume() {
   $('rate').hidden = !prefs.counter;
   sound.resume();
   last = performance.now();
+  pacer.reset(last);
   perfTime = frameCount = 0;
 }
 function notify(msg) {
@@ -297,7 +298,6 @@ function event(type, value) {
       if (mode !== 'play') sound.reset();
       else sound.changeRoom();
       clear();
-      aiming = false;
       $('labels').replaceChildren();
       subEnd = tipEnd = 0;
       break;
@@ -524,6 +524,7 @@ async function start(explore, shortRoute = true, hotelStart = false, compare = f
     hud(performance.now());
     if (renderer.software && prefs.quality !== 3) notify('Đang dùng đồ họa tối giản');
     last = performance.now();
+    pacer.reset(last);
   } catch (error) {
     console.error(error);
     sound.pause();
@@ -597,20 +598,38 @@ $('pause').onclick = pause;
 $('start').disabled = $('full').disabled = $('walk').disabled = false;
 $('status').hidden = true;
 
-let joyX = 0,
-  joyY = 0;
 const stick = $('joystick'),
   knob = stick.firstElementChild;
-function resetStick() {
-  joyX = joyY = 0;
-  knob.style.transform = 'none';
-  stick.style.translate = '';
+let stickHome = null;
+function getStickCenter() {
+  if (!stickHome && stick.offsetWidth > 0 && !stick.style.translate) {
+    const b = stick.getBoundingClientRect();
+    stickHome = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  }
+  return stickHome;
 }
+const touch = createTouchController({
+  onDrag: (dx, dy) => drag(dx, dy),
+  onFireStart: () => game?.fire(),
+  onFireState: (held) => $('fire').classList.toggle('held', held),
+  onStickMove: (x, y, r) => {
+    knob.style.transform = 'translate(' + x * r + 'px,' + -y * r + 'px)';
+  },
+  onStickReset: () => {
+    knob.style.transform = 'none';
+    stick.style.translate = '';
+  },
+  onAimChange: (on) => {
+    if (game) game.aiming = on;
+    $('aim').classList.toggle('on', on);
+    $('aim').classList.toggle('held', on);
+  },
+});
+const pacer = createFramePacer(13.5);
 function clear() {
   buttons.clear();
-  pointers.clear();
-  resetStick();
-  $('fire').classList.remove('held');
+  for (const id of ['jump', 'use', 'heal', 'reload', 'shove']) $(id).classList.remove('held');
+  touch.clear();
 }
 const acts = {
   jump: () => game.jump(),
@@ -618,9 +637,7 @@ const acts = {
   heal: () => game.heal(),
   reload: () => game.reload(),
   shove: () => game.push(),
-  aim: () => {
-    game.aiming = aiming = !aiming;
-  },
+  aim: () => touch.toggleAim(),
 };
 // A secondary touch does not reliably synthesize a click on iOS.
 for (const [id, fn] of Object.entries(acts)) {
@@ -630,9 +647,17 @@ for (const [id, fn] of Object.entries(acts)) {
   };
   button.onpointerdown = (e) => {
     if (e.button !== 0 || mode !== 'play' || game.explore) return;
+    e.stopPropagation();
     e.preventDefault();
+    if (id !== 'aim') button.classList.add('held');
     activate();
   };
+  button.onlostpointercapture =
+    button.onpointercancel =
+    button.onpointerup =
+      () => {
+        if (id !== 'aim') button.classList.remove('held');
+      };
   // Keep keyboard and assistive activation, ignore the click following a press.
   button.onclick = (e) => {
     if (e.detail === 0 && !e.pointerType) activate();
@@ -658,7 +683,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => buttons.delete(e.code));
 function drag(viewX, viewY) {
-  const factor = (prefs.sensitivity * (aiming ? 1.1 : 2.1)) / Math.max(330, innerHeight);
+  const factor = (prefs.sensitivity * (touch.getState().aiming ? 1.1 : 2.1)) / Math.max(330, innerHeight);
   if (game.displayProp && !game.inHand) {
     game.turn += viewX * factor * 2.45;
     game.tilt = limit(game.tilt + viewY * factor * 1.8, -1.48, 1.48);
@@ -675,59 +700,47 @@ for (const name of ['look', 'joystick', 'fire']) {
   const button = $(name);
   button.onpointerdown = (e) => {
     if (mode !== 'play') return;
+    e.stopPropagation();
     e.preventDefault();
-    const mouse = e.pointerType === 'mouse';
-    let role = name;
-    if (name === 'look' && !game.compare && !mouse && e.clientX < innerWidth * 0.4) role = 'joystick';
-    if (name === 'look' && mouse && !game.explore) role = e.button === 2 ? 'look' : 'fire';
-    const p = { role, x: e.clientX, y: e.clientY };
-    if (role === 'joystick') {
-      if ([...pointers.values()].some((other) => other.role === 'joystick')) return;
-      resetStick();
-      const b = stick.getBoundingClientRect();
-      if (name === role) {
-        p.x = b.left + b.width / 2;
-        p.y = b.top + b.height / 2;
-      } else stick.style.translate = p.x - b.left - b.width / 2 + 'px ' + (p.y - b.top - b.height / 2) + 'px';
+    const home = getStickCenter();
+    const res = touch.down({
+      pointerId: e.pointerId,
+      source: name,
+      pointerType: e.pointerType,
+      button: e.button,
+      x: e.clientX,
+      y: e.clientY,
+      width: innerWidth,
+      compare: game.compare,
+      explore: game.explore,
+      stickCenter: home,
+    });
+    if (!res.accepted) return;
+    if (res.floating && home) {
+      stick.style.translate = res.anchorX - home.x + 'px ' + (res.anchorY - home.y) + 'px';
     }
-    pointers.set(e.pointerId, p);
-    button.setPointerCapture(e.pointerId);
-    if (role === 'fire') {
-      $('fire').classList.add('held');
-      game.fire();
-    }
-    if (role === 'joystick') button.onpointermove(e);
+    try {
+      button.setPointerCapture?.(e.pointerId);
+    } catch {}
+    if (res.role === 'joystick' && name === 'joystick') button.onpointermove(e);
   };
   button.onpointermove = (e) => {
-    const p = pointers.get(e.pointerId);
-    if (!p || mode !== 'play') return;
-    const dx = e.clientX - p.x,
-      dy = e.clientY - p.y;
-    if (p.role === 'joystick') {
-      const r = stick.offsetWidth * 0.41,
-        s = Math.max(r, Math.hypot(dx, dy));
-      joyX = dx / s;
-      joyY = -dy / s;
-      knob.style.transform = 'translate(' + joyX * r + 'px,' + -joyY * r + 'px)';
-    } else {
-      drag(dx, dy);
-      p.x = e.clientX;
-      p.y = e.clientY;
-    }
+    if (mode !== 'play') return;
+    touch.move({
+      pointerId: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      radius: (stick.offsetWidth || 120) * 0.41,
+    });
   };
   button.onlostpointercapture =
     button.onpointercancel =
     button.onpointerup =
-      (e) => {
-        const p = pointers.get(e.pointerId);
-        if (p?.role === 'joystick') resetStick();
-        pointers.delete(e.pointerId);
-        if (p?.role === 'fire' && ![...pointers.values()].some((other) => other.role === 'fire'))
-          $('fire').classList.remove('held');
-      };
+      (e) => touch.up(e.pointerId);
 }
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('resize', () => {
+  stickHome = null;
   if (innerHeight > innerWidth && mode === 'play') pause();
   if (mode === 'play' || mode === 'panel') pendingResize = true;
   else if (mode === 'loading') resize();
@@ -746,15 +759,36 @@ $('world').addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
   sound.pause();
   contextLost = true;
-  panel('Đồ họa bị gián đoạn', 'Tải lại để khởi động lại màn chơi.', [['Tải lại', () => location.reload()]]);
+  clear();
+  panel('Đồ họa bị gián đoạn', 'Chọn đồ họa tối giản để chơi tiếp ngay hoặc tải lại trang.', [
+    [
+      'Chuyển đồ họa tối giản',
+      () => {
+        contextLost = false;
+        autoLite = true;
+        selectGraphics();
+        resume();
+      },
+    ],
+    ['Tải lại', () => location.reload()],
+  ]);
+});
+$('world').addEventListener('webglcontextrestored', () => {
+  contextLost = false;
+  gpu = undefined;
+  if (art && game) {
+    selectGraphics();
+    if (mode === 'panel') resume();
+  }
 });
 function control() {
   const pressed = (code) => Number(buttons.has(code));
+  const st = touch.getState();
   return {
-    side: joyX + pressed('KeyD') - pressed('KeyA'),
-    forward: joyY + pressed('KeyW') - pressed('KeyS'),
-    run: joyY > 0.92 || pressed('ShiftLeft') || pressed('ShiftRight'),
-    fire: !game.explore && (pressed('Space') || [...pointers.values()].some((p) => p.role === 'fire')),
+    side: st.joyX + pressed('KeyD') - pressed('KeyA'),
+    forward: st.joyY + pressed('KeyW') - pressed('KeyS'),
+    run: st.joyY > 0.92 || pressed('ShiftLeft') || pressed('ShiftRight'),
+    fire: !game.explore && (pressed('Space') || st.firing),
   };
 }
 function text(el, s) {
@@ -803,7 +837,7 @@ function hud(now) {
     $('ammo').innerHTML = ammo;
   }
   text($('heal').lastElementChild, String(game.kits));
-  $('aim').classList.toggle('on', aiming);
+  $('aim').classList.toggle('on', touch.getState().aiming);
 
   const action = game.action;
   $('use').hidden = !action;
@@ -947,11 +981,12 @@ function loop(now) {
   if (mode !== 'play') {
     if (mode === 'home' && last > 0) menuMeter(now - last);
     last = now;
+    pacer.reset(now);
     return;
   }
-  const delta = Math.max(0, now - last);
-  // Skip alternate 120 Hz callbacks to avoid rendering more often than 60 Hz.
-  if (delta < 11) return;
+  const paced = pacer.shouldRender(now);
+  if (!paced.render) return;
+  const delta = paced.delta;
   last = now;
   const input = control(),
     moving = Math.abs(input.forward) + Math.abs(input.side) > 0.1;
@@ -985,6 +1020,7 @@ function loop(now) {
       selectGraphics();
       notify('Máy đang chậm · Chuyển sang đồ họa tối giản');
       last = performance.now();
+      pacer.reset(last);
       perfTime = frameCount = 0;
       return;
     }

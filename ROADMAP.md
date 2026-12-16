@@ -12,22 +12,22 @@ Lộ trình nâng cấp toàn diện **Afterzero Huế** (`afterzero/hue/`) theo
 
 ---
 
-## Giai đoạn 1 — Sửa lỗi tồn đọng, ổn định cảm ứng đa điểm & khung hình Safari iOS
+## Giai đoạn 1 — Sửa lỗi tồn đọng, ổn định cảm ứng đa điểm & khung hình Safari iOS (Hoàn tất · Huế 27)
 
 Mục tiêu: Xử lý toàn bộ lỗi logic, điều khiển chạm và chiếu sáng tồn đọng trước khi nâng cấp đồ họa/gameplay.
 
-1. **Sửa lỗi điều khiển đa điểm (`afterzero/hue/main.js`):**
-   - Tách quyền điều khiển xoay camera khỏi ngón thứ hai khi đang giữ `#look` và `#fire` đồng thời (tránh nhân đôi delta `drag(dx, dy)` khi chơi 3 ngón / claw grip).
+1. **Sửa lỗi điều khiển đa điểm (`afterzero/hue/touch-control.js`, `afterzero/hue/main.js`):**
+   - Tách quyền điều khiển xoay camera khỏi ngón thứ hai khi đang giữ `#look` và `#fire` đồng thời (tránh nhân đôi delta `drag(dx, dy)` khi chơi 3 ngón / claw grip, vẫn giữ chạm-kéo bắn bằng 2 ngón).
    - Reset trạng thái `aiming` (`game.aiming`) và đồng bộ lớp `.held` trên nút `#aim` trong `clear()`, `pause()`, `showTitle()` để không bị kẹt FOV ngắm sau khi tạm dừng hoặc chuyển tab.
-   - Tính sẵn toạ độ tâm joystick để giảm reflow DOM khi chạm `pointerdown`.
-2. **Sửa lỗi chiếu sáng lúc mất điện trong Morin (`afterzero/hue/district.js`, `fps-arms.js`):**
-   - Bổ sung uniform `outage`, `torchDir`, `flash` cho vật liệu `room` (cửa Pháp #23, bình chữa cháy #28 và nội thất GLB trong Morin) để đồng bộ tối theo mất điện và vùng sáng đèn pin giống tường/sàn `salon.js`.
-   - Đồng bộ độ tối `room` / `outage` và ánh chớp tia lửa súng lên cặp tay FPS (`fps-arms.js`).
-3. **Ổn định nhịp khung hình 120Hz ProMotion & phục hồi WebGL (`afterzero/hue/main.js`, `view.js`):**
-   - Cải thiện điều kiện lọc frame-rate (`delta < 11` dễ tạo nhịp giật 60/40 FPS trên màn hình 120Hz của iPhone 16 Pro Max) thành bộ tích luỹ ổn định 60 FPS.
-   - Bổ sung phục hồi sạch khi `webglcontextlost` / fallback khi tạm dừng mà không làm mất ngữ cảnh màn chơi một cách đột ngột.
-4. **Kiểm thử tự động Giai đoạn 1:**
-   - Thêm unit test cho state machine đa điểm (`pointerdown`/`pointermove`/`pointercancel`/`clear`) và kiểm tra tính nhất quán query `?day=N` giữa `index.html` và các module.
+   - Cache toạ độ tâm joystick để tránh reflow DOM khi chạm `pointerdown`.
+2. **Sửa lỗi chiếu sáng lúc mất điện trong Morin (`afterzero/hue/district.js`, `afterzero/hue/view.js`, `afterzero/hue/fps-arms.js`, `afterzero/1997/cast.js`):**
+   - Bổ sung uniform `dark`, `flash` cho vật liệu `room` (cửa Pháp #23, bình chữa cháy #28 và nội thất GLB trong Morin) để đồng bộ tối theo mất điện và vùng sáng đèn pin giống tường/sàn `salon.js`, đồng thời nhận tia lửa súng.
+   - Đồng bộ độ tối mất điện `dark`, tia chớp `lightning` và tia lửa súng lên cặp tay FPS (`fps-arms.js`).
+3. **Ổn định nhịp khung hình 120Hz ProMotion & phục hồi WebGL (`afterzero/hue/touch-control.js`, `afterzero/hue/main.js`):**
+   - Dùng `createFramePacer(13.5)` lọc ổn định 60 FPS trên màn hình 120Hz của iPhone 16 Pro Max.
+   - Bổ sung phục hồi sạch khi `webglcontextlost` / `webglcontextrestored` kèm tuỳ chọn chuyển ngay sang đồ họa tối giản không mất màn chơi.
+4. **Kiểm thử tự động Giai đoạn 1 (`afterzero/hue/touch-control.test.mjs`):**
+   - Unit test state machine đa điểm (`pointerdown`/`pointermove`/`pointercancel`/`clear`), `createFramePacer`, đồng bộ chiếu sáng Morin/tay FPS và kiểm tra nhất quán query `?day=27`.
 
 ---
 

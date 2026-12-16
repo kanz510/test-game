@@ -128,7 +128,7 @@ function material(map, animated = false, wear = -1) {
     side: T.DoubleSide,
     uniforms: {
       sheet: { value: map },
-      ...(aged ? { patina: { value: patinaMap() }, vehicle: { value: wear } } : {}),
+      ...(aged ? { patina: { value: patinaMap() }, vehicle: { value: wear }, dark: { value: 0 }, flash: { value: 0 } } : {}),
       ...(animated
         ? { patina: { value: patinaMap() }, profile: { value: new T.Vector4() }, dark: { value: 0 } }
         : {}),
@@ -138,6 +138,7 @@ function material(map, animated = false, wear = -1) {
     },
     vertexShader: `
  ${aged ? 'varying vec3 world,localPos;' : ''}
+ ${aged && !animated ? 'varying vec3 viewRay;' : ''}
  varying vec2 st; varying vec3 N; varying float depth;
  ${
    animated
@@ -164,12 +165,14 @@ function material(map, animated = false, wear = -1) {
  ${aged ? 'localPos=p;world=(modelMatrix*vec4(p,1.)).xyz;' : ''}
  st=uv;N=normalize(mat3(modelMatrix)*n);
  vec4 v=modelViewMatrix*vec4(p,1.);
- ${animated ? 'bind=position;viewRay=v.xyz;' : ''}
+ ${animated ? 'bind=position;' : ''}
+ ${animated || aged ? 'viewRay=v.xyz;' : ''}
  depth=-v.z;gl_Position=projectionMatrix*v;
  }`,
     fragmentShader: `
  varying vec2 st; varying vec3 N; varying float depth;
  uniform sampler2D sheet;uniform float hurt,indoor;
+ ${aged && !animated ? 'uniform float dark,flash;varying vec3 viewRay;' : ''}
  ${aged ? weathering + grime : ''}
  ${animated ? surface : ''}
  void main(){
@@ -180,6 +183,15 @@ function material(map, animated = false, wear = -1) {
  vec3 light=mix(vec3(.56,.62,.66)+.14*n.y+sun*vec3(.28,.265,.24),vec3(.92,.83,.72)*(.98+.15*n.y+.12*sun),indoor);
  ${aged ? 'if(depth<45.)paint.rgb=ageProp(paint.rgb,n);' : ''}
  ${
+   aged && !animated
+     ? `if(indoor>.5 && world.z>0. && dark>0.){
+ float cone=smoothstep(.84,.985,-normalize(viewRay).z);
+ float falloff=1./(1.+.013*dot(viewRay,viewRay));
+ light*=1.-dark*(.79-.73*cone*falloff);
+ }`
+     : ''
+ }
+ ${
    animated
      ? `
  if(profile.z>0.)paint.rgb=infectedSurface(paint.rgb,n,sun);
@@ -188,7 +200,7 @@ function material(map, animated = false, wear = -1) {
  `
      : ''
  }
- vec3 color=paint.rgb*light+vec3(.34,.05,.015)*hurt;
+ vec3 color=paint.rgb*light+${aged && !animated ? 'paint.rgb*vec3(1.,.68,.3)*flash/(1.+depth*depth)+' : ''}vec3(.34,.05,.015)*hurt;
  gl_FragColor=vec4(mix(color,vec3(.49,.55,.56),1.-exp(-max(0.,depth-6.)*.017)),1.);
  }`,
   });
@@ -300,11 +312,16 @@ export function district(assets) {
       return true;
     }
   }
+  function lighting(dark = 0, flash = 0) {
+    room.uniforms.dark.value = dark;
+    for (const mat of [room, props, bikes, car]) mat.uniforms.flash.value = flash;
+  }
   return {
     item,
     place,
     actor,
     detail,
+    lighting,
     has: (id) => !!(id >= 34 ? specialAtlas : id <= 4 ? infectedAtlas : districtAtlas) && models.has(id),
   };
 }

@@ -2,13 +2,13 @@ import { movement } from './motion.js?day=23';
 import { leafDrift } from './leaves.js?day=23';
 import {searchView} from './search-view.js?day=21';
 import { shower } from './rain.js?day=20';
-import { districtFiles, district } from './district.js?day=26';
+import { districtFiles, district } from './district.js?day=27';
 import { streetProps } from './route.js?day=26';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=21';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=26';
+import { createCast } from '../1997/cast.js?day=27';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -401,6 +401,7 @@ export function gameView(renderer, assets, level, compact = false) {
     uniforms.outage.value = game.level.dark || 0;
     cam.getWorldDirection(uniforms.torchDir.value);
     uniforms.flash.value = p.flash * 9;
+    art?.lighting(game.level.dark || 0, p.flash * 9);
     flow.clock.value = game.time;
     uniforms.sway.value = game.time;
 

@@ -42,6 +42,8 @@ export function fpsArms(bytes, atlas, normalMap, parent) {
       hasNormal: { value: normalMap ? 1 : 0 },
       room: { value: 0 },
       flash: { value: 0 },
+      dark: { value: 0 },
+      lightning: { value: 0 },
     },
     vertexShader: `
       varying vec3 norm, eye; varying vec2 tex;
@@ -51,7 +53,7 @@ export function fpsArms(bytes, atlas, normalMap, parent) {
         gl_Position=projectionMatrix*pos;
       }`,
     fragmentShader: `
-      uniform sampler2D atlas,normalMap; uniform float flash,room,hasNormal;
+      uniform sampler2D atlas,normalMap; uniform float flash,room,hasNormal,dark,lightning;
       varying vec3 norm,eye; varying vec2 tex;
       void main() {
         vec3 n=normalize(norm); if(!gl_FrontFacing)n=-n;
@@ -73,7 +75,10 @@ export function fpsArms(bytes, atlas, normalMap, parent) {
         float bounce=.5+.5*n.y;
         vec3 color=base*(.60+.42*lambert+.14*bounce);
         color*=mix(vec3(1.),vec3(.88,.80,.72),room);
-        color+=base*vec3(1.,.48,.17)*flash*.26;
+        color*=mix(1.,.34,dark);
+        color+=base*vec3(.13,.15,.18)*dark;
+        color+=base*vec3(.22,.26,.34)*lightning*(1.-room);
+        color+=base*vec3(1.,.48,.17)*flash*(.26+.24*dark);
         gl_FragColor=vec4(color,1.);
       }`,
   });
@@ -82,11 +87,13 @@ export function fpsArms(bytes, atlas, normalMap, parent) {
     parent.add(mesh);
     return mesh;
   });
-  return (fallback, room, flash) => {
+  return (fallback, room, flash, dark = 0, lightning = 0) => {
     left.position.copy(fallback.position);
     left.rotation.copy(fallback.rotation);
     material.uniforms.room.value = room ? 1 : 0;
     material.uniforms.flash.value = flash;
+    material.uniforms.dark.value = dark;
+    material.uniforms.lightning.value = lightning;
     fallback.visible = false;
   };
 }

@@ -104,7 +104,10 @@ export function hotelEvents(game) {
       game.goal.x = 9;
       if (!hotel.dining) {
         hotel.dining = true;
-        warn(4.1, 8.4, ['crawl'], 0.95);
+        // A dormant crawler beside the table can be spotted and hit early.
+        const hidden = game.spawn({x:7.95,z:7.25},'crawl',false);
+        if(hidden) hidden.lurking=true;
+        else warn(4.1, 8.4, ['crawl'], 0.95);
       }
     } else if (p.z > 2) game.goal.x = 0;
     if (p.z < 1.8) game.advance();

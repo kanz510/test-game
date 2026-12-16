@@ -113,6 +113,7 @@ for (const short of [false, true])
         assert.equal(!!g.level.loot[2].used, seed === 2);
         assert.ok(events.filter((event) => Number.isFinite(event?.x)).length >= 4);
         assert.equal(events.filter((name) => name === 'horn').length, 1);
+        assert.equal(events.filter((name) => name === 'carAlarm').length, 3);
         assert.ok(events.includes('sirens'));
         assert.equal(g.area, 'Lối ra');
       }

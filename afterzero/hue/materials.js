@@ -120,7 +120,7 @@ void main(){
      vec3 pixels=texture2D(road,t).rgb;
      float macro=texture2D(road,street.yx*.046).g;
      vec3 bumps=texture2D(grain,t).rgb*2.-1.;
-     float wet=.35*smoothstep(.59,.77,stain*.9+dust.b*.206);
+     float wet=.31+.66*smoothstep(.42,.74,stain*.9+dust.b*.206);
      float lateral=abs(wp.x-clamp(.00175*wp.z-.795,-.71,0.));
      float track=wp.z>45.5?abs(lateral-1.385):4.;
      float ruts=1.-smoothstep(.1,.49,abs(track-.674));
@@ -138,6 +138,10 @@ void main(){
      n=normalize(n+bumps.xzy*vec3(.23,.033,.23)*(1.-wet*.77));
      float fresnel=pow(max(0.,1.-abs(dot(n,-ray))),4.);
      albedo+=vec3(.445,.636,.789)*fresnel*(.139+.48*wet);
+     if(tile==0. && quick<.5){
+       vec3 echo=reflect(ray,n);
+       albedo=mix(albedo,skyColor(echo),wet*(.08+.32*fresnel));
+     }
      spec=.123+wet*.7;
      gloss=31.+wet*90.;
    }else if(tile==6.){
@@ -252,6 +256,7 @@ export function daylight(assets, level) {
   for (const key of ['grit', 'grain', 'road', 'canopy', 'skyMap']) uniforms[key] = { value: assets[key] };
   Object.assign(uniforms, {
     quick: { value: 0 },
+    outage: { value: 0 }, torchDir: { value: new T.Vector3() },
     sway: { value: 0 },
     ground: { value: contactMap(level) },
     sunlight: { value: null },

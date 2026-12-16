@@ -157,6 +157,30 @@ export function soundscape(caption, score = null) {
         burst(0.14, 0.29, 1.2);
         tone(1453, 423, 0.064, 0.18, 'triangle');
         break;
+      case 'thunder':
+      case 'rumble': {
+        const gain=name==='rumble'?.09:.25;
+        const source=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), env=ctx.createGain();
+        source.buffer=noise;source.loop=true;
+        filter.type='lowpass';filter.frequency.value=260;
+        const t=ctx.currentTime;
+        env.gain.setValueAtTime(gain,t);
+        env.gain.exponentialRampToValueAtTime(.001,t+3.7);
+        source.connect(filter).connect(env).connect(master);
+        source.start(t);source.stop(t+3.8);
+        tone(81,29,gain*.6,2.8);
+        break;
+      }
+      case 'pulse':
+        tone(91,45,.125,.32);
+        break;
+      case 'breath':
+        burst(.033,.83,.32);
+        break;
+      case 'carAlarm':
+        tone(760,1050,.052,.47,'triangle');
+        tone(380,525,.031,.5,'sawtooth');
+        break;
       case 'horn':
         tone(399, 392, 0.078, 0.84, 'sawtooth');
         tone(495, 492, 0.069, 0.86, 'triangle');

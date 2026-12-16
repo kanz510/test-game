@@ -12,6 +12,8 @@ varying vec3 wp,nor,base;
 varying float id;
 uniform sampler2D grit,grain,shade;
 uniform float sway,flash;
+uniform float outage;
+uniform vec3 torchDir;
 void main(){
  vec3 n=normalize(nor),c=base;
  float tag=floor(id+.5);
@@ -55,6 +57,7 @@ void main(){
  }
  if(wp.z>2. && wp.y<.03)light*=.79+.21*smoothstep(0.,1.7,wp.z>18.?10.-abs(p.x):min(abs(p.x-3.),abs(p.x+3.)));
  if(outside>.5 && wp.y>4.9)light*=.74+.24*smoothstep(.0,1.,mod(13.28-wp.y,4.1));
+ if(tag==22. && outside>.5)c+=vec3(.09,.13,.16)*cloud;
  c*=occlusion*light*(.87+.23*gritValue)*(.72+.28*smoothstep(0.,.48,wp.y+abs(n.y)));
  vec3 ray=wp-cameraPosition;
  vec3 ref=reflect(normalize(ray),n);
@@ -62,6 +65,11 @@ void main(){
  if(tag==26.)c=vec3(.58,.74,.75)+.15*cloud;
  if(tag==24.)c=base*1.35;
  if(tag==25.)c=vec3(.04,.21,.31)+vec3(.17,.21,.22)*(.5+.5*sin(length(p-vec2(0.,-11.))*19.-sway*4.+cloud*6.))+.12*gritValue;
+ if(outage>0. && wp.z>0.){
+  float beam=smoothstep(.84,.975,dot(normalize(ray),torchDir));
+  float power=beam/(1.+.013*dot(ray,ray));
+  c=mix(c,c*vec3(.56,.64,.73)+power*(c*.82+vec3(.085,.076,.053)),outage);
+ }
  gl_FragColor=vec4(c+vec3(1.,.68,.3)*flash/(1.+dot(ray,ray)),1.);
 }`;
 function contact(level) {

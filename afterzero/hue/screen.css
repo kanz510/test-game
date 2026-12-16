@@ -502,3 +502,7 @@ svg {
   right: calc(var(--right) + 2.26 * var(--b));
   bottom: calc(var(--bt) + 10vh + 2.06 * var(--b));
 }
+#blackout,#lightning{position:absolute;inset:0;pointer-events:none;opacity:0}
+#blackout{background:radial-gradient(circle at 50% 50%,rgba(255,236,197,.1) 0%,rgba(238,231,192,.04) 11vh,rgba(4,13,18,.4) 29vh,rgba(2,8,13,.73) 55vh);transition:opacity .1s}
+#lightning{background:#c9e3ff}
+@media(prefers-reduced-motion:reduce){#lightning{display:none}#blackout{transition:opacity 1s}}

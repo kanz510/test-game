@@ -1,3 +1,4 @@
+import { weather } from './storm.js?day=20';
 import { special } from './skills.js?day=19';
 // Local metres. The origin is Hùng Vương × Lê Lợi. Looking south, +X is to the right.
 // Geometry from © OpenStreetMap contributors, ODbL 1.0. See credits.txt.
@@ -5,7 +6,7 @@ import { Campaign, fresh } from '../1997/campaign.js?morning=1';
 import { atStreet } from '../1997/paths.js?hu97=1';
 import { streets } from '../1997/streets.js?hu97=1';
 
-import { interior, hotelEvents } from './interior.js?day=19';
+import { interior, hotelEvents } from './interior.js?day=20';
 export const line = streets.bridge.nodes;
 export const center = (z) => atStreet(line, z);
 export const south = line[2][1];
@@ -357,6 +358,16 @@ export class Crossing extends Campaign {
     return e;
   }
   infected(e, dt) {
+    if (e.lurking && e.hp) {
+      const d=Math.hypot(this.player.x-e.x,this.player.z-e.z);
+      if(e.hp===e.max && (d>3.8 || !this.nav.clear(e,this.player))) return;
+      e.lurking=false;
+      e.awake=true;
+      e.cool=.85;
+      e.skill=.4;
+      this.emit('warning',e);
+      this.emit('sound','moan');
+    }
     if (e.buckle) e.buckle = Math.max(0, e.buckle - dt);
     if (this.explore || !e.hp || e.type === 'walker' || e.type === 'boss') return super.infected(e, dt);
     if (special(this,e,dt)) return;
@@ -387,6 +398,11 @@ export class Crossing extends Campaign {
       this.level.gate.since = this.elapsed;
       this.open();
     }
+    if (effect==='alarm') {
+      this.level.alarm=this.elapsed+.08;
+      this.level.beeps=3;
+      for(const e of this.enemies) if(Math.hypot(e.x-this.player.x,e.z-this.player.z)<24)e.awake=true;
+    }
     if (!this.morinRun) return;
     if (effect === 'search') {
       this.level.supply.used = true;
@@ -416,6 +432,7 @@ export class Crossing extends Campaign {
     super.horde(size,type);
   }
   direct(dt) {
+    weather(this);
     if (!this.explore && !this.level.hotel) {
       const pressure=this.enemies.filter(e=>e.hp && e.awake && Math.hypot(e.x-this.player.x,e.z-this.player.z)<9).length;
       if (pressure>=4 || this.player.hurt>0) this.level.relief=this.elapsed+4;

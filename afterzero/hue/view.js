@@ -1,5 +1,6 @@
+import { shower } from './rain.js?day=20';
 import { districtFiles, district } from './district.js?day=18';
-import { streetProps } from './route.js?day=19';
+import { streetProps } from './route.js?day=20';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=12';
 import * as T from '../three.js';
@@ -14,11 +15,11 @@ import { hotel, city, hotelDoors } from './morin.js?day=5';
 import { streetscape } from './street.js?day=5';
 import { breeze } from './wind.js?day=5';
 import { parkedVehicles } from './vehicles.js?day=18';
-import { daylight, river } from './materials.js?day=19';
+import { daylight, river } from './materials.js?day=20';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
-import { salon } from './salon.js?day=18';
+import { salon } from './salon.js?day=20';
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
   const urls = {
@@ -300,6 +301,7 @@ export function gameView(renderer, assets, level, compact = false) {
     cam.updateProjectionMatrix();
     frame = 0;
   }
+  const rain=renderer.software?null:shower(scene);
   const acid=[];
   const disk=new T.CircleGeometry(1,32);
   function showAcid(game) {
@@ -320,6 +322,7 @@ export function gameView(renderer, assets, level, compact = false) {
     }
   }
   function render(game) {
+    rain?.(game,quality);
     showAcid(game);
     const p = game.player;
     const dt = limit(game.time - previous, 0, 0.1);
@@ -382,6 +385,8 @@ export function gameView(renderer, assets, level, compact = false) {
     cam.updateProjectionMatrix();
     eye.fov = 63 - 8 * zoom;
     eye.updateProjectionMatrix();
+    uniforms.outage.value = game.level.dark || 0;
+    cam.getWorldDirection(uniforms.torchDir.value);
     uniforms.flash.value = p.flash * 9;
     flow.clock.value = game.time;
     uniforms.sway.value = game.time;

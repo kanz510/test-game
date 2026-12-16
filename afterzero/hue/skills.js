@@ -7,6 +7,30 @@ export const moves = {
   scream: [1.45, 0, 0, 20, 'Tiếng thét sắp gọi bầy'],
   spit: [0.82, 0, 0, 8, 'Dịch độc · Rời vị trí'],
 };
+
+const clearState = (e) => {
+  e.move = null;
+  e.pouncing = false;
+  e.shrieking = false;
+  e.charging = false;
+};
+
+export function interruptSpecial(game, e, reason = 'shove') {
+  if (!e?.move) return false;
+  const wasType = e.type;
+  const airborne = e.move.t >= 0;
+  clearState(e);
+  e.stun = wasType === 'brute' ? 0.85 : 1.45;
+  e.stagger = Math.max(e.stagger || 0, 0.35);
+  e.skill = Math.max(e.skill || 0, 4);
+  e.follow = null;
+  game.emit?.('sound', wasType === 'grab' || wasType === 'scream' ? 'critical' : 'impact');
+  game.emit?.('interrupt', { enemy: e, type: wasType, airborne, reason });
+  if (wasType === 'grab') game.emit?.('tip', 'Đã đẩy ngắt cú vồ!');
+  else if (wasType === 'scream') game.emit?.('tip', 'Đã ngắt tiếng thét gọi bầy!');
+  return true;
+}
+
 export function special(game, e, dt) {
   const m = moves[e.type],
     p = game.player;
@@ -17,8 +41,8 @@ export function special(game, e, dt) {
     d = Math.hypot(dx, dz);
   if (e.stun > 0 || e.limp > 0 || e.stagger > 0.15) {
     if (e.move) {
-      e.move = null;
-      e.skill = 3;
+      clearState(e);
+      e.skill = Math.max(e.skill || 0, 3);
     }
     return false;
   }
@@ -35,26 +59,68 @@ export function special(game, e, dt) {
     // Animations use the same warning and expected contact time as the simulation.
     const reach = e.type === 'brute' ? 1.55 : 1.1;
     const travel = speed ? Math.max(0.05, Math.min(duration, (d - reach) / speed)) : 1;
+    const kind =
+      e.type === 'grab' ? 'pounce' : e.type === 'runner' ? 'leap' : e.type === 'brute' ? 'charge' : e.type;
     e.follow = null;
-    e.move = { t: -delay, delay, travel, x: dx / (d || 1), z: dz / (d || 1), tx: p.x, tz: p.z };
+    e.move = {
+      t: -delay,
+      delay,
+      travel,
+      x: dx / (d || 1),
+      z: dz / (d || 1),
+      tx: p.x,
+      tz: p.z,
+      fromX: e.x,
+      fromZ: e.z,
+      kind,
+      telegraph: 0,
+    };
     e.yaw = Math.atan2(dx, -dz);
+    e.shrieking = e.type === 'scream';
     game.level.nextMove = game.elapsed + delay + (p.hp < 34 ? 4 : 1.5);
     game.emit('warning', e);
     game.emit('tip', tip);
+    if (e.type === 'scream') game.emit('sound', 'moan');
   }
   const a = e.move;
   a.t += dt;
+  a.telegraph = a.t < 0 ? Math.max(0, Math.min(1, 1 + a.t / delay)) : 1;
   e.hit = Math.max(0, e.hit - dt);
   e.reveal = Math.max(0, e.reveal - dt);
   e.phase += dt * (a.t < 0 ? 1 : 14);
   e.swipe = a.t < 0 ? 0.45 * (1 + a.t / delay) : 1;
+  e.pouncing = e.type === 'grab' && a.t >= 0;
+  e.charging = e.type === 'brute' && a.t >= 0;
+  e.shrieking = e.type === 'scream' && a.t < 0;
   if (a.t < 0) return true;
   let landed = false;
   if (e.type === 'scream') {
-    if (p.hp >= 34 && game.enemies.filter((b) => b.hp && b.awake).length < 7) game.horde(3);
-    else game.emit('sound', 'howl');
+    e.shrieking = false;
+    const awakeCount = game.enemies.filter((b) => b.hp && b.awake).length;
+    if (p.hp >= 34 && awakeCount < 7) {
+      for (const b of game.enemies) {
+        if (b.hp && Math.hypot(b.x - e.x, b.z - e.z) < 28) b.awake = true;
+      }
+      game.alert = Math.max(game.alert || 0, 6);
+      game.horde(3);
+      game.director?.onHorde?.(3);
+      game.addShake?.(0.28);
+    } else game.emit('sound', 'howl');
   } else if (e.type === 'spit') {
-    game.pools.push({ x: a.tx, z: a.tz, life: 6 });
+    game.pools.push({
+      x: a.tx,
+      z: a.tz,
+      tx: a.tx,
+      tz: a.tz,
+      fromX: e.x,
+      fromZ: e.z,
+      fromY: 1.45,
+      life: 6,
+      maxLife: 6,
+      flight: 0.9,
+      radius: 1.9,
+      ownerId: e.id,
+    });
     game.emit('sound', 'acid');
   } else {
     const step = Math.min(dt, a.t) * speed;
@@ -66,15 +132,34 @@ export function special(game, e, dt) {
       if (e.type !== 'crawl' || game.lift < 0.19) {
         landed = true;
         game.hurt(p, e.damage);
-        if (e.type === 'grab') p.pin = 1.15;
-        if (e.type === 'brute') game.nav.slide(p, a.x * 0.35, a.z * 0.35);
+        if (e.type === 'grab') {
+          p.pin = 1.15;
+          game.emit('aside', 'grab');
+          game.addShake?.(0.38);
+        } else if (e.type === 'runner') {
+          game.addShake?.(0.22);
+        } else if (e.type === 'brute') {
+          for (let s = 0; s < 4; s++) game.nav.slide(p, a.x * 0.28, a.z * 0.28);
+          p.vx = (p.vx || 0) + a.x * 5.2;
+          p.vz = (p.vz || 0) + a.z * 5.2;
+          e.slam = 0.55;
+          game.addShake?.(0.55);
+          game.emit('slam', { x: e.x, z: e.z, target: p });
+        }
       }
-    } else if (a.t < duration && Math.hypot(e.x - x, e.z - z) >= step * 0.7) return true;
+    } else if (a.t < duration && Math.hypot(e.x - x, e.z - z) >= step * 0.7) {
+      return true;
+    } else if (e.type === 'brute' && a.t < duration) {
+      e.slam = 0.6;
+      game.addShake?.(0.32);
+      game.emit('sound', 'blow');
+      game.emit('slam', { x: e.x, z: e.z, wall: true });
+    }
   }
-  e.move = null;
+  clearState(e);
   e.cool = 1;
   e.skill = rest;
-  e.stun = speed ? 0.64 : 0.38;
+  e.stun = e.type === 'brute' && e.slam > 0.5 ? 0.92 : e.type === 'grab' && !landed ? 0.72 : speed ? 0.64 : 0.38;
   e.follow = { start: game.time, end: game.time + e.stun, contact: landed };
   return true;
 }

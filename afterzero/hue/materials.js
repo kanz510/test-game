@@ -2,7 +2,7 @@ import * as T from '../three.js';
 import { patinaMap, weathering } from './patina.js?day=24';
 import { shadows } from './sun.js?day=5';
 import { makeDetails } from './details.js?day=25';
-import { pbrGlsl } from './pbr.js?day=28';
+import { pbrGlsl } from './pbr.js?day=29';
 
 const lighting =
   pbrGlsl +

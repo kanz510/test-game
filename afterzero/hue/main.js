@@ -1,4 +1,4 @@
-import { infectedPreview } from './special-preview.js?day=26';
+import { infectedPreview } from './special-preview.js?day=29';
 import { lens } from './lens.js?day=23';
 import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
@@ -6,8 +6,8 @@ import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.j
 import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=21';
 import { soundtrack, direction } from './score.js?day=7';
-import { Crossing, views } from './route.js?day=26';
-import { gameView, loadArt } from './view.js?day=28';
+import { Crossing, views } from './route.js?day=29';
+import { gameView, loadArt } from './view.js?day=29';
 import { createTouchController, createFramePacer } from './touch-control.js?day=27';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
@@ -830,7 +830,9 @@ function hud(now) {
   $('health').querySelector('em').style.width = p.hp + '%';
   $('health').style.color = p.hp < 35 ? '#ff8658' : '#c3ead8';
   $('wound').style.opacity = Math.min(0.86, p.hurt * 2 + (p.hp < 34 ? 0.24 : 0));
-  $('sight').classList.toggle('hit', game.hit > 0);
+  const confirm = game.hitConfirm;
+  const hitActive = game.hit > 0 || !!confirm;
+  $('sight').classList.toggle('hit', hitActive);
   const ammo = game.reloadTime > 0 ? 'Đang nạp…' : game.ammo + ' <small>/ ' + game.reserve + '</small>';
   if ($('ammo').dataset.value !== ammo) {
     $('ammo').dataset.value = ammo;
@@ -844,7 +846,14 @@ function hud(now) {
   if (action) text($('use'), action.label);
   enemyLabels();
   drawCompass(now);
-  $('sight').classList.toggle('critical', game.hit > 0 && game.critical);
+  $('sight').classList.toggle('critical', hitActive && !!(game.critical || confirm?.critical));
+  $('sight').classList.toggle('kill', !!confirm?.kill);
+  const bloom =
+    1 +
+    Math.min(0.65, p.kick * 6.5) +
+    (confirm ? 0.22 * (1 - confirm.age / confirm.life) : 0) -
+    (game.aiming ? 0.14 : 0);
+  $('sight').style.scale = bloom.toFixed(3);
   $('subtitle').hidden = now > subEnd;
   const goal = game.goal,
     way = $('waypoint');

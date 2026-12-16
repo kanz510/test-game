@@ -1,6 +1,7 @@
 import {prepare,nearby,search,flank} from './encounters.js?day=21';
 import { weather } from './storm.js?day=21';
-import { special } from './skills.js?day=26';
+import { special, interruptSpecial } from './skills.js?day=29';
+import { createDirector, PHASES } from './director.js?day=29';
 // Local metres. The origin is Hùng Vương × Lê Lợi. Looking south, +X is to the right.
 // Geometry from © OpenStreetMap contributors, ODbL 1.0. See credits.txt.
 import { Campaign, fresh } from '../1997/campaign.js?morning=1';
@@ -305,6 +306,29 @@ export class Crossing extends Campaign {
     this.explore = explore;
     if(!explore) prepare(this);
   }
+  enter(id) {
+    super.enter(id);
+    this.director ??= createDirector({}, this.random);
+    this.director.reset(this.random);
+    this.directorPhase = this.director.phase;
+    this.intensity = 0;
+    this.hitstop = 0;
+    this.shake = 0;
+    this.shakeX = 0;
+    this.shakeY = 0;
+    this.tracers = [];
+    this.hitConfirm = null;
+  }
+  addShake(amount) {
+    this.shake = Math.min(1, (this.shake || 0) + Math.max(0, amount));
+  }
+  addHitstop(duration) {
+    this.hitstop = Math.max(this.hitstop || 0, duration);
+  }
+  addTracer(x1, y1, z1, x2, y2, z2, color = 0xffe4a8, crit = false) {
+    this.tracers.push({ x1, y1, z1, x2, y2, z2, age: 0, life: 0.11, color, crit });
+    if (this.tracers.length > 24) this.tracers.shift();
+  }
   get action(){
     return super.action || nearby(this);
   }
@@ -327,9 +351,75 @@ export class Crossing extends Campaign {
     return super.eyeHeight + this.lift;
   }
   update(dt, input) {
-    if (this.mode === 'play' && this.player.jumpTime > 0)
-      this.player.jumpTime = Math.max(0, this.player.jumpTime - dt);
+    if (this.mode === 'play') {
+      this.hitstop = Math.max(0, (this.hitstop || 0) - dt);
+      this.shake = Math.max(0, (this.shake || 0) - dt * 2.8);
+      const amp = this.shake * this.shake * 0.045;
+      this.shakeX = amp * Math.sin(this.time * 47);
+      this.shakeY = amp * Math.cos(this.time * 53);
+      for (const tr of this.tracers) tr.age += dt;
+      while (this.tracers.length && this.tracers[0].age >= this.tracers[0].life) this.tracers.shift();
+      if (this.hitConfirm) {
+        this.hitConfirm.age += dt;
+        if (this.hitConfirm.age >= this.hitConfirm.life) this.hitConfirm = null;
+      }
+      if (this.player.jumpTime > 0)
+        this.player.jumpTime = Math.max(0, this.player.jumpTime - dt);
+    }
     super.update(dt, input);
+  }
+  fire() {
+    const prevAmmo = this.ammo;
+    const prevHits = this.hits.length;
+    super.fire();
+    if (this.ammo < prevAmmo) {
+      const p = this.player;
+      const pitch = this.pitch + p.kick;
+      const dx = Math.sin(p.yaw);
+      const dz = -Math.cos(p.yaw);
+      const y1 = this.eyeHeight - 0.08;
+      const hit = this.hits.length > prevHits ? this.hits[this.hits.length - 1] : null;
+      const x2 = hit ? hit.x : p.x + dx * 36;
+      const y2 = hit ? hit.y : y1 + Math.tan(pitch) * 36;
+      const z2 = hit ? hit.z : p.z + dz * 36;
+      this.addTracer(
+        p.x + Math.cos(p.yaw) * 0.14,
+        y1,
+        p.z + Math.sin(p.yaw) * 0.14,
+        x2,
+        y2,
+        z2,
+        hit?.zone === 'head' ? 0xffd27a : 0xffe4a8,
+        hit?.zone === 'head',
+      );
+      this.addShake(0.085);
+      this.director?.recordShot?.(this.ammo, 36, this.reserve);
+    }
+  }
+  push() {
+    const p = this.player;
+    if (p.hp > 0 && !(p.pushTime > 0)) {
+      let interrupted = false;
+      for (const e of this.enemies) {
+        if (e.hp > 0 && e.move && Math.hypot(e.x - p.x, e.z - p.z) < 2.55 && this.nav.clear(p, e)) {
+          if (interruptSpecial(this, e, 'shove')) interrupted = true;
+        }
+      }
+      if (interrupted) {
+        this.addHitstop(0.032);
+        this.addShake(0.22);
+      }
+    }
+    super.push();
+  }
+  hurt(a, n) {
+    const before = a.hp;
+    super.hurt(a, n);
+    if (a === this.player && a.hp < before) {
+      const loss = before - a.hp;
+      this.director?.recordDamage?.(loss);
+      this.addShake(Math.min(0.45, 0.14 + loss * 0.014));
+    }
   }
   enterHotel() {
     this.street = this.level;
@@ -352,10 +442,24 @@ export class Crossing extends Campaign {
   damage(enemy, amount, impact) {
     const alive=enemy.hp>0;
     super.damage(enemy, amount, impact);
+    this.hitConfirm = {
+      age: 0,
+      life: 0.24,
+      critical: impact?.zone === 'head',
+      kill: alive && !enemy.hp,
+      zone: impact?.zone || 'body',
+      damage: amount,
+    };
     if(alive && !enemy.hp){
       const x=enemy.x-this.player.x,z=enemy.z-this.player.z;
       const f=(enemy.type==='brute'?1.35:3.1)/Math.max(.01,Math.hypot(x,z));
       enemy.drift={x:x*f,z:z*f};
+      this.director?.recordKill?.(enemy.type !== 'walker');
+      this.addHitstop(impact?.zone === 'head' ? 0.038 : 0.022);
+      this.addShake(impact?.zone === 'head' ? 0.16 : 0.1);
+    } else if (impact?.zone === 'head') {
+      this.addHitstop(0.026);
+      this.addShake(0.11);
     }
     if (!impact || !enemy.hp) return;
     enemy.twist = 0;
@@ -397,6 +501,7 @@ export class Crossing extends Campaign {
       this.emit('sound','moan');
     }
     if (e.buckle) e.buckle = Math.max(0, e.buckle - dt);
+    if (e.slam) e.slam = Math.max(0, e.slam - dt);
     if (this.explore || !e.hp || e.type === 'walker' || e.type === 'boss') return super.infected(e, dt);
     if (special(this,e,dt)) return;
     // Keep normal navigation and attacks but suppress legacy instant abilities.
@@ -458,13 +563,19 @@ export class Crossing extends Campaign {
       type='walker';
     }
     super.horde(size,type);
+    this.director?.onHorde?.(size);
   }
   direct(dt) {
     weather(this);
+    const pacing = this.director?.update(this, dt);
+    if (pacing) {
+      this.directorPhase = pacing.phase;
+      this.intensity = pacing.intensity;
+    }
     if (!this.explore && !this.level.hotel) {
       const pressure=this.enemies.filter(e=>e.hp && e.awake && Math.hypot(e.x-this.player.x,e.z-this.player.z)<9).length;
       if (pressure>=4 || this.player.hurt>0) this.level.relief=this.elapsed+4;
-      if (this.elapsed<this.level.relief) {
+      if (this.elapsed<this.level.relief || pacing?.phase === PHASES.RELAX) {
         this.sleep=Math.max(this.sleep,0.45);
         this.nextScare=Math.max(this.nextScare,9);
       }
@@ -478,6 +589,12 @@ export class Crossing extends Campaign {
         this.emit('sound', 'tick');
         this.emit('tip', 'Cửa đã mở');
       }
+    }
+    if (pacing?.triggerHorde && !this.waiting && this.enemies.filter((e) => e.hp && e.awake).length < 6) {
+      this.nextScare = 0;
+    }
+    if (pacing?.allowSpecial && this.wave > 0 && !this.special && this.elapsed > 14) {
+      this.special = this.director.pickSpecial(this, this.random);
     }
     super.direct(dt);
   }

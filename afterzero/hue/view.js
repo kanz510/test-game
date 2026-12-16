@@ -1,15 +1,15 @@
 import { movement } from './motion.js?day=23';
 import { leafDrift } from './leaves.js?day=23';
 import {searchView} from './search-view.js?day=21';
-import { shower } from './rain.js?day=28';
-import { districtFiles, district } from './district.js?day=28';
-import { createAcidPools } from './acid.js?day=28';
-import { streetProps } from './route.js?day=26';
+import { shower } from './rain.js?day=29';
+import { districtFiles, district } from './district.js?day=29';
+import { createAcidPools } from './acid.js?day=29';
+import { streetProps } from './route.js?day=29';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=21';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=28';
+import { createCast } from '../1997/cast.js?day=29';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -19,11 +19,11 @@ import { hotel, city, hotelDoors } from './morin.js?day=25';
 import { streetscape } from './street.js?day=25';
 import { breeze } from './wind.js?day=25';
 import { parkedVehicles } from './vehicles.js?day=25';
-import { daylight, river } from './materials.js?day=28';
+import { daylight, river } from './materials.js?day=29';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
-import { salon } from './salon.js?day=28';
+import { salon } from './salon.js?day=29';
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
   const urls = {
@@ -66,7 +66,14 @@ export async function loadArt(progress) {
             const r = await fetch(url);
             if (!r.ok) throw Error('Thiếu dữ liệu ' + name);
             data = await r.arrayBuffer();
-          } else data = await loader.loadAsync(url);
+          } else {
+            data = await loader.loadAsync(url);
+            if (name.endsWith('Normal') || name.endsWith('Roughness')) {
+              data.flipY = false;
+              data.colorSpace = T.NoColorSpace;
+              data.needsUpdate = true;
+            }
+          }
         } catch (error) {
           if (
             !(name in districtFiles) &&
@@ -143,6 +150,64 @@ function group(stage, material, draw) {
   const meshes = b.end();
   stage.add(meshes);
   return meshes;
+}
+
+function createTracers(scene) {
+  const max = 24;
+  const mesh = new T.InstancedMesh(
+    new T.BoxGeometry(0.016, 0.016, 1),
+    new T.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.88,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+    max,
+  );
+  mesh.frustumCulled = false;
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    delta = new T.Vector3(),
+    start = new T.Vector3(),
+    end = new T.Vector3(),
+    mid = new T.Vector3(),
+    scale = new T.Vector3(),
+    zAxis = new T.Vector3(0, 0, 1);
+  const quat = new T.Quaternion(),
+    mat4 = new T.Matrix4(),
+    col = new T.Color(0xffe4a8);
+  mesh.setColorAt(0, col);
+  mesh.count = 0;
+  scene.add(mesh);
+  return (game) => {
+    const list = game.tracers || [];
+    mesh.count = 0;
+    for (let i = 0; i < list.length && mesh.count < max; i++) {
+      const tr = list[i];
+      const t = Math.min(1, tr.age / (tr.life || 0.11));
+      const head = Math.min(1, t * 2.2),
+        tail = Math.max(0, t * 1.4 - 0.35);
+      if (head <= tail) continue;
+      a.set(tr.x1, tr.y1, tr.z1);
+      b.set(tr.x2, tr.y2, tr.z2);
+      delta.subVectors(b, a);
+      const len = delta.length();
+      if (len < 0.05) continue;
+      start.lerpVectors(a, b, tail);
+      end.lerpVectors(a, b, head);
+      mid.addVectors(start, end).multiplyScalar(0.5);
+      quat.setFromUnitVectors(zAxis, delta.divideScalar(len));
+      const thickness = (1 - t) * (tr.crit ? 1.5 : 1);
+      scale.set(thickness, thickness, Math.max(0.2, start.distanceTo(end)));
+      mesh.setMatrixAt(mesh.count, mat4.compose(mid, quat, scale));
+      col.setHex(tr.color ?? (tr.crit ? 0xffd27a : 0xffe4a8)).multiplyScalar(1 - t * 0.65);
+      mesh.setColorAt(mesh.count, col);
+      mesh.count++;
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  };
 }
 
 export function gameView(renderer, assets, level, compact = false) {
@@ -315,17 +380,23 @@ export function gameView(renderer, assets, level, compact = false) {
   let wetReady=false;
   const rain=renderer.software?null:shower(scene);
   const showAcid=renderer.software?()=>{}:createAcidPools(scene);
+  const showTracers=renderer.software?null:createTracers(scene);
   function render(game) {
     rain?.(game,quality);
     searches?.(game);
     showAcid(game);
+    showTracers?.(game);
     const p = game.player;
     const dt = limit(game.time - previous, 0, 0.1);
     previous = game.time;
     zoom += ((game.aiming ? 1 : 0) - zoom) * (1 - Math.exp(-18 * dt));
-    const move=motion(game,dt,zoom,reduce?.matches);
+    const reduced = !!reduce?.matches;
+    const shakeX = reduced ? 0 : game.shakeX || 0;
+    const shakeY = reduced ? 0 : game.shakeY || 0;
+    const hitstopScale = !reduced && (game.hitstop || 0) > 0 ? 0.35 : 1;
+    const move=motion(game,dt*hitstopScale,zoom,reduce?.matches);
     drift?.(game,reduce?.matches?0:quality);
-    hands.position.set(move.lag+move.sway,move.landing*.46,0);
+    hands.position.set(move.lag+move.sway+shakeX*.18,move.landing*.46+shakeY*.18,0);
     hands.rotation.z=move.bank*.5;
     const inHotel = !!game.level.hotel;
     if (inHotel && !inside) {
@@ -372,15 +443,19 @@ export function gameView(renderer, assets, level, compact = false) {
         model.children[0].position.y = (0.68 + 0.084 * Math.sin(game.time * 2.65)) / model.scale.y;
       }
     }
-    cam.position.set(p.x, game.eyeHeight + move.landing + (game.explore ? 0.055 : 0), p.z);
+    cam.position.set(p.x + shakeX * 0.35, game.eyeHeight + move.landing + shakeY * 0.35 + (game.explore ? 0.055 : 0), p.z);
     cam.rotation.set(
-      game.pitch + p.kick,
-      -p.yaw,
-      move.bank + p.hurt * 0.128 + p.pace * 0.005 * Math.cos(p.phase) + p.kick * 0.23 * Math.sin(game.ammo * 8),
+      game.pitch + p.kick + shakeY * 0.55,
+      -p.yaw + shakeX * 0.45,
+      move.bank +
+        p.hurt * 0.128 +
+        p.pace * 0.005 * Math.cos(p.phase) +
+        p.kick * 0.23 * Math.sin(game.ammo * 8) +
+        shakeX * 0.85,
       'YXZ',
     );
     if (hero) hero(game);
-    cam.fov = 60 - 17 * zoom;
+    cam.fov = 60 - 17 * zoom - (!reduced && (game.hitstop || 0) > 0 ? 1.4 : 0);
     cam.updateProjectionMatrix();
     eye.fov = 63 - 8 * zoom;
     eye.updateProjectionMatrix();

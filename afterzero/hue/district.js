@@ -2,7 +2,7 @@ import { surface, skinProfile } from './special-surface.js?day=26';
 import { specialIds, clipCount, specialMotion, poseBlender } from './special-motion.js?day=26';
 import { patinaMap, weathering } from './patina.js?day=24';
 import { shadows } from './sun.js?day=5';
-import { pbrGlsl } from './pbr.js?day=28';
+import { pbrGlsl } from './pbr.js?day=29';
 import * as T from '../three.js';
 
 export const districtFiles = {
@@ -11,8 +11,14 @@ export const districtFiles = {
   salon18: 'salon18.bin',
   objects18: 'objects18.bin',
   districtAtlas: 'district18.webp',
+  districtNormal: 'assets/district29-nrm.webp',
+  districtRoughness: 'assets/district29-rgh.webp',
   infectedAtlas: 'infected18.jpg',
+  infectedNormal: 'assets/infected29-nrm.webp',
+  infectedRoughness: 'assets/infected29-rgh.webp',
   specialAtlas: 'infected26.webp',
+  specialNormal: 'assets/special29-nrm.webp',
+  specialRoughness: 'assets/special29-rgh.webp',
   ...Object.fromEntries(Object.values(specialIds).map((i) => ['infected' + i, 'infected26-' + i + '.bin'])),
   ...Object.fromEntries([1, 2, 3, 4].map((i) => ['infected' + i, 'infected18-' + i + '.bin'])),
 };
@@ -124,12 +130,17 @@ const grime = `
    }
    return c;
  }`;
-function material(map, animated = false, wear = -1) {
+function material(map, animated = false, wear = -1, normalMap = null, roughnessMap = null) {
   const aged = wear >= 0;
   return new T.ShaderMaterial({
     side: T.DoubleSide,
     uniforms: {
       sheet: { value: map },
+      normalMap: { value: normalMap || map || null },
+      roughnessMap: { value: roughnessMap || map || null },
+      hasNormal: { value: normalMap ? 1 : 0 },
+      hasRoughness: { value: roughnessMap ? 1 : 0 },
+      normalScale: { value: new T.Vector2(1, 1) },
       ...(aged ? { patina: { value: patinaMap() }, vehicle: { value: wear }, dark: { value: 0 } } : {}),
       ...(animated
         ? { patina: { value: patinaMap() }, profile: { value: new T.Vector4() }, dark: { value: 0 } }
@@ -184,8 +195,9 @@ function material(map, animated = false, wear = -1) {
       `
  ${aged ? '' : 'varying vec3 world;'}
  varying vec2 st; varying vec3 N; varying float depth;
- uniform sampler2D sheet,ground;
- uniform float hurt,indoor,hasSun,flash,stormFlash;
+ uniform sampler2D sheet,normalMap,roughnessMap,ground;
+ uniform float hurt,indoor,hasSun,hasNormal,hasRoughness,flash,stormFlash;
+ uniform vec2 normalScale;
  ${aged && !animated ? 'uniform float dark;varying vec3 viewRay;' : ''}
  ${aged ? weathering + grime : ''}
  ${animated ? surface : ''}
@@ -194,7 +206,21 @@ function material(map, animated = false, wear = -1) {
  if(paint.a<.41)discard;
  vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
  vec3 ray=normalize(world-cameraPosition);
- if(depth<28.) n=bumpNormal(n,world,dot(paint.rgb,vec3(.299,.587,.114)),${animated ? '.11' : aged ? '.16' : '.08'});
+ if(depth<36.){
+   if(hasNormal>.5){
+     vec3 dpdx=dFdx(world),dpdy=dFdy(world);
+     vec2 dstx=dFdx(st),dsty=dFdy(st);
+     vec3 t=cross(dpdy,n)*dstx.x+cross(n,dpdx)*dsty.x;
+     vec3 b=cross(dpdy,n)*dstx.y+cross(n,dpdx)*dsty.y;
+     float mag=max(dot(t,t),dot(b,b));
+     if(mag>1e-12){
+       vec3 mapN=texture2D(normalMap,st).xyz*2.-1.;
+       mapN.xy*=normalScale;
+       float inv=inversesqrt(mag);
+       n=normalize(mat3(t*inv,b*inv,n)*mapN);
+     }
+   }else if(depth<28.) n=bumpNormal(n,world,dot(paint.rgb,vec3(.299,.587,.114)),${animated ? '.11' : aged ? '.16' : '.08'});
+ }
  float sun=max(0.,dot(n,normalize(vec3(-.823,1.,.464))));
  float irradiance=1.,ao=1.;
  if(indoor<.5 && hasSun>.5){
@@ -205,17 +231,21 @@ function material(map, animated = false, wear = -1) {
    }
  }
  float roughSpec=${animated ? '.52' : wear === 2 ? '.28' : wear === 1 ? '.34' : '.62'};
+ if(hasRoughness>.5) roughSpec=clamp(texture2D(roughnessMap,st).g,.08,.98);
  float f0=${wear >= 1 ? '.08' : '.04'};
  vec3 sunDir=normalize(vec3(-.599,.728,.338));
  float sunLit=max(0.,dot(n,sunDir));
  vec3 light=mix(vec3(.48,.54,.60)+.14*n.y+sunLit*mix(.34,1.,irradiance)*vec3(.38,.36,.33),vec3(.92,.83,.72)*(.98+.15*n.y+.12*sun),indoor);
+ float roomVis=1.;
  ${aged ? 'if(depth<45.)paint.rgb=ageProp(paint.rgb,n);' : ''}
  ${
    aged && !animated
      ? `if(indoor>.5 && world.z>0. && dark>0.){
  float cone=smoothstep(.84,.985,-normalize(viewRay).z);
  float falloff=1./(1.+.013*dot(viewRay,viewRay));
- light*=1.-dark*(.79-.73*cone*falloff);
+ float dim=1.-dark*(.79-.73*cone*falloff);
+ light*=dim;
+ roomVis*=dim;
  }`
      : ''
  }
@@ -224,11 +254,14 @@ function material(map, animated = false, wear = -1) {
      ? `
  if(profile.z>0.)paint.rgb=infectedSurface(paint.rgb,n,sun);
  float cone=smoothstep(.90,.993,-normalize(viewRay).z);
- light*=1.-indoor*dark*(.79-.73*cone);
+ float dim=1.-indoor*dark*(.79-.73*cone);
+ light*=dim;
+ roomVis*=dim;
  `
      : ''
  }
- float ggx=indoor<.5 ? ggxSpec(n,-ray,sunDir,roughSpec,f0)*irradiance : 0.;
+ vec3 roomKey=normalize(vec3(-.32,.88,.36));
+ float ggx=indoor<.5 ? ggxSpec(n,-ray,sunDir,roughSpec,f0)*irradiance : ggxSpec(n,-ray,roomKey,roughSpec,f0)*.38*roomVis;
  vec3 color=paint.rgb*light*ao+ggx*vec3(1.,.93,.85)*.55;
  if(indoor<.5 && stormFlash>.001){
    vec3 boltDir=normalize(vec3(-.2,.95,.2));
@@ -251,17 +284,40 @@ export function district(assets) {
       /* Each missing pack falls back independently. */
     }
   }
-  const { districtAtlas, infectedAtlas, specialAtlas } = assets;
+  const {
+    districtAtlas,
+    districtNormal,
+    districtRoughness,
+    infectedAtlas,
+    infectedNormal,
+    infectedRoughness,
+    specialAtlas,
+    specialNormal,
+    specialRoughness,
+  } = assets;
   for (const map of [districtAtlas, infectedAtlas, specialAtlas])
     if (map) {
       map.flipY = false;
       map.needsUpdate = true;
     }
-  const street = material(districtAtlas),
-    props = material(districtAtlas, false, 0),
-    bikes = material(districtAtlas, false, 1),
-    car = material(districtAtlas, false, 2),
-    room = material(districtAtlas, false, 0);
+  for (const map of [
+    districtNormal,
+    districtRoughness,
+    infectedNormal,
+    infectedRoughness,
+    specialNormal,
+    specialRoughness,
+  ])
+    if (map) {
+      map.flipY = false;
+      map.colorSpace = T.NoColorSpace;
+      map.needsUpdate = true;
+    }
+  const street = material(districtAtlas, false, -1, districtNormal, districtRoughness),
+    props = material(districtAtlas, false, 0, districtNormal, districtRoughness),
+    bikes = material(districtAtlas, false, 1, districtNormal, districtRoughness),
+    car = material(districtAtlas, false, 2, districtNormal, districtRoughness),
+    room = material(districtAtlas, false, 0, districtNormal, districtRoughness);
   room.uniforms.indoor.value = 1;
   const mats = [street, props, bikes, car, room];
   const sharedLights = { dark: 0, flash: 0, stormFlash: 0, sunlight: null, ground: null, hasSun: 0 };
@@ -307,9 +363,11 @@ export function district(assets) {
     const g = special || models.get(id);
     if (!g) return;
     const atlas = special ? specialAtlas : infectedAtlas;
+    const nrm = special ? specialNormal : infectedNormal;
+    const rgh = special ? specialRoughness : infectedRoughness;
     let mat = e.districtMaterial;
     if (!mat) {
-      mat = e.districtMaterial = material(atlas, true);
+      mat = e.districtMaterial = material(atlas, true, -1, nrm, rgh);
       mats.push(mat);
       syncMat(mat);
     }
@@ -319,6 +377,10 @@ export function district(assets) {
     e.root.position.y = 0;
     const u = mat.uniforms;
     u.sheet.value = atlas;
+    u.normalMap.value = nrm || atlas;
+    u.hasNormal.value = nrm ? 1 : 0;
+    u.roughnessMap.value = rgh || atlas;
+    u.hasRoughness.value = rgh ? 1 : 0;
     skinProfile(u, a, game, special && specialIds[a.type]);
     u.indoor.value = game.level.hotel && a.z > 0 ? 1 : 0;
     u.hurt.value = a.hp ? e.hit : 0;

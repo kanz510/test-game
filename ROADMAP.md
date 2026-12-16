@@ -46,20 +46,24 @@ Mục tiêu: Nâng độ chân thực ánh sáng, vật liệu PBR, bóng đổ 
    - Thay vũng axit `Spitter` sang shader [`acid.js`](./afterzero/hue/acid.js) sủi bọt phát sáng có viền cháy xém ăn mặt đường.
    - Mở rộng vùng phản chiếu vũng nước cho đường Lê Lợi và chế độ `Dạo phố`.
 
+4. **Bản đồ Normal & Roughness PBR thật từ `asset-inbox` (Hoàn tất · Huế 29):**
+   - Mở rộng [`pack-district.py`](./afterzero/hue/pack-district.py) (`--pbr`) trích xuất normal map & roughness map thật từ 40 asset GLB sang `afterzero/hue/assets/*29-{nrm,rgh}.webp` (`district29`, `infected29`, `special29`) với `NoColorSpace` và `flipY = false` trong `district.js` & `view.js`.
+
 ---
 
-## Giai đoạn 3 — Chiều sâu Gameplay FPS phong cách Left 4 Dead
+## Giai đoạn 3 — Chiều sâu Gameplay FPS phong cách Left 4 Dead (Đang thực hiện · Huế 29)
 
 Mục tiêu: Mang lại nhịp căng thẳng – bùng nổ – hồi phục đặc trưng của Left 4 Dead và khai thác hết bộ 6 zombie đặc biệt.
 
-1. **AI Director thích ứng nhịp trận đấu (`encounters.js`, `route.js`):**
-   - Theo dõi cường độ chiến đấu (`intensity`: sát thương nhận vào, lượng đạn, số zombie đang áp sát) để luân chuyển tự nhiên các pha *Build-Up → Peak Horde → Relax*, điều tiết đợt `runner`/horde và vị trí xuất hiện tiếp tế công bằng hơn.
-2. **Chống trả & tương tác kỹ năng Zombie đặc biệt (`skills.js`, `campaign.js`, `view.js`):**
-   - Hiển thị quỹ đạo đạn dịch độc của `Spitter` trước khi nổ thành vũng axit.
-   - Cho phép dùng `Shove` (đẩy) ngắt đòn vồ giữa không trung của `Hunter` hoặc ngắt tiếng hú triệu hồi bầy của `Screamer` với phản hồi âm thanh/rung hình rõ ràng.
-   - Rung camera có kiểm soát và hiệu ứng va đập khi `Brute` húc/giậm đất.
-3. **Cảm giác súng & vũ khí phụ:**
-   - Hoàn thiện độ giật nở tâm ngắm theo nhịp bắn liên tục, tia đạn/vỏ đạn và cân nhắc bổ sung vũ khí phụ/cận chiến để tăng lựa chọn sinh tồn khi hết băng đạn.
+1. **AI Director thích ứng nhịp trận đấu (`director.js`, `route.js` — Hoàn tất Wave 1):**
+   - Theo dõi cường độ chiến đấu (`intensity`: sát thương nhận vào, hạ gục gần đây, áp lực băng đạn/nạp đạn, số zombie áp sát) để luân chuyển tự nhiên các pha *BUILD → PEAK → RELAX*, điều tiết timer horde, cooldown 6 zombie đặc biệt và bảo vệ người chơi khi máu thấp.
+2. **Chống trả & tương tác kỹ năng Zombie đặc biệt (`skills.js`, `acid.js`, `route.js`, `view.js`, `main.js` — Hoàn tất Wave 1):**
+   - Hiển thị quỹ đạo đạn cầu dịch độc của `Spitter` (`fromX`/`fromZ` → `tx`/`tz`) trước khi nổ thành vũng axit shader GGX/caustics (`pool.life < 5.1`).
+   - Cho phép dùng `Shove` (`push()`) ngắt đòn vồ giữa không trung của `Hunter` hoặc ngắt tiếng thét gọi bầy của `Screamer` (`interruptSpecial`), kèm húc đẩy lùi & va tường của `Brute`.
+   - Bổ sung telemetry `hitstop`, `shakeX`/`shakeY`, vệt đạn `tracers` (`InstancedMesh`) và phản hồi nở tâm ngắm `hitConfirm` trên `#sight`.
+3. **Hệ thống 3 vũ khí Left 4 Dead (`weapons.js` — Module độc lập hoàn tất, tích hợp UI/HUD ở Wave 2):**
+   - Hoàn thiện module thuần ESM cho `M4A1` (tự động), `M870` (pump shotgun 8 viên đạn rải) và `Beretta M9` (lục phụ đạn dự trữ vô hạn).
+   - **Wave 2 tiếp theo:** Tích hợp HUD/nút đổi 3 vũ khí, sự kiện động bối cảnh Huế, đồng bộ `?day=30` và kiểm thử WebGL2.
 
 ---
 

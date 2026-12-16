@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from '../three.js';
-import { pbrGlsl } from './pbr.js?day=28';
-import { createAcidPools } from './acid.js?day=28';
-import { district } from './district.js?day=28';
-import { daylight, river } from './materials.js?day=28';
-import { shower } from './rain.js?day=28';
+import { pbrGlsl } from './pbr.js?day=29';
+import { createAcidPools } from './acid.js?day=29';
+import { district } from './district.js?day=29';
+import { daylight, river } from './materials.js?day=29';
+import { shower } from './rain.js?day=29';
 
 function pack(name) {
   const bytes = readFileSync(new URL(name + '.bin', import.meta.url));
@@ -110,27 +110,34 @@ test('daylight, river, and rain expose and update stormFlash for 3D lightning', 
   assert.equal(scene.children[0].material.uniforms.stormFlash.value, 0.75);
 });
 
-test('Cache-bust ?day=28 query tags stay aligned across Phase 2 modules', () => {
+test('Cache-bust ?day=29 query tags stay aligned across Hue 29 modules', () => {
   const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   const mainSrc = readFileSync(new URL('./main.js', import.meta.url), 'utf8');
   const viewSrc = readFileSync(new URL('./view.js', import.meta.url), 'utf8');
   const matSrc = readFileSync(new URL('./materials.js', import.meta.url), 'utf8');
   const salonSrc = readFileSync(new URL('./salon.js', import.meta.url), 'utf8');
   const distSrc = readFileSync(new URL('./district.js', import.meta.url), 'utf8');
+  const acidSrc = readFileSync(new URL('./acid.js', import.meta.url), 'utf8');
   const armsSrc = readFileSync(new URL('./fps-arms.js', import.meta.url), 'utf8');
+  const routeSrc = readFileSync(new URL('./route.js', import.meta.url), 'utf8');
   const castSrc = readFileSync(new URL('../1997/cast.js', import.meta.url), 'utf8');
 
-  assert.match(html, /src="main\.js\?day=28"/);
-  assert.match(mainSrc, /from '\.\/view\.js\?day=28'/);
-  assert.match(viewSrc, /from '\.\/rain\.js\?day=28'/);
-  assert.match(viewSrc, /from '\.\/district\.js\?day=28'/);
-  assert.match(viewSrc, /from '\.\/acid\.js\?day=28'/);
-  assert.match(viewSrc, /from '\.\/materials\.js\?day=28'/);
-  assert.match(viewSrc, /from '\.\/salon\.js\?day=28'/);
-  assert.match(viewSrc, /from '\.\.\/1997\/cast\.js\?day=28'/);
-  assert.match(matSrc, /from '\.\/pbr\.js\?day=28'/);
-  assert.match(salonSrc, /from '\.\/pbr\.js\?day=28'/);
-  assert.match(distSrc, /from '\.\/pbr\.js\?day=28'/);
-  assert.match(armsSrc, /from '\.\/pbr\.js\?day=28'/);
-  assert.match(castSrc, /from '\.\.\/hue\/fps-arms\.js\?day=28'/);
+  assert.match(html, /src="main\.js\?day=29"/);
+  assert.match(mainSrc, /from '\.\/view\.js\?day=29'/);
+  assert.match(mainSrc, /from '\.\/route\.js\?day=29'/);
+  assert.match(viewSrc, /from '\.\/rain\.js\?day=29'/);
+  assert.match(viewSrc, /from '\.\/district\.js\?day=29'/);
+  assert.match(viewSrc, /from '\.\/acid\.js\?day=29'/);
+  assert.match(viewSrc, /from '\.\/route\.js\?day=29'/);
+  assert.match(viewSrc, /from '\.\/materials\.js\?day=29'/);
+  assert.match(viewSrc, /from '\.\/salon\.js\?day=29'/);
+  assert.match(viewSrc, /from '\.\.\/1997\/cast\.js\?day=29'/);
+  assert.match(matSrc, /from '\.\/pbr\.js\?day=29'/);
+  assert.match(salonSrc, /from '\.\/pbr\.js\?day=29'/);
+  assert.match(distSrc, /from '\.\/pbr\.js\?day=29'/);
+  assert.match(acidSrc, /from '\.\/pbr\.js\?day=29'/);
+  assert.match(armsSrc, /from '\.\/pbr\.js\?day=29'/);
+  assert.match(routeSrc, /from '\.\/skills\.js\?day=29'/);
+  assert.match(routeSrc, /from '\.\/director\.js\?day=29'/);
+  assert.match(castSrc, /from '\.\.\/hue\/fps-arms\.js\?day=29'/);
 });

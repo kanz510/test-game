@@ -1,7 +1,7 @@
 import { heightScale } from './campaign.js?hu97=1';
 // Shares Afterzero's Sculta meshes, skinning, material shaders and first-person rig.
 import * as T from '../three.js';
-import { fpsArms } from '../hue/fps-arms.js?day=28';
+import { fpsArms } from '../hue/fps-arms.js?day=29';
 const V = T.Vector3,
   M = T.Matrix4,
   PI = Math.PI,

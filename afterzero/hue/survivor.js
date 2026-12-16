@@ -1,7 +1,7 @@
 import * as T from '../three.js';
 
 // Leading indices are the lower body. Share the buffers with the portrait and projected silhouette.
-export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
+export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }, prop) {
   if (!heroFile || !heroMap) return null;
   const header = new DataView(heroFile),
     n = header.getUint32(0, true),
@@ -24,6 +24,7 @@ export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
     portrait: { value: portraitMap || heroMap },
     pack: { value: packMap || heroMap },
     detail: { value: new T.Vector2(+!!portraitMap, +!!packMap) },
+    carry: { value: new T.Vector2() },
     lift: { value: 0 },
     cloth: { value: heroMap },
     motion: { value: new T.Vector4() },
@@ -32,7 +33,7 @@ export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
     firstPerson: { value: 0 },
   };
   const vertexShader = `
- uniform vec4 motion;
+ uniform vec4 motion; uniform vec2 carry;
  uniform float breath,room,firstPerson,lift;
  varying vec2 tex;
  varying vec3 N,rest;
@@ -62,6 +63,22 @@ export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
  float elbow=arm*(1.-smoothstep(1.,1.205,position.y));
  p.yz=around(p.yz,vec2(1.138,.02),-elbow*(firstPerson*.95+.25*motion.w));
  p.yz=around(p.yz,vec2(1.425,.025),arm*(.2*motion.w*stride-.15*firstPerson));
+ #ifdef SHADE
+ // Keep the portrait's neutral pose separate from the carried silhouette.
+ if(firstPerson>.5){
+   float reach=clamp((1.43-position.y)/.66,0.,1.);
+   float bend=smoothstep(.38,.96,reach);
+   float mask=smoothstep(.197,.256,abs(position.x))*smoothstep(.59,.72,position.y);
+   vec3 held=vec3(side*mix(.235,.065,bend)+.055*bend,
+     1.43-.29*sin(reach*3.14159)-.09*reach+lift,
+     .04+reach*(side>0.?.32:.64));
+   held.x+=position.x-side*(.24+.095*reach);
+   held.y+=.58*position.z;
+   held.yz=around(held.yz,vec2(1.37+lift,.08),-carry.x*reach);
+   held.y+=carry.y*bend;
+   p=mix(p,held,mask);
+ }
+ #endif
  #ifndef SHADE
  p.z-=firstPerson*.43*smoothstep(.12,1.0,position.y);
  #endif
@@ -120,11 +137,31 @@ export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
   );
   shadow.frustumCulled = false;
   scene.add(body, shadow);
+  // Reuse the first-person geometry without its texture or another shadow map.
+  const carried = prop && new T.Mesh(prop, new T.ShaderMaterial({
+    uniforms, transparent:true, side:T.DoubleSide,forceSinglePass:true,depthFunc:T.LessDepth,
+    vertexShader:`
+      uniform float room,lift;
+      uniform vec2 carry;
+      void main(){
+        vec3 q=position*vec3(-.72,.63,-.82)+vec3(.065,1.37,.52);
+        float c=cos(carry.x),s=sin(carry.x);
+        q.yz=mat2(c,-s,s,c)*(q.yz-vec2(1.37,.08))+vec2(1.37+lift+carry.y,.08);
+        vec4 w=modelMatrix*vec4(q,1.);
+        w.xz+=vec2(.82,-.464)*q.y*(1.-room*.81);
+        w.y=.033;
+        gl_Position=projectionMatrix*viewMatrix*w;
+      }`,
+    fragmentShader:shadow.material.fragmentShader
+  }));
+  if(carried){carried.frustumCulled=false;scene.add(carried);}
+
   return (game) => {
     const p = game.player,
       show = game.portrait;
     body.visible = !!show || (!game.explore && game.pitch < -0.56);
     shadow.visible = !!show || (!game.explore && game.pitch < -0.05);
+    if(carried) carried.visible=shadow.visible && !show;
     if (!body.visible && !shadow.visible) return;
     const forward = p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw),
       side = p.vx * Math.cos(p.yaw) + p.vz * Math.sin(p.yaw);
@@ -140,6 +177,8 @@ export function survivor(scene, { heroFile, heroMap, portraitMap, packMap }) {
     body.position.set(p.x, 0.009, show ? 82 : p.z);
     body.rotation.y = show ? game.turn : Math.PI - p.yaw;
     body.geometry.setDrawRange(0, show ? g.index.count : lower);
+    uniforms.carry.value.set(Math.max(-.45,Math.min(.42,game.pitch*.45+p.kick)),game.reloadTime>0?-.12:game.aiming?.07:0);
+    if(carried){carried.position.copy(body.position);carried.rotation.copy(body.rotation);}
     shadow.position.copy(body.position);
     shadow.rotation.copy(body.rotation);
   };

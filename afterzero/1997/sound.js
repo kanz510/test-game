@@ -177,6 +177,11 @@ export function soundscape(caption, score = null) {
       case 'breath':
         burst(.033,.83,.32);
         break;
+      case 'breaking':
+        burst(.22,.32,1.55);
+        for(const hz of [1470,2280,3140,3910])tone(hz,hz*.82,.027,.49,'triangle');
+        sample('impact1',.47,1.45,0,.14);
+        break;
       case 'carAlarm':
         tone(760,1050,.052,.47,'triangle');
         tone(380,525,.031,.5,'sawtooth');

@@ -1,4 +1,5 @@
-import { weather } from './storm.js?day=20';
+import {prepare,nearby,search,flank} from './encounters.js?day=21';
+import { weather } from './storm.js?day=21';
 import { special } from './skills.js?day=19';
 // Local metres. The origin is Hùng Vương × Lê Lợi. Looking south, +X is to the right.
 // Geometry from © OpenStreetMap contributors, ODbL 1.0. See credits.txt.
@@ -6,7 +7,7 @@ import { Campaign, fresh } from '../1997/campaign.js?morning=1';
 import { atStreet } from '../1997/paths.js?hu97=1';
 import { streets } from '../1997/streets.js?hu97=1';
 
-import { interior, hotelEvents } from './interior.js?day=20';
+import { interior, hotelEvents } from './interior.js?day=21';
 export const line = streets.bridge.nodes;
 export const center = (z) => atStreet(line, z);
 export const south = line[2][1];
@@ -302,6 +303,15 @@ export class Crossing extends Campaign {
     this.doorTime = 0;
     this.pitch = this.level.start.pitch;
     this.explore = explore;
+    if(!explore) prepare(this);
+  }
+  get action(){
+    return super.action || nearby(this);
+  }
+  use(){
+    const a=this.action;
+    if(a?.stash)return search(this,a.stash);
+    super.use();
   }
 
   jump() {
@@ -333,13 +343,20 @@ export class Crossing extends Campaign {
     };
     const { hp, reserve, kits } = this.arrival;
     this.enter(1);
+    prepare(this);
     Object.assign(this, { reserve, kits });
     this.player.hp = hp;
     if (!this.ammo && this.reserve) this.reload();
     this.emit('sound', 'gate');
   }
   damage(enemy, amount, impact) {
+    const alive=enemy.hp>0;
     super.damage(enemy, amount, impact);
+    if(alive && !enemy.hp){
+      const x=enemy.x-this.player.x,z=enemy.z-this.player.z;
+      const f=(enemy.type==='brute'?1.35:3.1)/Math.max(.01,Math.hypot(x,z));
+      enemy.drift={x:x*f,z:z*f};
+    }
     if (!impact || !enemy.hp) return;
     enemy.twist = 0;
     const p = this.player;
@@ -358,6 +375,17 @@ export class Crossing extends Campaign {
     return e;
   }
   infected(e, dt) {
+    if(!e.hp && e.drift && e.dead>1.32){
+      this.nav.slide(e,e.drift.x*dt,e.drift.z*dt);
+      e.drift.x*=Math.exp(-6*dt);e.drift.z*=Math.exp(-6*dt);
+    }
+    if(e.ambush && e.hp){
+      if(!e.awake && this.alert<=0 && Math.hypot(e.x-this.player.x,e.z-this.player.z)>6)return;
+      e.ambush=false;e.awake=true;
+      this.emit('warning',e);
+      e.stun=.45;
+    }
+    if(e.hp && flank(this,e,dt))return;
     if (e.lurking && e.hp) {
       const d=Math.hypot(this.player.x-e.x,this.player.z-e.z);
       if(e.hp===e.max && (d>3.8 || !this.nav.clear(e,this.player))) return;

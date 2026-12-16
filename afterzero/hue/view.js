@@ -1,8 +1,9 @@
+import {searchView} from './search-view.js?day=21';
 import { shower } from './rain.js?day=20';
 import { districtFiles, district } from './district.js?day=18';
-import { streetProps } from './route.js?day=20';
+import { streetProps } from './route.js?day=21';
 import { displayModel } from './display.js?day=13';
-import { survivor } from './survivor.js?day=12';
+import { survivor } from './survivor.js?day=21';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { createCast } from '../1997/cast.js?day=18';
@@ -216,7 +217,8 @@ export function gameView(renderer, assets, level, compact = false) {
   const wind = flagAnchors ? breeze(exterior, mat, flagAnchors) : null;
   const wildlife = traffic(exterior, mat);
   let inside;
-  const hero = !renderer.software && survivor(scene, assets);
+  const prop = renderer.software ? null : displayModel(assets);
+  const hero = !renderer.software && survivor(scene, assets, prop?.geometry);
   const cast = createCast(
     scene,
     cam,
@@ -225,7 +227,7 @@ export function gameView(renderer, assets, level, compact = false) {
     !!renderer.software,
     true,
     dress,
-    renderer.software ? null : displayModel(assets),
+    prop,
     (model,enemy,game,i) => {
       art?.actor(model,enemy,game,i);
       if (!enemy.hp || !enemy.move) return;
@@ -257,6 +259,7 @@ export function gameView(renderer, assets, level, compact = false) {
     depthWrite: false,
     color: 0xfac948,
   });
+  const searches=renderer.software ? null : searchView(scene,glow);
   let quality = 1,
     zoom = 0,
     previous = 0,
@@ -323,6 +326,7 @@ export function gameView(renderer, assets, level, compact = false) {
   }
   function render(game) {
     rain?.(game,quality);
+    searches?.(game);
     showAcid(game);
     const p = game.player;
     const dt = limit(game.time - previous, 0, 0.1);

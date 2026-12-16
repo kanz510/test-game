@@ -6,7 +6,7 @@ export function weather(game) {
   l.dry = false;
   l.rain = outside ? Math.min(1, 0.38 + t * 0.038) : 0;
   l.lightning = 0;
-  if (l.hotel && l.outage === undefined && (game.step > 0 || t > 23)) {
+  if (l.hotel && l.outage === undefined && (game.step > 0 || t > 23 || (l.earlyCut && t>2.5))) {
     l.outage = t;
     game.emit('sound', 'cut');
     game.emit('tip', 'Mất điện · Đèn pin tự bật');

@@ -2,10 +2,10 @@ import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
 import { heading, turnDiff, limit, trace, heightScale } from '../1997/campaign.js?morning=1';
 import { distance } from '../1997/paths.js?hu97=1';
-import { soundscape } from '../1997/sound.js?day=20';
+import { soundscape } from '../1997/sound.js?day=21';
 import { soundtrack, direction } from './score.js?day=7';
-import { Crossing, views } from './route.js?day=20';
-import { gameView, loadArt } from './view.js?day=20';
+import { Crossing, views } from './route.js?day=21';
+import { gameView, loadArt } from './view.js?day=21';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {

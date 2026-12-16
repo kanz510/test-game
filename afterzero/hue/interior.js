@@ -116,12 +116,13 @@ export function hotelEvents(game) {
     hotel.garden = true;
     const side = p.x > 4 ? -1 : game.random() < 0.5 ? -1 : 1;
     warn(p.x > 4 ? 9 : -1.7, 6.8, ['runner', 'walker', 'runner'], 0.85);
-    hotel.flank = side;
+    hotel.flank = p.x>4 ? side : (hotel.gardenSide ?? side);
     hotel.second = game.elapsed + 1.35 + game.random() * 0.65;
   }
   if (hotel.second && game.elapsed >= hotel.second) {
     hotel.second = 0;
-    warn(hotel.flank * 11.8, -19.2, ['brute', 'walker', 'runner', 'walker'], 1);
+    const group=game.random()<.5 ? ['brute','walker','runner','walker'] : ['spit','runner','grab'];
+    warn(hotel.flank * 11.8,-19.2,group,1);
   }
   for (let i = hotel.pending.length - 1; i >= 0; i--) {
     const event = hotel.pending[i];

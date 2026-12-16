@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:37:55
-Tổng số asset đã hoàn tất trên `asset-inbox`: **7**
+Cập nhật lần cuối: 2026-12-16 12:39:35
+Tổng số asset đã hoàn tất trên `asset-inbox`: **8**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -12,3 +12,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **7**
 | 4 | `04-zombie-morin-staff` | zombies | 8,105 | 23 bones / 11 anims | 8.23 MB | `afterzero/asset-inbox/zombies/04-zombie-morin-staff` |
 | 5 | `05-honda-wave-alpha` | vehicles | 5,716 | Static | 2.01 MB | `afterzero/asset-inbox/vehicles/05-honda-wave-alpha` |
 | 6 | `06-honda-vision` | vehicles | 5,960 | Static | 1.90 MB | `afterzero/asset-inbox/vehicles/06-honda-vision` |
+| 7 | `07-honda-air-blade` | vehicles | 6,016 | Static | 1.90 MB | `afterzero/asset-inbox/vehicles/07-honda-air-blade` |

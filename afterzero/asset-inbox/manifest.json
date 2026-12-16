@@ -195,8 +195,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "07-honda-air-blade",
+      "order": 7,
+      "category": "vehicles",
+      "path": "afterzero/asset-inbox/vehicles/07-honda-air-blade",
+      "total_tris": 6016,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1990648,
+      "textures": [
+        "vehicle_trim_BaseColor (2048x2048 JPEG)",
+        "vehicle_trim_Metallic-vehicle_trim_Roughness (1024x1024 PNG)",
+        "vehicle_trim_Normal (2048x2048 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:37:55",
-  "total_assets": 7
+  "updated_at": "2026-12-16 12:39:35",
+  "total_assets": 8
 }

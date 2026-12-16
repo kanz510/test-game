@@ -602,8 +602,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "28-fire-extinguisher",
+      "order": 28,
+      "category": "props",
+      "path": "afterzero/asset-inbox/props/28-fire-extinguisher",
+      "total_tris": 728,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1288804,
+      "textures": [
+        "prop_BaseColor (1024x1024 JPEG)",
+        "prop_Metallic-prop_Roughness (512x512 PNG)",
+        "prop_Normal (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:53:21",
-  "total_assets": 28
+  "updated_at": "2026-12-16 12:55:25",
+  "total_assets": 29
 }

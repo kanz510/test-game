@@ -716,8 +716,44 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "runner",
+      "order": 34,
+      "category": "zombies-special",
+      "path": "afterzero/asset-inbox/zombies-special/runner",
+      "total_tris": 9952,
+      "bones_count": 23,
+      "animations": [
+        "Attack_01",
+        "Attack_02",
+        "Death_01",
+        "Death_02",
+        "Hit_Front",
+        "Hit_Left",
+        "Hit_Right",
+        "Idle",
+        "Leap",
+        "Run",
+        "Sprint",
+        "Stagger",
+        "Walk"
+      ],
+      "glb_bytes": 9806128,
+      "textures": [
+        "outfit_BaseColor (2048x2048 JPEG)",
+        "outfit_Metallic-outfit_Roughness (1024x1024 PNG)",
+        "outfit_Normal (2048x2048 PNG)",
+        "skin_BaseColor (2048x2048 JPEG)",
+        "skin_Normal (2048x2048 PNG)",
+        "skin_Roughness (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:59:46",
-  "total_assets": 34
+  "updated_at": "2026-12-16 14:09:26",
+  "total_assets": 35
 }

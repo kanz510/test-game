@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 14:09:26
-Tổng số asset đã hoàn tất trên `asset-inbox`: **35**
+Cập nhật lần cuối: 2026-12-16 14:13:05
+Tổng số asset đã hoàn tất trên `asset-inbox`: **36**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -40,3 +40,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **35**
 | 32 | `32-dented-cardboard-box` | props | 828 | Static | 0.38 MB | `afterzero/asset-inbox/props/32-dented-cardboard-box` |
 | 33 | `33-motorbike-helmet` | props | 768 | Static | 0.77 MB | `afterzero/asset-inbox/props/33-motorbike-helmet` |
 | 34 | `runner` | zombies-special | 9,952 | 23 bones / 13 anims | 9.35 MB | `afterzero/asset-inbox/zombies-special/runner` |
+| 35 | `hunter` | zombies-special | 9,883 | 23 bones / 14 anims | 9.00 MB | `afterzero/asset-inbox/zombies-special/hunter` |

@@ -752,8 +752,45 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "hunter",
+      "order": 35,
+      "category": "zombies-special",
+      "path": "afterzero/asset-inbox/zombies-special/hunter",
+      "total_tris": 9883,
+      "bones_count": 23,
+      "animations": [
+        "Attack_01",
+        "Attack_02",
+        "Crouch",
+        "Death_01",
+        "Death_02",
+        "Grab",
+        "Hit_Front",
+        "Hit_Left",
+        "Hit_Right",
+        "Idle",
+        "Pounce",
+        "Run",
+        "Stagger",
+        "Walk"
+      ],
+      "glb_bytes": 9439820,
+      "textures": [
+        "outfit_BaseColor (2048x2048 JPEG)",
+        "outfit_Metallic-outfit_Roughness (1024x1024 PNG)",
+        "outfit_Normal (2048x2048 PNG)",
+        "skin_BaseColor (2048x2048 JPEG)",
+        "skin_Normal (2048x2048 PNG)",
+        "skin_Roughness (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 14:09:26",
-  "total_assets": 35
+  "updated_at": "2026-12-16 14:13:05",
+  "total_assets": 36
 }

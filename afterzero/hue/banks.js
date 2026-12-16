@@ -1,7 +1,7 @@
 import { panel } from './signs.js?day=25';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { trees, north, slope } from './route.js?day=5';
+import { trees, north, slope } from './route.js?day=32';
 import { board } from './details.js?day=25';
 import { streetTree } from './trees.js?day=5';
 function plant(b, x, z, h, kind, angle, close = false) {

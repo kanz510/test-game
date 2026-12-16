@@ -1,7 +1,7 @@
 import { panel, roadside } from './signs.js?day=25';
 import { decay } from './ruins.js?day=24';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { center, span, south, north } from './route.js?day=5';
+import { center, span, south, north } from './route.js?day=32';
 import { board } from './details.js?day=25';
 
 const iron = 0xabb1af,

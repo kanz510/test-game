@@ -18,7 +18,7 @@ test('stash reachability, limited inventory and single use',()=>{
    assert.ok(g.nav.free(s.x,s.z));
    Object.assign(g.player,{x:s.x,z:s.z});
    assert.equal(g.action.stash,s);
-   g.kits=4;g.reserve=324;g.use();assert.ok(!s.used);
+   g.kits=4;g.reserve=180;g.loadout.slots.m870.reserve=48;g.use();assert.ok(!s.used);
    g.kits=1;g.reserve=100;g.use();assert.ok(s.used);
    const sum=g.kits+g.reserve;
    assert.ok(sum>101);g.use();assert.equal(g.kits+g.reserve,sum);
@@ -38,4 +38,17 @@ test('lateral route returns to chase and fall movement decays',()=>{
  for(let i=0;i<48;i++)g.infected(e,1/60);
  assert.ok(e.z<z && g.nav.free(e.x,e.z));
  const end=e.z;g.infected(e,.016);assert.equal(e.z,end);
+});
+
+test('Zombie gait follows actual travel on a blocked or sliding path', () => {
+  const g = newGame();
+  const e = {x:0, z:0, phase:0};
+  const dt = 1/60, speed = 2;
+  const full = dt * (4 + 1.68 * speed);
+  for (const fraction of [0, .5, 1, 1.5]) {
+    const before = e.phase;
+    g.nav.walk = (enemy, goal, distance) => { enemy.x += fraction * distance; };
+    g.walkEnemy(e, g.player, dt, speed);
+    assert.ok(Math.abs(e.phase - before - full * Math.min(1,fraction)) < 1e-8);
+  }
 });

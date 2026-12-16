@@ -1,6 +1,6 @@
-import { refillAmmo } from './weapons.js?day=30';
-import { heightScale } from '../1997/campaign.js?morning=1';
-import { interruptSpecial } from './skills.js?day=30';
+import { refillAmmo, WEAPONS, WEAPON_ORDER } from './weapons.js?day=30';
+import { heightScale } from '../1997/campaign.js?morning=32';
+import { interruptSpecial } from './skills.js?day=32';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -236,11 +236,18 @@ export function nearby(g) {
   );
   return stash ? { stash, label: stash.label } : null;
 }
+export function reservesFull(g) {
+  return g.loadout
+    ? WEAPON_ORDER.every(id => WEAPONS[id].infinite || g.loadout.slots[id].reserve >= WEAPONS[id].reserveMax)
+    : g.reserve >= 324;
+}
 export function search(g, s) {
-  if (g.reserve >= 324 && g.kits >= 4) return g.emit('tip', 'Túi đã đầy');
+  if (s.used) return;
+  const full = reservesFull(g);
+  if (full && g.kits >= 4) return g.emit('tip', 'Túi đã đầy');
   s.used = true;
   s.since = g.elapsed;
-  if (g.kits < 4 && (s.glass || g.random() < 0.35 || g.reserve >= 324)) {
+  if (g.kits < 4 && (full || s.glass || g.random() < 0.35)) {
     g.kits++;
     g.emit('tip', s.glass ? '+1 túi cứu thương · Có tiếng chân!' : '+1 túi cứu thương');
   } else if (g.loadout) {
@@ -252,7 +259,7 @@ export function search(g, s) {
       slot: primaryTarget === 'm4a1' ? 'm870' : 'm4a1',
       amount: primaryTarget === 'm4a1' ? 6 : 24,
     });
-    const n = res.added || secondary.added;
+    const n = res.added + secondary.added;
     if (!g.ammo) g.reload();
     g.emit('tip', n ? '+' + n + ' đạn dự trữ' : 'Đạn đã đầy');
   } else {
@@ -304,8 +311,7 @@ export function flank(g, e, dt) {
   }
   const angle = Math.atan2(q.x - e.x, e.z - q.z) - e.yaw;
   e.yaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-10 * dt));
-  g.nav.walk(e, q, dt * e.speed);
-  e.phase += dt * (4 + 1.68 * e.speed);
+  g.walkEnemy(e, q, dt, e.speed);
   e.cool -= dt;
   e.skill -= dt;
   e.reveal = Math.max(0, e.reveal - dt);

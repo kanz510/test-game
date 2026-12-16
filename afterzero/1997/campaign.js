@@ -156,15 +156,23 @@ export class Campaign {
       return (this.level.id === 7 ? 'Giữ sân trường' : 'Chờ điện báo') + ' · ' + Math.ceil(this.left) + ' s';
     return this.goal?.title ?? 'Đã thoát';
   }
+  canCollect(item) {
+    return !item.used;
+  }
   get action() {
     const p = this.player;
     if (this.mode !== 'play' || !alive(p)) return null;
     const close = (a, r) => distance(a, p) < r && this.nav.clear(a, p);
     if (this.ready && this.goal?.action && close(this.goal, 2.12))
       return { label: this.goal.action, goal: this.goal };
-    const item = this.level.loot
-      .filter((o) => !o.used && close(o, 1.85))
-      .sort((a, b) => distance(a, p) - distance(b, p))[0];
+    let item, nearest = 1.85;
+    for (const o of this.level.loot) {
+      const d = distance(o, p);
+      if (d < nearest && this.canCollect(o) && this.nav.clear(o, p)) {
+        nearest = d;
+        item = o;
+      }
+    }
     if (item) return { label: { ammo: 'Lấy đạn', med: 'Lấy túi cứu thương' }[item.type], item };
     return null;
   }
@@ -197,6 +205,16 @@ export class Campaign {
     this.nav.rebuild();
     this.emit('sound', 'gate');
   }
+  grantSearchSupplies() {
+    this.reserve = Math.min(324, this.reserve + 72);
+  }
+  tickReload(dt) {
+    if (this.reloadTime > 0 && (this.reloadTime = Math.max(0, this.reloadTime - dt)) === 0) {
+      const n = Math.min(36 - this.ammo, this.reserve);
+      this.ammo += n;
+      this.reserve -= n;
+    }
+  }
   advance() {
     const { effect, line } = this.goal;
     if (effect === 'exit') {
@@ -214,7 +232,7 @@ export class Campaign {
     if (line) this.emit('line', line);
     switch (effect) {
       case 'search':
-        this.reserve = Math.min(324, this.reserve + 72);
+        this.grantSearchSupplies();
         this.emit('tip', 'Đã lấy tiếp tế');
         this.horde(4, 'runner');
         break;
@@ -456,6 +474,14 @@ export class Campaign {
     a.invincible = 0.29;
     if (a === this.player) this.emit('sound', 'blow');
   }
+  walkEnemy(e, target, dt, speed) {
+    const x = e.x, z = e.z, stride = dt * speed;
+    if (!(stride > 0)) return;
+    this.nav.walk(e, target, stride);
+    // Sliding along a wall shortens the stride. Separation pushes cannot speed it up.
+    const travelled = Math.hypot(e.x - x, e.z - z);
+    e.phase += dt * (4 + speed * 1.68) * Math.min(1, travelled / stride);
+  }
   infected(e, dt) {
     e.reveal = Math.max(0, e.reveal - dt);
     if (!alive(e)) {
@@ -522,8 +548,7 @@ export class Campaign {
       }
     } else {
       const speed = e.rush > 0 ? 6.7 : e.speed * (e.limp > 0 ? 0.58 : 1) * (e.stagger > 0 ? 0.45 : 1);
-      this.nav.walk(e, target, dt * speed);
-      e.phase += dt * (4 + speed * 1.68);
+      this.walkEnemy(e, target, dt, speed);
     }
   }
   update(dt, control) {
@@ -544,11 +569,7 @@ export class Campaign {
       this.emit('lost');
       return;
     }
-    if (this.reloadTime > 0 && (this.reloadTime = Math.max(0, this.reloadTime - dt)) === 0) {
-      const n = Math.min(36 - this.ammo, this.reserve);
-      this.ammo += n;
-      this.reserve -= n;
-    }
+    this.tickReload(dt);
     if (alive(p) && !p.pin) {
       const { side, forward } = control;
       const speed = control.run && forward > 0.1 ? 5.75 : this.aiming ? 2.38 : 3.4;

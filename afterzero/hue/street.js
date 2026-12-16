@@ -1,7 +1,7 @@
 import { roadside } from './signs.js?day=25';
 import { decay } from './ruins.js?day=24';
 import * as T from '../three.js';
-import { south, north, center, crossings, slope, signals, parking, trees } from './route.js?day=5';
+import { south, north, center, crossings, slope, signals, parking, trees } from './route.js?day=32';
 import { board } from './details.js?day=25';
 
 const metal = 0x727a78,

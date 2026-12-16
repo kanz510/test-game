@@ -1,5 +1,5 @@
 import { Crossing, views } from './route.js';
-import { heading, heightScale } from '../1997/campaign.js?morning=1';
+import { heading, heightScale } from '../1997/campaign.js?morning=32';
 import { distance } from '../1997/paths.js';
 import { dialogue, clips } from '../1997/talk.js';
 import assert from 'node:assert/strict';

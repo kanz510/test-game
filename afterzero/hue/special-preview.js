@@ -1,4 +1,4 @@
-import { moves } from './skills.js?day=30';
+import { moves } from './skills.js?day=32';
 import { specialIds } from './special-motion.js?day=26';
 
 const names = [

@@ -103,7 +103,6 @@ export function special(game, e, dt) {
       }
       game.alert = Math.max(game.alert || 0, 6);
       game.horde(3);
-      game.director?.onHorde?.(3);
       game.addShake?.(0.28);
     } else game.emit('sound', 'howl');
   } else if (e.type === 'spit') {

@@ -4,7 +4,7 @@ import {searchView} from './search-view.js?day=21';
 import { shower } from './rain.js?day=30';
 import { districtFiles, district } from './district.js?day=31';
 import { createAcidPools } from './acid.js?day=30';
-import { parking, streetProps } from './route.js?day=30';
+import { parking, streetProps } from './route.js?day=32';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=21';
 import * as T from '../three.js';
@@ -12,13 +12,13 @@ import { buildBatch } from '../1997/scenery.js?day=5';
 import { createCast } from '../1997/cast.js?day=31';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
-import { limit } from '../1997/campaign.js?morning=1';
-import { bridge, bridgeEnds } from './bridge.js?day=25';
-import { banks, traffic } from './banks.js?day=25';
-import { hotel, city, hotelDoors } from './morin.js?day=25';
-import { streetscape } from './street.js?day=25';
-import { breeze } from './wind.js?day=25';
-import { parkedVehicles } from './vehicles.js?day=25';
+import { limit } from '../1997/campaign.js?morning=32';
+import { bridge, bridgeEnds } from './bridge.js?day=32';
+import { banks, traffic } from './banks.js?day=32';
+import { hotel, city, hotelDoors } from './morin.js?day=32';
+import { streetscape } from './street.js?day=32';
+import { breeze } from './wind.js?day=32';
+import { parkedVehicles } from './vehicles.js?day=32';
 import { daylight, river } from './materials.js?day=30';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet, computeRenderResolution } from './detail-level.js?day=30';
@@ -193,7 +193,15 @@ function silhouettes(scene) {
     mesh.count = 0;
     for (let i = 0; i < list.length && mesh.count < 48; i++) {
       const e = list[i];
-      mesh.setMatrixAt(mesh.count++, m.makeScale(1.3, 1, 1.04).setPosition(e.x, 0.035, e.z));
+      // A crawling body casts a low contact shadow along the spine.
+      // Keep it in the existing instanced batch, including during a turn.
+      if (e.type === 'crawl' && e.hp) {
+        m.makeRotationY(-e.yaw).scale(scale.set(.78, 1, 1.87)).setPosition(e.x, .035, e.z);
+        mesh.setMatrixAt(mesh.count++, m);
+        continue;
+      }
+      const size = e.type === 'brute' ? 1.42 : 1;
+      mesh.setMatrixAt(mesh.count++, m.makeScale(1.3 * size, 1, 1.04 * size).setPosition(e.x, 0.035, e.z));
       m.makeRotationY(0.508)
         .scale(scale.set(e.hp ? 2.3 : 1.61, 1, 0.775))
         .setPosition(e.x + (e.hp ? 0.63 : 0), 0.038, e.z - (e.hp ? 0.36 : 0));
@@ -822,6 +830,8 @@ export function gameView(renderer, assets, level, compact = false) {
     const refHeight = Math.max(1, Math.ceil((res.refWidth * h) / Math.max(1, w)));
     if (reflection.width !== res.refWidth || reflection.height !== refHeight) {
       reflection.setSize(res.refWidth, refHeight);
+      wetReady = false;
+      flow.useMirror.value = 0;
     }
     eye.updateProjectionMatrix();
     cam.updateProjectionMatrix();

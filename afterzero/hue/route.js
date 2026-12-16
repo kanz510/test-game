@@ -1,6 +1,6 @@
-import { prepare, nearby, search, flank, triggerAlarm, detonateCanister, updateWorldEvents } from './encounters.js?day=30';
+import { prepare, nearby, reservesFull, search, flank, triggerAlarm, detonateCanister, updateWorldEvents } from './encounters.js?day=32';
 import { weather } from './storm.js?day=21';
-import { special, interruptSpecial } from './skills.js?day=30';
+import { special, interruptSpecial } from './skills.js?day=32';
 import { createDirector, PHASES } from './director.js?day=30';
 import {
   createLoadout,
@@ -15,7 +15,7 @@ import {
 } from './weapons.js?day=30';
 // Local metres. The origin is Hùng Vương × Lê Lợi. Looking south, +X is to the right.
 // Geometry from © OpenStreetMap contributors, ODbL 1.0. See credits.txt.
-import { Campaign, fresh, heightScale } from '../1997/campaign.js?morning=1';
+import { Campaign, fresh, heightScale } from '../1997/campaign.js?morning=32';
 import { atStreet } from '../1997/paths.js?hu97=1';
 import { streets } from '../1997/streets.js?hu97=1';
 
@@ -454,14 +454,12 @@ export class Crossing extends Campaign {
   set reserve(v) {
     if (this.loadout) {
       const { spec, state } = activeWeapon(this.loadout);
-      if (!spec.infinite) state.reserve = v;
-      else if (Number.isFinite(v)) this.loadout.slots.m4a1.reserve = v;
+      if (!spec.infinite && Number.isFinite(v)) state.reserve = Math.max(0, Math.min(v, spec.reserveMax));
     } else {
       this._reserve = v;
     }
   }
   get reloadTime() {
-    if (this._suppressLegacyReload) return 0;
     return this.loadout ? activeWeapon(this.loadout).state.reloadTime : (this._reloadTime ?? 0);
   }
   set reloadTime(v) {
@@ -507,7 +505,6 @@ export class Crossing extends Campaign {
     this._prevFireHeld = false;
     this._fireHeld = false;
     this._moving = false;
-    this._suppressLegacyReload = false;
   }
   selectWeapon(slot) {
     if (!this.loadout || this.explore || this.mode !== 'play' || this.player.hp <= 0) return null;
@@ -526,6 +523,14 @@ export class Crossing extends Campaign {
       this.emit('sound', 'tick');
     }
     return res;
+  }
+  tickReload(dt) {
+    tickWeapon(this.loadout, dt);
+  }
+  grantSearchSupplies() {
+    // Both routes grant the same bundle, independent of the selected slot.
+    refillAmmo(this.loadout, { slot: 'm4a1', amount: 72 });
+    refillAmmo(this.loadout, { slot: 'm870', amount: 16 });
   }
   reload() {
     if (!this.loadout) return super.reload();
@@ -550,6 +555,10 @@ export class Crossing extends Campaign {
     this.tracers.push({ x1, y1, z1, x2, y2, z2, age: 0, life: 0.11, color, crit });
     if (this.tracers.length > 24) this.tracers.shift();
   }
+  canCollect(item) {
+    if (item.used) return false;
+    return item.type === 'ammo' ? !reservesFull(this) : item.type !== 'med' || this.kits < 4;
+  }
   get action(){
     return super.action || nearby(this);
   }
@@ -557,10 +566,11 @@ export class Crossing extends Campaign {
     const a=this.action;
     if(a?.stash)return search(this,a.stash);
     if (a?.item?.type === 'ammo' && this.loadout) {
-      refillAmmo(this.loadout, { slot: 'm4a1', amount: 60 });
-      refillAmmo(this.loadout, { slot: 'm870', amount: 12 });
+      const total = refillAmmo(this.loadout, { slot: 'm4a1', amount: 60 }).added
+        + refillAmmo(this.loadout, { slot: 'm870', amount: 12 }).added;
+      if (!total) return this.emit('tip', 'Đạn đã đầy');
       a.item.used = true;
-      this.emit('tip', 'Đã lấy đạn');
+      this.emit('tip', '+' + total + ' đạn dự trữ');
       if (!this.ammo) this.reload();
       this.emit('sound', 'item');
       return;
@@ -582,7 +592,6 @@ export class Crossing extends Campaign {
   }
   update(dt, input) {
     if (this.mode === 'play') {
-      tickWeapon(this.loadout, dt);
       this.hitstop = Math.max(0, (this.hitstop || 0) - dt);
       this.shake = Math.max(0, (this.shake || 0) - dt * 2.8);
       const amp = this.shake * this.shake * 0.045;
@@ -601,11 +610,9 @@ export class Crossing extends Campaign {
       this._prevFireHeld = firePressed;
       this._moving = Math.hypot(input?.side || 0, input?.forward || 0) > 0.1;
     }
-    this._suppressLegacyReload = true;
     try {
       super.update(dt, input);
     } finally {
-      this._suppressLegacyReload = false;
       this._fireHeld = false;
       this._moving = false;
     }
@@ -882,10 +889,6 @@ export class Crossing extends Campaign {
     }
     if (!this.morinRun) return;
     if (effect === 'search') {
-      if (this.loadout) {
-        this.loadout.slots.m4a1.reserve = Math.min(180, this.loadout.slots.m4a1.reserve);
-        refillAmmo(this.loadout, { slot: 'm870', amount: 16 });
-      }
       this.level.supply.used = true;
       this.emit('sound', 'horn');
     }
@@ -921,7 +924,12 @@ export class Crossing extends Campaign {
       this.intensity = pacing.intensity;
     }
     if (!this.explore && !this.level.hotel) {
-      const pressure=this.enemies.filter(e=>e.hp && e.awake && Math.hypot(e.x-this.player.x,e.z-this.player.z)<9).length;
+      let pressure = 0;
+      for (const e of this.enemies) {
+        if (!e.hp || !e.awake) continue;
+        const dx = e.x - this.player.x, dz = e.z - this.player.z;
+        if (dx * dx + dz * dz < 81 && ++pressure === 4) break;
+      }
       if (pressure>=4 || this.player.hurt>0) this.level.relief=this.elapsed+4;
       if (this.elapsed<this.level.relief || pacing?.phase === PHASES.RELAX) {
         this.sleep=Math.max(this.sleep,0.45);

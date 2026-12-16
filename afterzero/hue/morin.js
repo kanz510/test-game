@@ -3,7 +3,7 @@ import { decay } from './ruins.js?day=24';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { board } from './details.js?day=25';
-import { morin, slope } from './route.js?day=5';
+import { morin, slope } from './route.js?day=32';
 
 const white = 0xf2eee2,
   cornice = 0xfffbf2,

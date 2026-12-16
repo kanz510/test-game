@@ -55,8 +55,42 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "02-zombie-female-sunjacket",
+      "order": 2,
+      "category": "zombies",
+      "path": "afterzero/asset-inbox/zombies/02-zombie-female-sunjacket",
+      "total_tris": 8133,
+      "bones_count": 23,
+      "animations": [
+        "Attack_01",
+        "Attack_02",
+        "Death_01",
+        "Death_02",
+        "Hit_Front",
+        "Hit_Left",
+        "Hit_Right",
+        "Idle",
+        "Run",
+        "Stagger",
+        "Walk"
+      ],
+      "glb_bytes": 9210736,
+      "textures": [
+        "outfit_BaseColor (2048x2048 JPEG)",
+        "outfit_Metallic-outfit_Roughness (1024x1024 PNG)",
+        "outfit_Normal (2048x2048 PNG)",
+        "skin_BaseColor (2048x2048 JPEG)",
+        "skin_Normal (2048x2048 PNG)",
+        "skin_Roughness (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:17:15",
-  "total_assets": 2
+  "updated_at": "2026-12-16 12:27:01",
+  "total_assets": 3
 }

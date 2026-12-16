@@ -1,10 +1,11 @@
+import { special } from './skills.js?day=19';
 // Local metres. The origin is Hùng Vương × Lê Lợi. Looking south, +X is to the right.
 // Geometry from © OpenStreetMap contributors, ODbL 1.0. See credits.txt.
 import { Campaign, fresh } from '../1997/campaign.js?morning=1';
 import { atStreet } from '../1997/paths.js?hu97=1';
 import { streets } from '../1997/streets.js?hu97=1';
 
-import { interior, hotelEvents } from './interior.js?day=18';
+import { interior, hotelEvents } from './interior.js?day=19';
 export const line = streets.bridge.nodes;
 export const center = (z) => atStreet(line, z);
 export const south = line[2][1];
@@ -248,9 +249,9 @@ function lastSpan() {
   level.threats = [
     { x: -1.55, z: 82, type: 'walker' },
     { x: 0.62, z: 65, type: 'runner' },
-    { x: -1.49, z: 60, type: 'walker' },
-    { x: -9.6, z: 13.5, type: 'walker' },
-    { x: 12.7, z: 6.25, type: 'walker' },
+    { x: -1.49, z: 60, type: 'crawl' },
+    { x: -9.6, z: 13.5, type: 'scream' },
+    { x: 12.7, z: 6.25, type: 'spit' },
     { x: -2.7, z: -12.7, type: 'runner' },
   ];
   level.vents = level.vents.filter((v) => v.z < 120);
@@ -350,9 +351,20 @@ export class Crossing extends Campaign {
       this.nav.slide(enemy, 0.13 * Math.sin(p.yaw), -0.13 * Math.cos(p.yaw));
     }
   }
+  spawn(pos,type,awake=true) {
+    const e=super.spawn(pos,type,awake);
+    if(e && type!=="walker") e.skill=0.45+this.random()*0.65;
+    return e;
+  }
   infected(e, dt) {
     if (e.buckle) e.buckle = Math.max(0, e.buckle - dt);
-    super.infected(e, dt);
+    if (this.explore || !e.hp || e.type === 'walker' || e.type === 'boss') return super.infected(e, dt);
+    if (special(this,e,dt)) return;
+    // Keep normal navigation and attacks but suppress legacy instant abilities.
+    const skill=e.skill;
+    e.skill=99;
+    super.infected(e,dt);
+    e.skill=skill-(e.awake?dt:0);
   }
   get waiting() {
     return this.doorTime > 0 || super.waiting;
@@ -384,7 +396,7 @@ export class Crossing extends Campaign {
       this.doorTime = 12;
       this.emit('sound', 'tick');
       this.emit('line', 'behind');
-      this.horde(6, 'runner');
+      this.horde(5, 'brute');
     }
   }
   get area() {
@@ -396,7 +408,22 @@ export class Crossing extends Campaign {
     if (z > 21 && z < south && Math.abs(x) < 5.25) return 'Đầu cầu phía Nam';
     return super.area;
   }
+  horde(size, type) {
+    if(this.player.hp<34) {
+      size=Math.ceil(size/2);
+      type='walker';
+    }
+    super.horde(size,type);
+  }
   direct(dt) {
+    if (!this.explore && !this.level.hotel) {
+      const pressure=this.enemies.filter(e=>e.hp && e.awake && Math.hypot(e.x-this.player.x,e.z-this.player.z)<9).length;
+      if (pressure>=4 || this.player.hurt>0) this.level.relief=this.elapsed+4;
+      if (this.elapsed<this.level.relief) {
+        this.sleep=Math.max(this.sleep,0.45);
+        this.nextScare=Math.max(this.nextScare,9);
+      }
+    }
     if (this.level.hotel) return hotelEvents(this);
     if (this.explore) return;
     if (this.doorTime > 0) {

@@ -85,12 +85,13 @@ export function hotelEvents(game) {
   function warn(x, z, types, delay) {
     const source = { x, z };
     game.emit('warning', source);
+    if (p.hp < 34) types = types.slice(0, 1).map(t => t === 'brute' ? 'walker' : t);
     types.forEach((type, i) => hotel.pending.push({ x, z, type, at: game.elapsed + delay + i * 0.48 }));
   }
   if (!hotel.hall && (p.z < 17 || game.elapsed >= 25)) {
     hotel.hall = true;
     const side = game.random() < 0.5;
-    warn(side ? -2 : 2, side ? 7.6 : 3.8, ['runner'], 1.1);
+    warn(side ? -2 : 2, side ? 7.6 : 3.8, ['grab'], 1.1);
     hotel.chase = game.elapsed + 2.1;
   }
   if (hotel.chase && game.elapsed >= hotel.chase) {
@@ -103,7 +104,7 @@ export function hotelEvents(game) {
       game.goal.x = 9;
       if (!hotel.dining) {
         hotel.dining = true;
-        warn(4.1, 8.4, ['walker'], 0.95);
+        warn(4.1, 8.4, ['crawl'], 0.95);
       }
     } else if (p.z > 2) game.goal.x = 0;
     if (p.z < 1.8) game.advance();
@@ -117,7 +118,7 @@ export function hotelEvents(game) {
   }
   if (hotel.second && game.elapsed >= hotel.second) {
     hotel.second = 0;
-    warn(hotel.flank * 11.8, -19.2, ['runner', 'walker', 'runner', 'walker'], 1);
+    warn(hotel.flank * 11.8, -19.2, ['brute', 'walker', 'runner', 'walker'], 1);
   }
   for (let i = hotel.pending.length - 1; i >= 0; i--) {
     const event = hotel.pending[i];

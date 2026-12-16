@@ -11,20 +11,14 @@ vec3 skyColor(vec3 ray){
  vec2 st=vec2(.698+atan(ray.x,ray.z+.00001)*.159155, asin(clamp(ray.y,0.,1.))*.633+.019);
  vec3 clouds=textureLod(skyMap,st,0.).rgb;
  float height=smoothstep(-.05,.56,ray.y);
- vec3 blue=mix(vec3(.75,.842,.898),vec3(.167,.543,.768),height);
- float amount=smoothstep(.38,.91,dot(clouds,vec3(.31,.56,.13)));
- vec3 c=mix(blue,clouds*.72+vec3(.32,.292,.244),amount*.83);
- c+=vec3(1.,.821,.56)*(.181*pow(alignment,9.)+.38*pow(alignment,59.)+2.5*pow(alignment,789.));
- return c;
+ float cloud=dot(clouds,vec3(.26,.64,.10));
+ return mix(vec3(.52,.58,.59),vec3(.16,.21,.25),height)+.23*(cloud-.54);
 }
 vec3 finish(vec3 c,float distanceTo,vec3 ray){
- float horizon=max(dot(ray,sun),0.);
- float air=min(.70,1.-exp(-max(0.,distanceTo-5.)*.00274));
- vec3 aerial=mix(haze,vec3(.565,.709,.76),smoothstep(90.,380.,distanceTo));
- vec3 color=mix(c,aerial+vec3(.17,.097,.025)*pow(horizon,4.),air);
- color+=vec3(.132,.09,.04)*pow(horizon,10.);
- color=mix(vec3(dot(color,vec3(.262,.647,.091))),color,1.08);
- return max(vec3(0.),(color-.38)*1.051+.38);
+ float air=1.-exp(-max(0.,distanceTo-6.)*.017);
+ float l=dot(c,vec3(.26,.64,.10));
+ vec3 shade=mix(vec3(l),c,.69)*vec3(.68,.77,.81);
+ return mix(shade,vec3(.49,.55,.56),air);
 }
 `;
 const vertex = `

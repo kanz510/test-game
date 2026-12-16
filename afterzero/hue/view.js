@@ -1,5 +1,5 @@
 import { districtFiles, district } from './district.js?day=18';
-import { streetProps } from './route.js?day=18';
+import { streetProps } from './route.js?day=19';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=12';
 import * as T from '../three.js';
@@ -14,7 +14,7 @@ import { hotel, city, hotelDoors } from './morin.js?day=5';
 import { streetscape } from './street.js?day=5';
 import { breeze } from './wind.js?day=5';
 import { parkedVehicles } from './vehicles.js?day=18';
-import { daylight, river } from './materials.js?day=9';
+import { daylight, river } from './materials.js?day=19';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
@@ -225,7 +225,13 @@ export function gameView(renderer, assets, level, compact = false) {
     true,
     dress,
     renderer.software ? null : displayModel(assets),
-    art?.actor,
+    (model,enemy,game,i) => {
+      art?.actor(model,enemy,game,i);
+      if (!enemy.hp || !enemy.move) return;
+      const t=enemy.move.t;
+      if(t<0) model.root.scale.y*=enemy.type==="grab"?0.73:0.91;
+      else if(enemy.type==="grab") model.root.position.y+=0.38*Math.sin(Math.PI*Math.min(1,t/0.68));
+    },
   );
   const splatter = impacts(scene, !!renderer.software),
     shadows = renderer.software ? () => {} : silhouettes(scene);
@@ -294,7 +300,27 @@ export function gameView(renderer, assets, level, compact = false) {
     cam.updateProjectionMatrix();
     frame = 0;
   }
+  const acid=[];
+  const disk=new T.CircleGeometry(1,32);
+  function showAcid(game) {
+    for(let i=0;i<Math.max(acid.length,game.pools.length);i++){
+      const pool=game.pools[i];
+      if(!acid[i]){
+        const mesh=new T.Mesh(disk,new T.MeshBasicMaterial({color:0xbade43,transparent:true,depthWrite:false}));
+        mesh.rotation.x=-Math.PI/2;
+        scene.add(mesh);
+        acid.push(mesh);
+      }
+      const mesh=acid[i];
+      mesh.visible=!!pool;
+      if(!pool)continue;
+      mesh.position.set(pool.x,0.045,pool.z);
+      mesh.scale.setScalar(1.9);
+      mesh.material.opacity=Math.min(1,pool.life)*(pool.life>5.1?0.22:0.47+0.09*Math.sin(game.time*9));
+    }
+  }
   function render(game) {
+    showAcid(game);
     const p = game.player;
     const dt = limit(game.time - previous, 0, 0.1);
     previous = game.time;

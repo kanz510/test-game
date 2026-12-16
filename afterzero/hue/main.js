@@ -5,7 +5,7 @@ import { distance } from '../1997/paths.js?hu97=1';
 import { soundscape } from '../1997/sound.js?day=7';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=12';
-import { gameView, loadArt } from './view.js?day=15';
+import { gameView, loadArt } from './view.js?day=14';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';
 function read(field, fallback) {
@@ -383,24 +383,6 @@ let art,
   autoLite = false,
   slowWindows = 0,
   menuFps = 0;
-let thirdChoice = new URLSearchParams(location.search).has('third') || read('.third', false);
-function syncCamera() {
-  const canFollow = !renderer.software && !!art.heroFile && !!art.heroMap;
-  game.third = !!(canFollow && thirdChoice && !game.explore);
-  $('camera').hidden = game.explore || !canFollow;
-  $('camera').textContent = game.third ? 'Góc 1' : 'Góc 3';
-  $('camera').setAttribute(
-    'aria-label',
-    game.third ? 'Chuyển sang góc nhìn thứ nhất' : 'Chuyển sang góc nhìn thứ ba',
-  );
-}
-$('camera').onclick = () => {
-  if (mode !== 'play' || game.explore || $('camera').hidden) return;
-  thirdChoice = !game.third;
-  write('.third', thirdChoice);
-  syncCamera();
-  notify(game.third ? 'Góc nhìn thứ ba' : 'Góc nhìn thứ nhất');
-};
 function selectGraphics() {
   if (!art || !game) return;
   // Keep one scene per backend. Menus and mode changes never reload textures,
@@ -434,7 +416,6 @@ function selectGraphics() {
   const active = wantCPU || !gpu ? cpu : gpu;
   view = active.view;
   renderer = active.renderer;
-  syncCamera();
   $('lite').hidden = !renderer.software;
   $('world').hidden = !!renderer.software;
   $('rate').textContent = '';
@@ -641,7 +622,6 @@ window.addEventListener('keydown', (e) => {
   if (mode !== 'play') return;
   e.preventDefault();
   buttons.add(e.code);
-  if (e.code === 'KeyV') $('camera').click();
   if (game.explore && e.code === 'KeyM') places();
   if (!game.explore && keys[e.code]) acts[keys[e.code]]();
 });

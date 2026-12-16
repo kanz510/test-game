@@ -1,6 +1,5 @@
 import { displayModel } from './display.js?day=13';
-import { shoulderCamera } from './shoulder.js?day=15';
-import { survivor } from './survivor.js?day=15';
+import { survivor } from './survivor.js?day=12';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { createCast } from '../1997/cast.js?day=14';
@@ -187,10 +186,17 @@ export function gameView(renderer, assets, level, compact = false) {
   const wind = flagAnchors ? breeze(exterior, mat, flagAnchors) : null;
   const wildlife = traffic(exterior, mat);
   let inside;
-  const follow = shoulderCamera(cam);
-  const prop = renderer.software ? null : displayModel(assets);
-  const hero = !renderer.software && survivor(scene, assets, prop?.clone());
-  const cast = createCast(scene, cam, hands, assets, !!renderer.software, true, dress, prop);
+  const hero = !renderer.software && survivor(scene, assets);
+  const cast = createCast(
+    scene,
+    cam,
+    hands,
+    assets,
+    !!renderer.software,
+    true,
+    dress,
+    renderer.software ? null : displayModel(assets),
+  );
   const splatter = impacts(scene, !!renderer.software),
     shadows = renderer.software ? () => {} : silhouettes(scene);
   const supplies = { med: supply(mat, true), ammo: supply(mat, false) };
@@ -298,9 +304,8 @@ export function gameView(renderer, assets, level, compact = false) {
       p.hurt * 0.128 + p.pace * 0.005 * Math.cos(p.phase) + p.kick * 0.23 * Math.sin(game.ammo * 8),
       'YXZ',
     );
-    const third = hero && follow(game, zoom, dt);
-    if (hero) hero(game, third);
-    cam.fov = third ? 65 - 17 * zoom : 60 - 17 * zoom;
+    if (hero) hero(game);
+    cam.fov = 60 - 17 * zoom;
     cam.updateProjectionMatrix();
     eye.fov = 63 - 8 * zoom;
     eye.updateProjectionMatrix();
@@ -333,7 +338,7 @@ export function gameView(renderer, assets, level, compact = false) {
     flow.mirror.value = reflection.texture;
     renderer.clear();
     renderer.render(scene, cam);
-    if ((!game.explore && !third) || game.displayProp || renderer.software) {
+    if (!game.explore || game.displayProp || renderer.software) {
       renderer.clearDepth();
       renderer.render(game.explore && !game.displayProp ? empty : hands, eye);
     }

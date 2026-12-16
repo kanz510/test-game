@@ -1,7 +1,8 @@
+import { roadside } from './signs.js?day=25';
 import { decay } from './ruins.js?day=24';
 import * as T from '../three.js';
 import { south, north, center, crossings, slope, signals, parking, trees } from './route.js?day=5';
-import { board } from './details.js?day=5';
+import { board } from './details.js?day=25';
 
 const metal = 0x727a78,
   tyre = 0x212428,
@@ -97,7 +98,26 @@ function signal(b, x, z, a) {
       box(u, y + 0.587 - i * 0.406, 0.257, 0.388, 0.062, 0.437, tyre);
     }
   }
-  box(-1.4, 2.876, 0, 2.61, 0.709, 0.089, 0xffffff, Math.abs(Math.sin(a)) > 0.5 ? board.leLoi : board.hung);
+  const alongLeLoi = Math.abs(Math.sin(a)) > 0.5;
+  const tilt = x > 0 ? 0.054 : -0.025;
+  const width = 1.18,
+    reach = 0.123 + width / 2;
+  const y = 2.727;
+  // Two clamps keep the small plate attached to the traffic-light mast.
+  for (const dy of [-0.115, 0.115]) {
+    cyl(0, y + dy, 0, 0.203, 0.042, 0.203, metal);
+    box(-0.112, y + dy, 0, 0.147, 0.037, 0.047, metal, -2, tilt);
+  }
+  roadside(
+    b,
+    alongLeLoi ? board.leLoi : board.hung,
+    -reach,
+    y - width * 0.5 * Math.sin(tilt),
+    0,
+    width,
+    0.37,
+    tilt,
+  );
 }
 // The footway follows the inner edge of the two curved kerbs at the hotel end.
 function corner(b, side) {

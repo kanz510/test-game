@@ -12,17 +12,17 @@ import { createCast } from '../1997/cast.js?day=18';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
-import { bridge, bridgeEnds } from './bridge.js?day=24';
-import { banks, traffic } from './banks.js?day=18';
-import { hotel, city, hotelDoors } from './morin.js?day=24';
-import { streetscape } from './street.js?day=24';
-import { breeze } from './wind.js?day=5';
-import { parkedVehicles } from './vehicles.js?day=18';
-import { daylight, river } from './materials.js?day=24';
+import { bridge, bridgeEnds } from './bridge.js?day=25';
+import { banks, traffic } from './banks.js?day=25';
+import { hotel, city, hotelDoors } from './morin.js?day=25';
+import { streetscape } from './street.js?day=25';
+import { breeze } from './wind.js?day=25';
+import { parkedVehicles } from './vehicles.js?day=25';
+import { daylight, river } from './materials.js?day=25';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
-import { salon } from './salon.js?day=24';
+import { salon } from './salon.js?day=25';
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
   const urls = {

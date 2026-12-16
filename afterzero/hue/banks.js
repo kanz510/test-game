@@ -1,7 +1,8 @@
+import { panel } from './signs.js?day=25';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { trees, north, slope } from './route.js?day=5';
-import { board } from './details.js?day=5';
+import { board } from './details.js?day=25';
 import { streetTree } from './trees.js?day=5';
 function plant(b, x, z, h, kind, angle, close = false) {
   b.at(x, z, angle);
@@ -154,7 +155,7 @@ export function banks(b) {
       b.ball(x, 1.79, 41, 0.463, 0.462, 0.46, 0xfaf1d7);
     }
   }
-  box(-26, 1.912, 43, 6.288, 0.846, 0.17, 0xffffff, board.riverside);
+  panel(b, board.riverside, -26, 1.912, 43, 4.67, 0.636, -0.023, true, 0.085);
   for (const x of [-28, -24]) box(x, 0.856, 43, 0.079, 1.72, 0.109, 0x4f493a);
 }
 

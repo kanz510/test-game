@@ -1,7 +1,8 @@
+import { panel } from './signs.js?day=25';
 import { decay } from './ruins.js?day=24';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { board } from './details.js?day=5';
+import { board } from './details.js?day=25';
 import { morin, slope } from './route.js?day=5';
 
 const white = 0xf2eee2,
@@ -98,7 +99,19 @@ export function hotel(b) {
         }
       }
       if (i % 4 === 1 && !central)
-        box(u, 2.98, 0.354, width * 0.8, 0.549, 0.149, 0xffffff, i < 4 ? board.cafe : board.coffee);
+        panel(
+          b,
+          i < 4 ? board.cafe : board.coffee,
+          u,
+          2.91,
+          0.26,
+          width * 0.68,
+          0.472,
+          i < 4 ? -0.043 : 0.013,
+          false,
+          0.16,
+          false,
+        );
       if (central) {
         box(v, 0.536, 0.287, 0.699, 0.937, 0.88, 0xd9cdbb, 2);
         box(v, 0.98, 0.326, 0.761, 0.099, 0.904, cornice);
@@ -119,12 +132,12 @@ export function hotel(b) {
     box(0, 3.865, 1.72, length + 0.1, 0.112, 0.187, 0xbab7ae);
     if (!central) return;
     box(0, 3.534, 1.71, 15.38, 1.026, 0.239, cornice);
-    box(0, 3.58, 1.853, 14.52, 0.995, 0.064, 0xffffff, board.morin);
+    panel(b, board.morin, 0, 3.534, 1.846, 11.72, 0.825, 0, false, 0.056, false);
     box(0, 16.856, 0.315, 11.34, 1.46, 0.504, white);
     box(0, 17.112, 0.37, 3.36, 3.03, 0.583, white);
     cyl(0, 18.543, 0.37, 3.37, 0.576, 3.37, white, 0, half);
     box(0, 17.897, 0.683, 3.05, 3.01, 0.035, 0xffffff, board.crest);
-    box(0, 16.43, 0.645, 10.2, 0.755, 0.028, 0xffffff, board.morin);
+    panel(b, board.morin, 0, 16.43, 0.684, 9.6, 0.697, 0, false, 0.052, false);
     box(0, 0.052, 1.44, length + 0.47, 0.122, 3.18, 0xc4bca8, 6);
     for (let j = 0; j < 3; j++) {
       box(0, 0.147 + j * 0.056, 2.326 - j * 0.352, 3.92 - 0.22 * j, 0.09, 0.38, 0xb1a697, 1);
@@ -283,7 +296,7 @@ export function city(b) {
   block(-64, -30.2, -0.14, 34, 17, 4, 0xe3dfd5);
   box(0, 17.5, -7.9, 36, 0.956, 17, 0x385748);
   box(0, 18.08, -8.3, 33, 0.4, 15, 0x2d564f);
-  box(0, 4.18, 0.64, 13, 0.831, 0.299, 0xffffff, board.school);
+  panel(b, board.school, 0, 4.18, 0.63, 9.55, 0.768, -0.013, false, 0.21);
   for (let j = -3; j <= 3; j++) box(4.56 * j, 8.37, 0.327, 0.534, 16, 0.493, white);
   block(-89, -23.2, -0.081, 14, 10.4, 2, 0xe0cfa5, board.hotel, true);
   block(-97, -24, -0.081, 23, 13.2, 3, 0xebdfca, board.attic, true);
@@ -304,7 +317,18 @@ export function city(b) {
         tones[j % 5],
         j % 2 ? board.office : board.hotel,
       );
-      box(0, 3.01, 0.631, 8.38, 0.872, 0.15, 0xffffff, j % 3 ? board.coffee : board.bank);
+      panel(
+        b,
+        j % 3 ? board.coffee : board.bank,
+        0,
+        3.01,
+        0.614,
+        j % 3 ? 5.85 : 4.72,
+        0.723,
+        j % 2 ? 0.032 : -0.014,
+        false,
+        0.14,
+      );
     }
   block(48, -89, 0.18, 22, 40, 12, 0xdad7d1);
   block(-67, -104, -0.056, 37, 26.9, 7, 0xbaa793);

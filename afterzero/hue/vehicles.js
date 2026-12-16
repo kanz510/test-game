@@ -1,8 +1,8 @@
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { parking } from './route.js?day=5';
-import { board } from './details.js?day=5';
-import { distantVehicle } from './street.js?day=5';
+import { board } from './details.js?day=25';
+import { distantVehicle } from './street.js?day=25';
 import { rod, shell } from './forms.js?day=5';
 
 const paint = 10,

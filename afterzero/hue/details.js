@@ -1,3 +1,4 @@
+import { ageSign, lobbyBase, lobbyLabels } from './signs.js?day=25';
 import * as T from '../three.js';
 
 // Painted lettering shares an atlas with the recessed joinery. Use canvas text
@@ -28,7 +29,7 @@ export function makeDetails() {
   const sheet = document.createElement('canvas');
   sheet.width = 2048;
   sheet.height = 1536;
-  const c = sheet.getContext('2d');
+  const c = sheet.getContext('2d', { willReadFrequently: true });
   const rect = (x, y, w, h, col) => {
     c.fillStyle = col;
     c.fillRect(x, y, w, h);
@@ -42,7 +43,7 @@ export function makeDetails() {
   };
   const text = (s, y, h, color, max = 482, font = 'az, sans-serif') => {
     c.fillStyle = color;
-    c.font = (s === 'HOTEL SAIGON MORIN' ? '700 ' : '') + h + 'px ' + font;
+    c.font = (font.startsWith('az') ? '' : 'bold ') + h + 'px ' + font;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(s, 256, y, max);
@@ -58,10 +59,10 @@ export function makeDetails() {
     c.restore();
   };
   for (const [i, label, bg, fg] of [
-    [board.morin, 'HOTEL SAIGON MORIN', '#fffaf0', '#775029'],
-    [board.leLoi, 'LÊ LỢI', '#145692', '#fffef4'],
-    [board.hung, 'HÙNG VƯƠNG', '#145692', '#fffef4'],
-    [board.bridge, 'CẦU TRƯỜNG TIỀN', '#246096', '#fbf9ec'],
+    [board.morin, 'HÔTEL SAIGON MORIN', '#d8cfb9', '#563e28'],
+    [board.leLoi, 'LÊ LỢI', '#245782', '#f4ecd8'],
+    [board.hung, 'HÙNG VƯƠNG', '#245782', '#f4ecd8'],
+    [board.bridge, 'CẦU TRƯỜNG TIỀN', '#26577b', '#f4eddb'],
     [board.cafe, 'Phê La', '#56362b', '#f4caa4'],
     [board.riverside, 'BẾN THUYỀN DU LỊCH', '#2e7685', '#fff1c2'],
     [board.bank, 'VIB', '#115b96', '#f7fbff'],
@@ -73,20 +74,34 @@ export function makeDetails() {
       rect(0, 0, 512, 128, bg);
       const name = i === board.leLoi || i === board.hung;
       if (name || i === board.bridge) {
-        c.strokeStyle = '#efeede';
-        c.lineWidth = 4;
-        c.strokeRect(9, 8, 494, 112);
-        if (name) text('ĐƯỜNG', 30, 29, fg);
+        c.strokeStyle = '#dfdcc5';
+        c.lineWidth = 3.2;
+        c.beginPath();
+        if (c.roundRect) c.roundRect(9, 8, 494, 112, 7);
+        else c.rect(9, 8, 494, 112);
+        c.stroke();
+        if (name) text('ĐƯỜNG', 32, 27, fg, 185, 'Arial, sans-serif');
+        text(label, name ? 81 : 68, name ? 57 : 59, fg, 439, 'Arial, sans-serif');
+      } else if (i === board.morin) {
+        // Raised bronze against older plaster. Account for the long lintel.
+        rect(0, 0, 512, 9, '#796956');
+        rect(0, 118, 512, 10, '#837052');
+        text(label, 72, 69, '#88765a', 418, 'Georgia, serif');
+        text(label, 66, 69, fg, 418, 'Georgia, serif');
+      } else if (i === board.plate) {
+        text(label, 64, 76, fg, 461);
+      } else {
+        c.strokeStyle = '#a0895d';
+        c.lineWidth = 3;
+        c.strokeRect(9, 10, 494, 108);
+        const serif = i === board.cafe || i === board.coffee;
+        text(label, 71, i === board.bank ? 68 : 61, fg, 412, serif ? 'Georgia, serif' : 'Arial, sans-serif');
       }
-      text(
-        label,
-        name ? 77 : 64,
-        i === board.morin ? 76 : name ? 66 : 76,
-        fg,
-        461,
-        [16, 20].includes(i) ? 'Georgia, serif' : 'az, sans-serif',
-      );
     });
+    if (i !== board.plate) {
+      const style = i === board.morin ? 'plaster' : i <= board.bridge ? 'enamel' : 'shop';
+      ageSign(c, (i % 4) * 512, Math.floor((i - 16) / 4) * 128, 128, i, style);
+    }
   }
   tile(board.flag, () => {
     rect(0, 0, 512, 128, '#ce2017');
@@ -192,6 +207,27 @@ export function makeDetails() {
   rect(15, 14, 482, 100, '#f8d895');
   text('BẾP HUẾ', 68, 84, '#522d24');
   c.restore();
+  ageSign(c, 0, 1408, 128, 36, 'shop');
+  // The five lobby plaques fit in the unused strip next to Bếp Huế.
+  lobbyLabels.forEach((label, j) => {
+    const x = 512 * (1 + (j % 3)),
+      y = 1408 + 64 * Math.floor(j / 3);
+    c.save();
+    c.translate(x, y);
+    rect(0, 0, 512, 64, '#25453c');
+    c.lineWidth = 2;
+    c.strokeStyle = '#b39860';
+    c.strokeRect(7, 5, 498, 54);
+    // Preserve the letter proportions on the two short plaques.
+    if (j === 1 || j === 4) {
+      c.translate(256, 0);
+      c.scale(j === 1 ? 1.77 : 1.52, 1);
+      c.translate(-256, 0);
+    }
+    text(label, 36, 36, '#efd29a', 439, 'Georgia, serif');
+    c.restore();
+    ageSign(c, x, y, 64, lobbyBase + j, 'brass');
+  });
   const map = new T.CanvasTexture(sheet);
   map.anisotropy = 4;
   return map;

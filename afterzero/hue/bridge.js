@@ -1,7 +1,8 @@
+import { panel, roadside } from './signs.js?day=25';
 import { decay } from './ruins.js?day=24';
 import { buildBatch } from '../1997/scenery.js?day=5';
 import { center, span, south, north } from './route.js?day=5';
-import { board } from './details.js?day=5';
+import { board } from './details.js?day=25';
 
 const iron = 0xabb1af,
   bright = 0xc4c7c2,
@@ -202,7 +203,7 @@ export function bridgeEnds(b) {
       box(3.11 * s, 1.076, 0, 0.487, 2.16, 0.536, iron, 3);
       box(3.11 * s, 2.17, 0, 0.577, 0.086, 0.601, bright);
       box(s * 3.11, 1.32, 0.28, 0.35, 0.51, 0.064, edge, 3);
-      box(s * 3.11, 1.39, 0.321, 0.33, 0.104, 0.031, 0xe3dac3, board.bridge);
+      panel(b, board.bridge, s * 3.11, 1.39, 0.321, 0.33, 0.104, 0, false, 0.031);
     }
   }
   at();
@@ -246,10 +247,16 @@ export function bridgeEnds(b) {
       scatter(x - 0.46 * s, 0.004, z, 0.77, 2.3, 15, k % 2 === 0);
     }
     const x1 = s * 4.59;
-    vines(x1 + s * 1.176, 2.94, 42.114, 0.182, 0.971, 3);
-    cyl(x1, 1.47, 42, 0.085, 2.95, 0.085, edge);
-    box(x1, 2.64, 42, 2.48, 0.662, 0.12, 0x696f6e, -2);
-    box(x1, 2.64, 42.067, 2.475, 0.655, 0.027, 0xffffff, board.bridge);
-    box(x1, 2.64, 41.933, 2.475, 0.655, 0.027, 0xffffff, board.bridge, 0, 0, Math.PI);
+    const tilt = s === 1 ? -0.042 : 0.016;
+    const width = 1.42,
+      height = 0.39,
+      y = 2.45;
+    // A cradle on the lower rim keeps both sides clear of the support.
+    const bottom = y - height / 2;
+    cyl(x1, bottom / 2, 42, 0.074, bottom, 0.074, edge);
+    cyl(x1, bottom - 0.061, 42, 0.099, 0.099, 0.099, edge);
+    box(x1, bottom - 0.013, 42, 0.315, 0.037, 0.062, edge, -2, tilt);
+    roadside(b, board.bridge, x1, y, 42, width, height, tilt);
+    if (s === -1) vines(x1 - width * 0.49, y + height * 0.47 - 0.012, 42.026, 0.09, 0.55, 2);
   }
 }

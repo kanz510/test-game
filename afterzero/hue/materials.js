@@ -1,7 +1,7 @@
 import * as T from '../three.js';
 import { patinaMap, weathering } from './patina.js?day=24';
 import { shadows } from './sun.js?day=5';
-import { makeDetails } from './details.js?day=8';
+import { makeDetails } from './details.js?day=25';
 
 const lighting = `
 uniform sampler2D skyMap;
@@ -96,6 +96,7 @@ void main(){
  float path=1.-smoothstep(.68,1.98,abs(dot(wp.xz-vec2(16.61,-16.305),vec2(.67,.743))));
  path*=1.-smoothstep(4.,7.,length(wp.xz-vec2(16.61,-16.305)));
  bool steel=tile==-2.||tile==3.;
+ bool enamel=tile>=17.&&tile<=19.;
  bool plaster=tile==1.||tile==2.||tile==6.;
  vec2 border=min(tc,1.-tc);
  float edge=1.-smoothstep(.004,.061,min(border.x,border.y));
@@ -128,7 +129,8 @@ void main(){
      }else if(plaster || (tile==-1.&&base.r>.65)){
        surface=stucco(surface,v,foot*(1.-path),1.-.82*path);
        surface+=max(0.,n.y)*vec3(.126,.155,.183)*smoothstep(.36,.56,v.b);
-     }else if(tile>=16.)surface*=.96-.32*smoothstep(.42,.665,v.g)-.38*v.a;
+     }else if(enamel)surface*=1.09-.09*smoothstep(.45,.70,v.g);
+     else if(tile>=16.)surface*=.96-.32*smoothstep(.42,.665,v.g)-.38*v.a;
      else if(tile!=-3.&&tile!=8.&&tile!=13.)surface=soil(surface,v,wp.y,0.);
    }
    float ao=1.,sunlit=1.;
@@ -267,8 +269,11 @@ void main(){
        albedo=soil(albedo,w,wp.y,0.);
        albedo*=1.-.57*smoothstep(.49,.734,w.b+.18*w.g);
        albedo+=vec3(.14,.161,.156)*w.a;
+     }else if(enamel){
+       // Enamel already carries chipped paint. Keep the masonry cracks off it.
+       albedo*=1.09-.09*smoothstep(.45,.70,w.g);
      }else albedo*=.924-.218*smoothstep(.45,.714,.66*w.g+.34*w.r)-.32*w.a;
-     spec=.02;
+     spec=enamel?.08:.02;
    }else if(steel){
      vec2 cell=fract(surfaceUV(wp,n)/.122)-.5;
      float radius=length(cell);

@@ -1,3 +1,4 @@
+import { lobbyBase, panel } from './signs.js?day=25';
 import { decay } from './ruins.js?day=24';
 import { weathering } from './patina.js?day=24';
 import * as T from '../three.js';
@@ -14,7 +15,8 @@ const fragment =
   `
 varying vec3 wp,nor,base;
 varying float id;
-uniform sampler2D grit,grain,shade;
+varying vec2 tc;
+uniform sampler2D grit,grain,shade,details;
 uniform float sway,flash;
 uniform float outage;
 uniform vec3 torchDir;
@@ -41,7 +43,14 @@ void main(){
  float film=0.;
  float shadeAt=texture2D(shade,(p+vec2(16.,32.))/vec2(32.,66.)).r;
  float gritValue=texture2D(grit,uv*.45).r;
- if(id>19.5 && id<23.5){
+ if(tag>=${lobbyBase}.){
+   // The atlas is top-down. Read only the inset portion of each plaque.
+   float i=tag-${lobbyBase}.;
+   vec2 origin=vec2(512.*(1.+mod(i,3.)),1408.+64.*floor(i/3.));
+   vec2 texel=origin+vec2(3.,2.)+vec2(tc.x,1.-tc.y)*vec2(506.,60.);
+   c=texture2D(details,vec2(texel.x/2048.,1.-texel.y/1536.)).rgb;
+   c*=1.17-.175*smoothstep(.44,.65,w.g);
+ }else if(id>19.5 && id<23.5){
    vec2 grid=fract(p*(id>21.5?2.3:1.3));
    vec2 edge=min(grid,1.-grid);
    c*=.76+.24*smoothstep(.0,.023,min(edge.x,edge.y));
@@ -195,26 +204,8 @@ export function salon(level, street, leaves, software, art) {
   const cone = new T.CylinderGeometry(0.05, 0.5, 1, 12);
   const ring = new T.TorusGeometry(0.5, 0.029, 4, 16);
   const circle = (x, y, z, size, c) => b.shape(ring, x, y, z, size, size, size, c, -1, 0, Math.PI / 2);
-  function sign(label, x, y, z, w, h) {
-    if (software) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = 768;
-    canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#123c34';
-    ctx.fillRect(0, 0, 768, 128);
-    ctx.strokeStyle = '#ccac68';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(8, 8, 752, 112);
-    ctx.fillStyle = '#ffe6af';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 64px Georgia, serif';
-    ctx.fillText(label, 384, 86, 720);
-    const map = new T.CanvasTexture(canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    const plaque = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }));
-    plaque.position.set(x, y, z);
-    group.add(plaque);
+  function sign(index, x, y, z, w, h, angle = 0) {
+    if (!software) panel(b, lobbyBase + index, x, y, z, w, h, angle, false, 0.051, false);
   }
   for (const floor of level.floors) {
     const { x, z, w, d, outdoor, tile } = floor;
@@ -483,13 +474,15 @@ export function salon(level, street, leaves, software, art) {
   }
   box(0, 4, -28, 4, 0.2, 6, wood);
   box(0, 2, -31, 4, 4, 0.1, green);
-  sign('HÔTEL  SAIGON  MORIN', -6, 2.64, 18.4, 5.65, 0.94);
-  sign('LỄ TÂN', -5.8, 1.49, 22.55, 1.6, 0.32);
-  sign('LE RENDEZ-VOUS', 0, 4.22, 18.27, 3.7, 0.65);
-  box(0, 3.11, 9, 3.6, 0.67, 0.12, wood);
-  for (const s of [-1, 1]) box(s * 1.5, 4.14, 9, 0.04, 1.8, 0.04, brass);
-  sign('JULES FERRY   →', 0, 3.15, 9.09, 3.5, 0.59);
-  sign('LỐI RA', 0, 4.2, -24.64, 3.5, 0.73);
+  sign(0, -6, 2.66, 18.369, 4.52, 0.67, -0.015);
+  // Rest the reception plate on the desk. The broad signs are wall mounted.
+  box(-5.8, 1.254, 22.65, 1.06, 0.063, 0.19, wood);
+  sign(1, -5.8, 1.395, 22.673, 0.974, 0.233, 0.016);
+  sign(2, 0, 4.223, 18.271, 3.14, 0.499, 0.011);
+  box(0, 3.11, 9, 2.97, 0.55, 0.12, wood);
+  for (const s of [-1, 1]) box(s * 1.18, 4.14, 9, 0.04, 1.8, 0.04, brass);
+  sign(3, 0, 3.11, 9.085, 2.875, 0.477);
+  sign(4, 0, 4.2, -24.741, 2.22, 0.462, -0.016);
   const panels = [-1, 1].map((side) => {
     const door = buildBatch(mat);
     door.box(side, 1.86, -25, 2, 3.72, 0.26, green);

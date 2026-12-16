@@ -1,5 +1,5 @@
 import * as T from '../three.js';
-import { board } from './details.js?day=5';
+import { board } from './details.js?day=25';
 import { trees } from './route.js?day=5';
 
 // Each row is a chain of equal-length links pinned to the pole. Integrating

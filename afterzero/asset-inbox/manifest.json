@@ -157,8 +157,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "05-honda-wave-alpha",
+      "order": 5,
+      "category": "vehicles",
+      "path": "afterzero/asset-inbox/vehicles/05-honda-wave-alpha",
+      "total_tris": 5716,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 2105036,
+      "textures": [
+        "vehicle_trim_BaseColor (2048x2048 JPEG)",
+        "vehicle_trim_Metallic-vehicle_trim_Roughness (1024x1024 PNG)",
+        "vehicle_trim_Normal (2048x2048 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:29:43",
-  "total_assets": 5
+  "updated_at": "2026-12-16 12:36:50",
+  "total_assets": 6
 }

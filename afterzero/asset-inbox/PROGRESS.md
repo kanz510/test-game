@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:29:43
-Tổng số asset đã hoàn tất trên `asset-inbox`: **5**
+Cập nhật lần cuối: 2026-12-16 12:36:50
+Tổng số asset đã hoàn tất trên `asset-inbox`: **6**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -10,3 +10,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **5**
 | 2 | `02-zombie-female-sunjacket` | zombies | 8,133 | 23 bones / 11 anims | 8.78 MB | `afterzero/asset-inbox/zombies/02-zombie-female-sunjacket` |
 | 3 | `03-zombie-security-guard` | zombies | 8,081 | 23 bones / 11 anims | 8.35 MB | `afterzero/asset-inbox/zombies/03-zombie-security-guard` |
 | 4 | `04-zombie-morin-staff` | zombies | 8,105 | 23 bones / 11 anims | 8.23 MB | `afterzero/asset-inbox/zombies/04-zombie-morin-staff` |
+| 5 | `05-honda-wave-alpha` | vehicles | 5,716 | Static | 2.01 MB | `afterzero/asset-inbox/vehicles/05-honda-wave-alpha` |

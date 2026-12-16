@@ -176,8 +176,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "06-honda-vision",
+      "order": 6,
+      "category": "vehicles",
+      "path": "afterzero/asset-inbox/vehicles/06-honda-vision",
+      "total_tris": 5960,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1996144,
+      "textures": [
+        "vehicle_trim_BaseColor (2048x2048 JPEG)",
+        "vehicle_trim_Metallic-vehicle_trim_Roughness (1024x1024 PNG)",
+        "vehicle_trim_Normal (2048x2048 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:36:50",
-  "total_assets": 6
+  "updated_at": "2026-12-16 12:37:55",
+  "total_assets": 7
 }

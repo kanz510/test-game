@@ -78,24 +78,44 @@
       }, 100);
     };
 
-    // Tự động đánh thức âm thanh ngầm trên iPhone Safari nếu bị suspended khi mở popup
     (function () {
-      var contexts = new Set();
-      var origConnect = AudioNode.prototype.connect;
-      AudioNode.prototype.connect = function () {
-        if (this.context) contexts.add(this.context);
-        return origConnect.apply(this, arguments);
-      };
-      function wakeAudio() {
+      var contexts = [];
+      // Bắt MỌI AudioContext ngay lúc được tạo
+      ["AudioContext", "webkitAudioContext"].forEach(function (name) {
+        var Orig = window[name];
+        if (!Orig) return;
+        function Patched() {
+          var ctx = new (Function.prototype.bind.apply(Orig, [null].concat([].slice.call(arguments))))();
+          contexts.push(ctx);
+          ctx.addEventListener("statechange", function () {
+            if (ctx.state !== "running") wake();
+          });
+          return ctx;
+        }
+        Patched.prototype = Orig.prototype;
+        window[name] = Patched;
+      });
+
+      // iOS: ép audio session sang playback (bỏ qua công tắc im lặng)
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+
+      function wake() {
         contexts.forEach(function (ctx) {
-          if (ctx.state !== "running") {
-            try { ctx.resume(); } catch (e) {}
-          }
+          if (ctx.state !== "running") { try { ctx.resume(); } catch (e) {} }
         });
       }
-      ["touchstart", "pointerdown", "click"].forEach(function (ev) {
-        window.addEventListener(ev, wakeAudio, { passive: true, capture: true });
+
+      // Dùng touchend/click (iOS mới tính là user gesture)
+      ["touchend", "click", "pointerup", "keydown"].forEach(function (ev) {
+        window.addEventListener(ev, wake, { passive: true, capture: true });
       });
+
+      // Quay lại tab / app
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) wake();
+      });
+      window.addEventListener("pageshow", wake);
+      window.addEventListener("focus", wake);
     })();
     window.rewardedBreak = function () {
       setTimeout(function () {
@@ -155,7 +175,7 @@
 
   <script>
     // Cơ chế chống cache cho bản mod (giữ nguyên /idbfs save game)
-    var MOD_VERSION = "20261129-1";
+    var MOD_VERSION = "20261129-2";
     (function () {
       function appendVer(url) {
         if (typeof url !== "string") return url;

@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:53:07
-Tổng số asset đã hoàn tất trên `asset-inbox`: **26**
+Cập nhật lần cuối: 2026-12-16 12:53:14
+Tổng số asset đã hoàn tất trên `asset-inbox`: **27**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -31,3 +31,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **26**
 | 23 | `23-french-double-doors` | morin | 4,500 | Static | 1.88 MB | `afterzero/asset-inbox/morin/23-french-double-doors` |
 | 24 | `24-first-aid-bag` | props | 1,680 | Static | 1.28 MB | `afterzero/asset-inbox/props/24-first-aid-bag` |
 | 25 | `25-travel-suitcase` | props | 1,624 | Static | 1.30 MB | `afterzero/asset-inbox/props/25-travel-suitcase` |
+| 26 | `26-abandoned-backpack` | props | 980 | Static | 1.23 MB | `afterzero/asset-inbox/props/26-abandoned-backpack` |

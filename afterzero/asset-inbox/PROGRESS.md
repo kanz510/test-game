@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:55:25
-Tổng số asset đã hoàn tất trên `asset-inbox`: **29**
+Cập nhật lần cuối: 2026-12-16 12:55:34
+Tổng số asset đã hoàn tất trên `asset-inbox`: **30**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -34,3 +34,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **29**
 | 26 | `26-abandoned-backpack` | props | 980 | Static | 1.23 MB | `afterzero/asset-inbox/props/26-abandoned-backpack` |
 | 27 | `27-public-trash-bin` | props | 1,048 | Static | 1.39 MB | `afterzero/asset-inbox/props/27-public-trash-bin` |
 | 28 | `28-fire-extinguisher` | props | 728 | Static | 1.23 MB | `afterzero/asset-inbox/props/28-fire-extinguisher` |
+| 29 | `29-traffic-barrier` | props | 1,724 | Static | 1.09 MB | `afterzero/asset-inbox/props/29-traffic-barrier` |

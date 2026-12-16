@@ -40,3 +40,5 @@ Tay FPS 16 · Asset của Anti cho Afterzero, nhánh asset-inbox, commit 576120d
 Huế • Bộ 33 mẫu của Anti, nguồn kanz510/test-game, nhánh asset-inbox, commit 73adae51b80d2a5dcd81cdfd2fcaf4fdd240c48a. Bốn nhân vật dùng lưới Blender Foundation Human Base Meshes v1.0.0 (CC0 1.0 theo tài liệu gốc). Bản WebGL dùng texture màu gộp và 11 clip lấy mẫu trên 23 khớp mỗi nhân vật. Bố trí đồ đạc, xe và cây phục vụ màn chơi, không phải bản đo đạc thực địa.
 
 Huế 26 • Sáu zombie đặc biệt của Anti cho Afterzero. Runner, Hunter, Spitter, Brute, Screamer và Crawler lấy từ kanz510/test-game, nhánh asset-inbox, commit 5226e4e395be86b974551c23f9b0b91a8769510e. Theo README của từng mẫu, phần lưới cơ thể dùng Blender Foundation Human Base Meshes v1.0.0 (CC0 1.0), ảnh tham khảo từ Google Flow. Bản WebGL gộp vật liệu, lấy mẫu chuyển động trên 23 khớp và chỉnh lại dáng bò, tấn công và ngã của Crawler.
+
+Huế 31 • Sáu chất liệu khuôn mặt hư cấu tạo bằng OpenAI ImageGen cho Afterzero, ghép lên lưới của Anti và điều khiển chuyển động hàm trong WebGL.

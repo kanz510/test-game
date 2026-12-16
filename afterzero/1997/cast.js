@@ -1280,7 +1280,7 @@ void main(){
         e.root.scale.y *= 0.44;
         e.root.rotation.x = 0.26;
       }
-      if (e.elite) {
+      if (e.elite && !specialPose) {
         e.root.scale.x *= 1.35;
         e.root.scale.z *= 1.26;
       }

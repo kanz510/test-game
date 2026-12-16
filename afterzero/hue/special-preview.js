@@ -22,10 +22,10 @@ export function infectedPreview(game, art) {
     camera() {
       const low = actor.type === 'crawl',
         big = actor.type === 'brute';
-      const distance = preview.close ? (low ? 1.44 : big ? 1.86 : 1.14) : low ? 2.19 : big ? 3.57 : 2.64;
+      const distance = preview.close ? (low ? 1.22 : big ? 1.86 : 1.14) : low ? 2.19 : big ? 3.57 : 2.64;
       const y = preview.close
         ? low
-          ? 0.56
+          ? 0.76
           : big
             ? 2.17
             : actor.type === 'grab'
@@ -37,7 +37,8 @@ export function infectedPreview(game, art) {
             ? 1.29
             : 0.91;
       Object.assign(game.player, { x: 0, z: 82 + distance, yaw: 0 });
-      game.pitch = Math.atan2(y - game.eyeHeight, distance);
+      preview.eyeY = low ? (preview.close ? .84 : 1.06) : undefined;
+      game.pitch = Math.atan2(y - (preview.eyeY ?? game.eyeHeight), distance);
     },
     next() {
       index = (index + 1) % names.length;

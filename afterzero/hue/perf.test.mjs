@@ -18,7 +18,7 @@ import {
   createAlarmLights,
   createBlastWaves,
   createCanisters,
-} from './view.js?day=30';
+} from './view.js?day=31';
 
 test('detail-level.js sets High quality pixel cap to 2150000 and preserves Balanced/Low/Auto scaling', () => {
   assert.equal(HIGH_QUALITY_PIXEL_CAP, 2150000);

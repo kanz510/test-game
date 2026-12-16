@@ -1,4 +1,4 @@
-import { surface, skinProfile } from './special-surface.js?day=26';
+import { surface, skinProfile } from './special-surface.js?day=31';
 import { specialIds, clipCount, specialMotion, poseBlender } from './special-motion.js?day=26';
 import { patinaMap, weathering } from './patina.js?day=24';
 import { shadows } from './sun.js?day=5';
@@ -16,6 +16,7 @@ export const districtFiles = {
   infectedAtlas: 'infected18.jpg',
   infectedNormal: 'assets/infected29-nrm.webp',
   infectedRoughness: 'assets/infected29-rgh.webp',
+  portraits: 'assets/faces31.webp',
   specialAtlas: 'infected26.webp',
   specialNormal: 'assets/special29-nrm.webp',
   specialRoughness: 'assets/special29-rgh.webp',
@@ -143,7 +144,7 @@ function material(map, animated = false, wear = -1, normalMap = null, roughnessM
       normalScale: { value: new T.Vector2(1, 1) },
       ...(aged ? { patina: { value: patinaMap() }, vehicle: { value: wear }, dark: { value: 0 } } : {}),
       ...(animated
-        ? { patina: { value: patinaMap() }, profile: { value: new T.Vector4() }, dark: { value: 0 } }
+        ? { patina: { value: patinaMap() }, profile: { value: new T.Vector4() }, portraits: { value: null }, hasFaces: { value: 0 }, dark: { value: 0 } }
         : {}),
       hurt: { value: 0 },
       indoor: { value: 0 },
@@ -164,11 +165,13 @@ function material(map, animated = false, wear = -1, normalMap = null, roughnessM
      ? `
  varying vec3 bind,viewRay;
  attribute vec4 joint,weight;
+ uniform vec4 profile;
+ vec3 restPos;
  uniform vec4 pose[69];
  void bone(float id,float w,inout vec3 p,inout vec3 n){
  int k=int(id)*3;
  mat3 r=mat3(pose[k].xyz,pose[k+1].xyz,pose[k+2].xyz);
- p+=w*(position*r+vec3(pose[k].w,pose[k+1].w,pose[k+2].w));
+ p+=w*(restPos*r+vec3(pose[k].w,pose[k+1].w,pose[k+2].w));
  n+=w*(normal*r);
  }`
      : ''
@@ -177,6 +180,16 @@ function material(map, animated = false, wear = -1, normalMap = null, roughnessM
  ${
    animated
      ? `vec3 p=vec3(0.),n=vec3(0.);
+ restPos=position;
+ // Open the lower jaw before skinning, following the head through the whole clip.
+ if(profile.z>0.){
+   vec3 b=position*profile.x;
+   float jaw=smoothstep(.166,.214,1.72-b.y)*(1.-smoothstep(.222,.275,1.72-b.y))
+     *(1.-smoothstep(.014,.059,position.z+profile.y))*(1.-smoothstep(.028,.083,abs(b.x)));
+   float drop=jaw*profile.w*(profile.z==5.?.026:.009);
+   restPos.y-=drop;
+   restPos.z+=drop*.38;
+ }
  bone(joint.x,weight.x,p,n);bone(joint.y,weight.y,p,n);
  bone(joint.z,weight.z,p,n);bone(joint.w,weight.w,p,n);`
      : 'vec3 p=position,n=normal;'
@@ -252,7 +265,12 @@ function material(map, animated = false, wear = -1, normalMap = null, roughnessM
  ${
    animated
      ? `
- if(profile.z>0.)paint.rgb=infectedSurface(paint.rgb,n,sun);
+ if(profile.z>0.){
+   float skin=1.-step(.5,fract(st.x*2.));
+   paint.rgb=infectedSurface(paint.rgb,n,sun,skin);
+   roughSpec=clamp(roughSpec, mix(.68,.42,skin), .96);
+   ao*=.69+.31*smoothstep(.0,.24,world.y);
+ }
  float cone=smoothstep(.90,.993,-normalize(viewRay).z);
  float dim=1.-indoor*dark*(.79-.73*cone);
  light*=dim;
@@ -295,7 +313,7 @@ export function district(assets) {
     specialNormal,
     specialRoughness,
   } = assets;
-  for (const map of [districtAtlas, infectedAtlas, specialAtlas])
+  for (const map of [districtAtlas, infectedAtlas, specialAtlas, assets.portraits])
     if (map) {
       map.flipY = false;
       map.needsUpdate = true;
@@ -368,6 +386,8 @@ export function district(assets) {
     let mat = e.districtMaterial;
     if (!mat) {
       mat = e.districtMaterial = material(atlas, true, -1, nrm, rgh);
+      mat.uniforms.portraits.value = assets.portraits || atlas;
+      mat.uniforms.hasFaces.value = assets.portraits ? 1 : 0;
       mats.push(mat);
       syncMat(mat);
     }

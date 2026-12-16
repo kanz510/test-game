@@ -201,6 +201,11 @@ test('The opt-in preview cycles six actors without entering combat', () => {
   for (let i = 0; i < 6; i++) {
     const a = game.enemies[0];
     types.add(a.type);
+    if (a.type === 'crawl') {
+      gallery.close = true;
+      gallery.camera();
+      assert.ok(gallery.eyeY < 1 && Math.abs(game.pitch) < .15);
+    } else assert.equal(gallery.eyeY, undefined);
     const seen = new Set();
     for (let t = 0; t < 500; t++) {
       gallery.tick(1 / 60);
@@ -215,4 +220,27 @@ test('The opt-in preview cycles six actors without entering combat', () => {
   assert.equal(game.player.hp, 100);
   assert.equal(game.pools.length, 0);
   assert.equal(game.enemies[0].type, 'runner');
+  assert.equal(gallery.eyeY, undefined);
+});
+
+test('Portraits stay aligned with the model and the jaw releases after a call', () => {
+  const e = slot(), a = enemy('scream');
+  const game = { time: 1, level: {}, player: { x: 0, z: 0 } };
+  const art = district(assets);
+  a.move = { delay: 1.45, t: -.01, travel: 1 };
+  art.actor(e, a, game, 0);
+  const u = e.skin.material.uniforms;
+  assert.equal(u.portraits.value, assets.portraits);
+  assert.equal(u.portraits.value.flipY, false);
+  assert.equal(u.hasFaces.value, 1);
+  assert.equal(u.profile.value.w, 1);
+  a.move = null;
+  a.follow = { start: .82, end: 1.14 };
+  art.actor(e, a, game, 0);
+  assert.ok(Math.abs(u.profile.value.w - .5) < 1e-5);
+  art.actor(e, enemy('walker'), game, 0);
+  assert.equal(u.profile.value.w, 0);
+  const fallback = slot();
+  assert.equal(district({ ...assets, portraits: null }).actor(fallback, a, game, 0), true);
+  assert.equal(fallback.skin.material.uniforms.hasFaces.value, 0);
 });

@@ -4,11 +4,19 @@ const height = [1.72, 1.74, 1.63, 1.88, 1.62, 1.66];
 const front = [0.066, 0.068, 0.099, 0.092, 0.099, 0.057];
 export function skinProfile(u, a, game, special) {
   const id = special || 0;
+  let tension = 0;
+  if (a.hp && id) {
+    const m = a.move;
+    if (m) tension = Math.min(1, Math.max(0, (1 + m.t / m.delay - .38) * 2.2));
+    else if (a.follow?.end > game.time)
+      tension = Math.min(1, (a.follow.end - game.time) / .28);
+    else tension = a.swipe > 0 ? Math.sin(Math.PI * a.swipe) : .055 * (1 + Math.sin(a.phase || 0));
+  }
   u.profile.value.set(
     id ? 1.72 / height[id - 34] : 1,
     front[id - 34] || 0,
     id ? id - 33 : 0,
-    a.hp && (a.move || a.swipe > 0.2 || a.follow?.end > game.time) ? 1 : 0,
+    tension,
   );
   u.dark.value = game.level.dark || 0;
 }
@@ -17,10 +25,11 @@ export function skinProfile(u, a, game, special) {
 // the underlying rig. Reuse the street's repeating damage texture.
 export const surface = `
 varying vec3 bind,viewRay;
-uniform sampler2D patina;
+uniform sampler2D patina,portraits;
+uniform float hasFaces;
 uniform vec4 profile;
 uniform float dark;
-vec3 infectedSurface(vec3 c,vec3 n,float sun) {
+vec3 infectedSurface(vec3 c,vec3 n,float sun,float isSkin) {
   float kind=profile.z;
   vec3 p=bind*profile.x;
   vec2 uv=vec2(p.x+.73*p.z,p.y+.13*p.z)+vec2(.27,.43)*kind;
@@ -31,7 +40,7 @@ vec3 infectedSurface(vec3 c,vec3 n,float sun) {
   float fine=grain.r-.5;
   float width=abs(p.x);
   float shoulder=1.-smoothstep(.14,.27,width);
-  float face=1.-smoothstep(.064,.096,width);
+
   float front=1.-smoothstep(.0,.046,bind.z+profile.y);
   float y=1.72-p.y;
   float mouth=length(vec2(p.x,y-.187)*vec2(1.,1.13));
@@ -67,38 +76,67 @@ vec3 infectedSurface(vec3 c,vec3 n,float sun) {
     stain=max(stain,.81*smoothstep(.55,.695,mottling+.28*drip)*smoothstep(.09,.32,y));
   }
   c=mix(c,dry*(.45+1.05*grain.b),stain*.93);
-  // Dark orbital cavities, cloudy eyes and a broken lip line.
-  if(y<.32 && front*face>.01){
-    vec2 q=vec2(width-(kind==4.?.035:.032),y-.113+.042*width);
-    float socket=length(q*vec2(1.,1.23));
-    float hollow=1.-smoothstep(.012,.038,socket+.009*fine);
-    float tear=1.-smoothstep(.0,.009,abs(q.x+.005*v.r));
-    tear*=smoothstep(.0,.015,q.y)*(1.-smoothstep(.019,.076,q.y));
-    float cut=1.-smoothstep(.0,.006,abs(p.x+.06*cos(kind*3.14)-.145*(y-.145)+.014*fine));
-    vec3 skin=c*vec3(1.15,1.22,1.17)*(.87+.53*grain.r);
-    skin=mix(skin,vec3(.139,.029,.026),max(tear,cut)*.81);
-    skin=mix(skin,vec3(.032,.016,.02),hollow*.97);
-    float eye=1.-smoothstep(.006,.012,length(q*vec2(.87,1.94)));
-    float pupil=1.-smoothstep(.002,.005,length(q+vec2(.001,-.001)));
-    float cloudy=.56+.39*smoothstep(-.002,.004,p.x*cos(kind*3.14));
-    vec3 iris=kind==3.?vec3(.827,.94,.318):vec3(.86,.817,.65);
-    skin=mix(skin,iris*(.94+.34*profile.w)*(cloudy-pupil*.32),eye);
-    float nostril=1.-smoothstep(.002,.007,length((vec2(width,y)-vec2(.009,.155))*vec2(1.,1.47)));
-    skin*=1.-nostril*.78;
-    float open=kind==5. ? .21+.79*profile.w : profile.w*.58;
-    float lip=length(vec2(p.x,(y-.187+.003*cos(kind*2.)+width*.074)*mix(1.99,.94,open)));
-    lip+=.07*p.x*sin(kind*4.);
-    skin=mix(skin,dry*(.48+.48*v.r),(1.-smoothstep(.021,.046,lip+.022*fine))*.8);
-    float teeth=smoothstep(.06,.18,abs(fract((p.x+.001)*115.)-.5));
-    float gap=abs(y-.185+.003*fine+.083*width)-.009*open;
-    vec3 bite=mix(vec3(.019,.007,.006),vec3(.64,.56,.4)*teeth*(.73+.21*grain.r),1.-smoothstep(.001,.005,abs(gap-.005)));
-    skin=mix(skin,bite,1.-smoothstep(.018,.026,lip+.008*fine));
-    c=mix(c,skin,front*face*smoothstep(.052,.083,y)*(1.-smoothstep(.228,.266,y)));
+  // One 3x2 sheet. Project onto the undeformed head so looking around
+  // and opening the jaw cannot slide the texture across the skin.
+  // Soften the pale limbs and roughen the fabric with directional folds.
+  if(isSkin>.5){
+    float limb=smoothstep(.22,.35,y);
+    c*=mix(vec3(1.),vec3(.79,.77,.75)*(.97+.35*fine),limb);
+    float bruise=smoothstep(.52,.74,mottling+.14*cuff);
+    c=mix(c,c*vec3(.61,.42,.45),bruise*limb);
+  }else if(y>.29){
+    float coord=(p.y+.29*width+.15*bind.z+.052*v.r)*139.;
+    float folds=sin(coord)+.49*sin(coord*1.89+grain.r);
+    float fade=1.-smoothstep(.6,2.1,fwidth(coord));
+    float tension=smoothstep(.075,.20,width)+.68*smoothstep(.61,.85,y);
+    c*=1.+.098*folds*fade*min(tension,1.)-.16*grime;
+  }
+  float neck=smoothstep(.235,.283,y)*(1.-smoothstep(.286,.351,y))*shoulder;
+  c*=1.-neck*.33;
+  if(isSkin>.5 && y<.26 && front>.01 && hasFaces>.5){
+    bool scream=kind==5.;
+    float span=kind==4.?.192:kind==6.?.136:.154;
+    float x=p.x/span;
+    float u=x+.008*sign(x)*smoothstep(.2,.45,abs(x))+.51;
+    float eyeY=scream?.214:kind==3.?.30:.263;
+    float vFace=eyeY+(y-.111)*(scream?4.88:5.95);
+    // Close the scream between calls while keeping the teeth attached to the lips.
+    if(scream){
+      float gap=vFace-.68;
+      float aperture=mix(.26,1.,profile.w);
+      float offset=.074*(1.-aperture);
+      vFace+=clamp(gap/aperture,-.1,.1)*(1.-aperture)+offset;
+    }
+    vec2 f=vec2(u,vFace);
+    vec2 cell=vec2(mod(kind-1.,3.),floor((kind-1.)/3.));
+    vec3 portrait=texture2D(portraits,(cell+clamp(f,.016,.984))/vec2(3.,2.)).rgb;
+    float luma=dot(portrait,vec3(.299,.587,.114));
+    portrait=mix(vec3(luma),portrait, .61+smoothstep(.07,.21,portrait.r-portrait.g)*.55);
+    portrait=clamp((portrait-.31)*1.48+.394,.016,.92)*vec3(.96,1.04,1.);
+    if(kind==3.)portrait*=vec3(.96,1.,.89);
+    float blend=(1.-smoothstep(.32,.472,abs(x)))*smoothstep(.0,.087,vFace)
+      *(1.-smoothstep(.915,1.04,vFace))*smoothstep(.16,.84,front);
+    c=mix(c,portrait,blend);
+  }
+  // Blend short flyaway strands over the stepped mesh hairline.
+  if(y<.168 && width<.115){
+    float side=smoothstep(.038,.075,width);
+    float fringe=.068+.006*sin(87.*p.x+kind*2.)+.049*side;
+    if(kind==4. || kind==6.) fringe-=.014;
+    float lock=p.x+.28*p.z+.22*y+.004*sin(76.*y+kind);
+    vec3 hairNoise=texture2D(patina,vec2(lock*8.,y*1.75)).rgb;
+    float strands=.56*hairNoise.r+.44*hairNoise.g;
+    float edge=fringe+.042*(strands-.5)+.018*fine;
+    float tuft=(1.-smoothstep(edge-.009,edge+.008,y))*front;
+    float hair=max(tuft,(1.-isSkin)*(1.-smoothstep(.115,.155,y)));
+    float grey=kind==6.?.19:kind==2.?.13:.045;
+    vec3 fiber=vec3(.104,.083,.072)*(.46+strands)+vec3(grey)*smoothstep(.42,.69,strands);
+    c=mix(c,fiber,hair*.89);
   }
   vec3 eyeDir=normalize(-viewRay)*mat3(viewMatrix);
   float rim=pow(1.-clamp(dot(eyeDir,n),0.,1.),3.);
   float wet=pow(max(0.,dot(normalize(eyeDir+vec3(-.54,.86,.22)),n)),24.);
-  c*=.89+.22*n.y+.22*sun;
-  c+=vec3(.19,.203,.194)*(wet*(.42+.56*stain)+rim*.39);
+  c*=.94+.11*n.y+.14*sun;
+  c+=vec3(.19,.203,.194)*(wet*(.06+.29*isSkin+.42*stain)+rim*.18);
   return c;
 }`;

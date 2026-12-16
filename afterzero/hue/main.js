@@ -1,4 +1,4 @@
-import { infectedPreview } from './special-preview.js?day=30';
+import { infectedPreview } from './special-preview.js?day=31';
 import { lens } from './lens.js?day=23';
 import { Software } from '../1997/software.js?day=3';
 import * as T from '../three.js';
@@ -8,7 +8,7 @@ import { soundscape } from '../1997/sound.js?day=21';
 import { soundtrack, direction } from './score.js?day=7';
 import { Crossing, views } from './route.js?day=30';
 import { activeWeapon, formatWeaponHud } from './weapons.js?day=30';
-import { gameView, loadArt } from './view.js?day=30';
+import { gameView, loadArt } from './view.js?day=31';
 import { createTouchController, createFramePacer } from './touch-control.js?day=27';
 const $ = (id) => document.getElementById(id);
 const key = 'afterzero.hue.day';

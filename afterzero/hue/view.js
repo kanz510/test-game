@@ -2,14 +2,14 @@ import { movement } from './motion.js?day=23';
 import { leafDrift } from './leaves.js?day=23';
 import {searchView} from './search-view.js?day=21';
 import { shower } from './rain.js?day=30';
-import { districtFiles, district } from './district.js?day=30';
+import { districtFiles, district } from './district.js?day=31';
 import { createAcidPools } from './acid.js?day=30';
 import { parking, streetProps } from './route.js?day=30';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=21';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=30';
+import { createCast } from '../1997/cast.js?day=31';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
@@ -901,7 +901,7 @@ export function gameView(renderer, assets, level, compact = false) {
         model.children[0].position.y = (0.68 + 0.084 * Math.sin(game.time * 2.65)) / model.scale.y;
       }
     }
-    cam.position.set(p.x + shakeX * 0.35, game.eyeHeight + move.landing + shakeY * 0.35 + (game.explore ? 0.055 : 0), p.z);
+    cam.position.set(p.x + shakeX * 0.35, (game.preview?.eyeY ?? game.eyeHeight) + move.landing + shakeY * 0.35 + (game.explore ? 0.055 : 0), p.z);
     cam.rotation.set(
       game.pitch + p.kick + shakeY * 0.55,
       -p.yaw + shakeX * 0.45,

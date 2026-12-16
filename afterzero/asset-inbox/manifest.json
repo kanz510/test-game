@@ -374,8 +374,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "16-classic-sofa",
+      "order": 16,
+      "category": "morin",
+      "path": "afterzero/asset-inbox/morin/16-classic-sofa",
+      "total_tris": 2992,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1151280,
+      "textures": [
+        "morin_BaseColor (1024x1024 JPEG)",
+        "morin_Metallic-morin_Roughness (512x512 PNG)",
+        "morin_Normal (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:46:24",
-  "total_assets": 16
+  "updated_at": "2026-12-16 12:46:31",
+  "total_assets": 17
 }

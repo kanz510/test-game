@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:46:24
-Tổng số asset đã hoàn tất trên `asset-inbox`: **16**
+Cập nhật lần cuối: 2026-12-16 12:46:31
+Tổng số asset đã hoàn tất trên `asset-inbox`: **17**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -21,3 +21,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **16**
 | 13 | `13-cau-canh` | vegetation | 2,440 | Static | 1.11 MB | `afterzero/asset-inbox/vegetation/13-cau-canh` |
 | 14 | `14-reception-counter` | morin | 3,396 | Static | 3.32 MB | `afterzero/asset-inbox/morin/14-reception-counter` |
 | 15 | `15-crystal-chandelier` | morin | 1,912 | Static | 0.65 MB | `afterzero/asset-inbox/morin/15-crystal-chandelier` |
+| 16 | `16-classic-sofa` | morin | 2,992 | Static | 1.10 MB | `afterzero/asset-inbox/morin/16-classic-sofa` |

@@ -431,8 +431,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "20-hotel-luggage-cart",
+      "order": 20,
+      "category": "morin",
+      "path": "afterzero/asset-inbox/morin/20-hotel-luggage-cart",
+      "total_tris": 1928,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1191720,
+      "textures": [
+        "morin_BaseColor (1024x1024 JPEG)",
+        "morin_Metallic-morin_Roughness (512x512 PNG)",
+        "morin_Normal (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:50:06",
-  "total_assets": 19
+  "updated_at": "2026-12-16 12:50:15",
+  "total_assets": 20
 }

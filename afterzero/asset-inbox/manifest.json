@@ -336,8 +336,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "14-reception-counter",
+      "order": 14,
+      "category": "morin",
+      "path": "afterzero/asset-inbox/morin/14-reception-counter",
+      "total_tris": 3396,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 3481940,
+      "textures": [
+        "morin_BaseColor (2048x2048 JPEG)",
+        "morin_Metallic-morin_Roughness (1024x1024 PNG)",
+        "morin_Normal (2048x2048 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:45:29",
-  "total_assets": 14
+  "updated_at": "2026-12-16 12:46:16",
+  "total_assets": 15
 }

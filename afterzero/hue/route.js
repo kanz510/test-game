@@ -4,7 +4,7 @@ import { Campaign, fresh } from '../1997/campaign.js?morning=1';
 import { atStreet } from '../1997/paths.js?hu97=1';
 import { streets } from '../1997/streets.js?hu97=1';
 
-import { interior, hotelEvents } from './interior.js?day=7';
+import { interior, hotelEvents } from './interior.js?day=18';
 export const line = streets.bridge.nodes;
 export const center = (z) => atStreet(line, z);
 export const south = line[2][1];
@@ -90,6 +90,13 @@ export const trees = [
   [-10.36, -49, 11, 0],
   [8, -39.8, 9, 1],
 ];
+// Footprints for the vendor, bin, stone bench and temporary traffic divider.
+export const streetProps = [
+  [11.8, 9.2, 1.5, 0.8, 2, 31, Math.PI],
+  [13.15, 9.2, 0.5, 0.5, 1, 27, 0],
+  [-11.7, 9, 1.5, 0.58, 0.78, 30, Math.PI],
+  [-2.12, 62, 1.56, 0.56, 0.92, 29, 0],
+];
 function layout(explore) {
   const floors = [],
     solids = [];
@@ -147,6 +154,7 @@ function layout(explore) {
       const u = side * (1.99 + i * 0.81);
       solid(13.74 + u * 0.67, -13.72 + u * 0.743, 1, 1, 0.51);
     }
+  for (const [x, z, w, d, h] of streetProps) solid(x, z, w, d, h);
   const goals = explore
     ? []
     : [

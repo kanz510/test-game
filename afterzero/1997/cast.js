@@ -61,6 +61,7 @@ export function createCast(
   daylight = false,
   dress = null,
   cosmetic = null,
+  districtActor = null,
 ) {
   const { grit, streetMap, weave, faceAtlas, file, propFile, details, aoFile } = assets;
   const models = readModels(file),
@@ -1251,7 +1252,9 @@ void main(){
       e.swipe = a.swipe || 0;
       e.elite = a.type === 'boss' || a.type === 'brute';
       e.material.uniforms.shirt.value = rgb(special[a.type] || fabrics[a.id % 6]);
+      e.skin.material = e.material;
       animate(e, p);
+      districtActor?.(e, a, game, i);
       if (a.hp && a.twist && a.hit > 0) e.root.rotation.y += a.twist * a.hit * 2;
       if (a.hp && a.buckle) {
         const bend = Math.sin((Math.PI * a.buckle) / 0.42);

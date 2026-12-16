@@ -36,3 +36,5 @@ Người sống sót phiên bản 12 · Ảnh tham chiếu do người chơi cun
 Đạo cụ viễn tưởng Afterzero · Tripo H2.5 01a27ccf-4edc-709b-8b93-2a052d2a267a. Ảnh mẫu do người chơi cung cấp từ Gemini. Mô hình và vật liệu đã được tối ưu cho WebGL.
 
 Tay FPS 16 · Asset của Anti cho Afterzero, nhánh asset-inbox, commit 576120d0d7312972636078dc7e68f30af111e5dc. Nguồn lưới giải phẫu Blender Foundation Human Base Meshes Bundle v1.0.0 (CC0 1.0, theo README của asset). Tư thế cầm đạo cụ viễn tưởng đã được căn lại, nén texture màu và pháp tuyến; bản web sử dụng hai mesh ở tư thế đã bake từ rig gốc.
+
+Huế • Bộ 33 mẫu của Anti, nguồn kanz510/test-game, nhánh asset-inbox, commit 73adae51b80d2a5dcd81cdfd2fcaf4fdd240c48a. Bốn nhân vật dùng lưới Blender Foundation Human Base Meshes v1.0.0 (CC0 1.0 theo tài liệu gốc). Bản WebGL dùng texture màu gộp và 11 clip lấy mẫu trên 23 khớp mỗi nhân vật. Bố trí đồ đạc, xe và cây phục vụ màn chơi, không phải bản đo đạc thực địa.

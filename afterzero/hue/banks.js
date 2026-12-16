@@ -55,6 +55,18 @@ export function banks(b) {
   for (let i = 0; i < 13; i++) plant(b, 16 + i * 7, 33 + slope * i * 7, 10 + random() * 4.5, 3, random() * 2);
   for (const [x, z, h, kind] of trees) {
     const angle = random() * 2;
+    if (b.art?.has(10 + kind) && Math.abs(x) < 37 && z > -39) {
+      const size = h / [8.39, 11.46, 8.29][kind];
+      const near = b.art.place(b.stage, 10 + kind, x, z, angle, 0, [size * 0.76, size, size * 0.76]);
+      const cards = buildBatch(b.leafMaterial, false, true);
+      cards.leaf(x, z, h, kind, angle);
+      cards.leaf(x, z, h, kind, angle + Math.PI / 2);
+      const far = cards.end();
+      far.visible = false;
+      b.stage.add(far);
+      b.canopies.push({ near, far, x, z });
+      continue;
+    }
     if (b.crown && Math.abs(x) < 37 && z > -39) {
       let state = Math.floor(100000 * angle) + 1;
       streetTree(b, x, z, h, kind, () => (state = Math.imul(state, 16807) >>> 0) / 4294967296);

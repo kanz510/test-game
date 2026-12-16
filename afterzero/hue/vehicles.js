@@ -459,7 +459,7 @@ function readScooter(buffer) {
   g.computeBoundingSphere();
   return g;
 }
-export function parkedVehicles(stage, mat, scooterFile) {
+export function parkedVehicles(stage, mat, scooterFile, art) {
   const tripo = readScooter(scooterFile);
   const templates = new Map(),
     parked = [];
@@ -482,20 +482,42 @@ export function parkedVehicles(stage, mat, scooterFile) {
     distantVehicle(b, kind, color);
     const mesh = b.end(),
       simple = mesh.geometry;
+    const modelId = kind === 'car' ? 8 : kind === 'cyclo' ? 9 : z === 30.4 ? 5 : 5 + (parked.length % 3);
+    const close = art?.place(stage, modelId, x, z, angle, 0.004);
     const lean = kind === 'scooter' ? 0.126 : 0;
     mesh.rotation.set(0, angle, lean, 'YXZ');
     mesh.position.set(x, 0.004, z);
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     mesh.geometry = detailed;
+    if (close) mesh.visible = false;
     stage.add(mesh);
-    parked.push({ type, style, imported, color, mesh, x, z, detailed, simple, large: kind !== 'scooter' });
+    parked.push({
+      close,
+      type,
+      style,
+      imported,
+      color,
+      mesh,
+      x,
+      z,
+      detailed,
+      simple,
+      large: kind !== 'scooter',
+    });
   }
   return (p, quality, original = false) => {
     const reach = [8, 15, 24][quality];
     for (const item of parked) {
       const { mesh, x, z, detailed, simple, large } = item;
       const d2 = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (item.close) {
+        item.close.visible = !original && d2 < (reach * (large ? 2.5 : 1.9)) ** 2;
+        if (item.close.visible) {
+          mesh.visible = false;
+          continue;
+        }
+      }
       mesh.visible = d2 < 158 ** 2;
       if (!mesh.visible) continue;
       const limit = reach * (large ? 1.52 : 1) + (mesh.geometry === detailed ? 2 : 0);

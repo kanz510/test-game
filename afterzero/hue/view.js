@@ -1,25 +1,28 @@
+import { districtFiles, district } from './district.js?day=18';
+import { streetProps } from './route.js?day=18';
 import { displayModel } from './display.js?day=13';
 import { survivor } from './survivor.js?day=12';
 import * as T from '../three.js';
 import { buildBatch } from '../1997/scenery.js?day=5';
-import { createCast } from '../1997/cast.js?day=17';
+import { createCast } from '../1997/cast.js?day=18';
 import { dress } from './wardrobe.js?day=8';
 import { impacts } from '../1997/impacts.js?hu97=1';
 import { limit } from '../1997/campaign.js?morning=1';
 import { bridge, bridgeEnds } from './bridge.js?day=5';
-import { banks, traffic } from './banks.js?day=5';
+import { banks, traffic } from './banks.js?day=18';
 import { hotel, city, hotelDoors } from './morin.js?day=5';
 import { streetscape } from './street.js?day=5';
 import { breeze } from './wind.js?day=5';
-import { parkedVehicles } from './vehicles.js?day=9';
+import { parkedVehicles } from './vehicles.js?day=18';
 import { daylight, river } from './materials.js?day=9';
 import { bakeSun } from './sun.js?day=5';
 import { prepareStreet } from './detail-level.js?day=5';
 
-import { salon } from './salon.js?day=7';
+import { salon } from './salon.js?day=18';
 export async function loadArt(progress) {
   const loader = new T.TextureLoader();
   const urls = {
+    ...districtFiles,
     grit: '../grit.jpg',
     streetMap: '../street6.jpg',
     weave: '../weave6.jpg',
@@ -61,6 +64,7 @@ export async function loadArt(progress) {
           } else data = await loader.loadAsync(url);
         } catch (error) {
           if (
+            !(name in districtFiles) &&
             ![
               'armsFile',
               'armsMap',
@@ -150,15 +154,21 @@ export function gameView(renderer, assets, level, compact = false) {
   assets.road.anisotropy = 2;
   assets.skyMap.wrapS = T.RepeatWrapping;
   const { mat, leaves, sky, uniforms } = daylight(assets, level);
+  const art = renderer.software ? null : district(assets);
   const spans = bridge(mat, stage);
   const flagAnchors = renderer.software ? null : [];
   const groups = [bridgeEnds, (b) => streetscape(b, flagAnchors), hotel, city].map((draw) =>
     group(stage, mat, draw),
   );
+  const canopies = [];
   const plants = buildBatch(leaves, true, !renderer.software);
   groups.push(
     group(stage, mat, (solid) =>
       banks({
+        art,
+        stage,
+        canopies,
+        leafMaterial: leaves,
         ...solid,
         leaf: plants.leaf,
         crown: renderer.software ? null : plants.shape,
@@ -174,7 +184,20 @@ export function gameView(renderer, assets, level, compact = false) {
   stage.add(groves);
   const setDetail = prepareStreet(groups, groves);
   const doors = hotelDoors(stage, mat);
-  const parked = renderer.software ? null : parkedVehicles(stage, mat, assets.scooter && assets.scooterFile);
+  const parked = renderer.software
+    ? null
+    : parkedVehicles(stage, mat, assets.scooter && assets.scooterFile, art);
+  if (!art?.has(29))
+    group(stage, mat, (b) => {
+      for (const [x, z, w, d, h] of streetProps) b.box(x, h / 2, z, w, h, d, 0x9d6748);
+    });
+  if (art) {
+    for (const [x, z, , , , id, yaw] of streetProps) art.place(stage, id, x, z, yaw);
+    art.place(stage, 33, 1.86, 87.1, 0.8);
+    art.place(stage, 32, 2.34, 31.76, 0.1);
+    art.place(stage, 13, 10.7, -15.7, 0.3, 0, 0.79);
+    art.place(stage, 13, 17.6, -9.6, 0.8, 0, 0.79);
+  }
   if (!renderer.software) uniforms.sunlight.value = bakeSun(renderer, stage, assets.canopy, compact);
   const water = river(assets),
     flow = water.material.uniforms;
@@ -202,10 +225,22 @@ export function gameView(renderer, assets, level, compact = false) {
     true,
     dress,
     renderer.software ? null : displayModel(assets),
+    art?.actor,
   );
   const splatter = impacts(scene, !!renderer.software),
     shadows = renderer.software ? () => {} : silhouettes(scene);
   const supplies = { med: supply(mat, true), ammo: supply(mat, false) };
+  if (art)
+    for (const [key, id, size] of [
+      ['med', 24, 1.55],
+      ['ammo', 26, 1.16],
+    ]) {
+      const bag = art.item(id);
+      if (bag) {
+        bag.scale.setScalar(size);
+        supplies[key] = bag;
+      }
+    }
   const cache = [];
   const glow = new T.SpriteMaterial({
     map: cast.haloTex,
@@ -224,6 +259,7 @@ export function gameView(renderer, assets, level, compact = false) {
     preset = -1;
   function resize(w, h, setting = 1, scale = 1) {
     quality = renderer.software || scale < 0.78 ? 0 : setting;
+    art?.detail(quality);
     uniforms.quick.value = quality === 0 ? 1 : 0;
     const budget = [412000, 854000, 1560000][setting];
     const native = Math.min(globalThis.devicePixelRatio || 1, Math.sqrt(budget / (w * h)));
@@ -265,7 +301,7 @@ export function gameView(renderer, assets, level, compact = false) {
     zoom += ((game.aiming ? 1 : 0) - zoom) * (1 - Math.exp(-18 * dt));
     const inHotel = !!game.level.hotel;
     if (inHotel && !inside) {
-      inside = salon(game.level, mat, leaves, renderer.software);
+      inside = salon(game.level, mat, leaves, renderer.software, art);
       scene.add(inside.group);
     }
     exterior.visible = !inHotel;
@@ -277,6 +313,11 @@ export function gameView(renderer, assets, level, compact = false) {
     if (!inHotel) {
       spans(p.z, quality, renderer.software);
       parked?.(p, quality, game.original);
+      for (const { near, far, x, z } of canopies) {
+        const radius = [24, 43, 68][quality] + (near.visible ? 3 : 0);
+        near.visible = (p.x - x) ** 2 + (p.z - z) ** 2 < radius * radius;
+        far.visible = !near.visible;
+      }
       doors(game);
       wind?.(game.time, p, quality);
       wildlife(game.time);
@@ -300,7 +341,7 @@ export function gameView(renderer, assets, level, compact = false) {
       model.visible = !!item && !item.used && Math.abs(item.z - p.z) < 60;
       if (model.visible) {
         model.position.set(item.x, 0.03, item.z);
-        model.children[0].position.y = 0.51 + 0.084 * Math.sin(game.time * 2.65);
+        model.children[0].position.y = (0.68 + 0.084 * Math.sin(game.time * 2.65)) / model.scale.y;
       }
     }
     cam.position.set(p.x, game.eyeHeight + (game.explore ? 0.055 : 0), p.z);

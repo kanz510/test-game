@@ -81,7 +81,7 @@ function contact(level) {
   map.needsUpdate = true;
   return map;
 }
-export function salon(level, street, leaves, software) {
+export function salon(level, street, leaves, software, art) {
   const group = new T.Group();
   const mat = software
     ? street
@@ -90,6 +90,9 @@ export function salon(level, street, leaves, software) {
         vertexShader: street.vertexShader,
         fragmentShader: fragment,
       });
+  const put = (id, x, z, angle = 0, y = 0, scale = 1) => art?.place(group, id, x, z, angle, y, scale, true);
+  put(28, -2.72, 15.9, 1.57, 0.6);
+  put(23, 0, -30.78, Math.PI, 0, 1.45);
   const b = buildBatch(mat, true),
     plants = buildBatch(leaves, true, true);
   const { box, cyl, beam, at } = b;
@@ -168,6 +171,21 @@ export function salon(level, street, leaves, software) {
   }
   for (const o of level.solids) {
     const { kind, x, z, w, d, h } = o;
+    if (kind === 'desk' && put(14, x, z, Math.PI, 0, [w / 2.86, 1, 1.3])) continue;
+    if (kind === 'vase' && put(21, x, z, 0, 0, 1.83)) continue;
+    if (kind === 'dinner' && art?.has(18) && art.has(19)) {
+      put(18, x, z);
+      for (let j = 0; j < 4; j++) {
+        const a = (j * Math.PI) / 2;
+        put(19, x + Math.sin(a) * 1.14, z + Math.cos(a) * 1.14, a);
+      }
+      continue;
+    }
+    const decor = { sofa: 16, coffee: 17, luggage: 20, case: 25, cabinet: 22, box: 32 }[kind];
+    if (decor) {
+      if (!put(decor, x, z, kind === 'cabinet' ? -Math.PI / 2 : 0)) box(x, h / 2, z, w, h, d, wood);
+      continue;
+    }
     if (kind === 'wall') {
       box(x, h / 2, z, w, h, d, ivory);
       for (const y of [0.15, 1.04, 4.75])
@@ -340,6 +358,7 @@ export function salon(level, street, leaves, software) {
   }
   for (const z of [25, 11, 5]) {
     const r = z === 25 ? 1.52 : 0.78;
+    if (put(15, 0, z, 0, 5 - 1.3 * r, r)) continue;
     cyl(0, 4.55, z, 0.075, 0.9, 0.075, brass);
     for (let i = 0; i < 2; i++) circle(0, 4.1 - i * 0.37, z, r * (1.6 - i * 0.7), brass);
     for (let j = 0; j < 14; j++) {

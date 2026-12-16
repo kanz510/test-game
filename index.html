@@ -321,6 +321,133 @@
       }
     })();
   </script>
+  <script>
+    // Tự phát lại nhạc nền nếu bị pause oan:
+    // game/Unity gọi pause() lên thẻ media loop=true khi có tiếng hiệu ứng
+    // rồi không play() lại. Chỉ cứu thẻ nhạc nền gần nhất đã từng phát,
+    // chỉ khi game đang hiện; đang ẩn tab thì chờ quay lại mới xét.
+    (function () {
+      var RESUME_DELAY = 450;
+      var lastBgm = null;
+      var states = (typeof WeakMap !== "undefined") ? new WeakMap() : null;
+      var stateList = [];
+
+      function getState(el) {
+        if (states) {
+          var st = states.get(el);
+          if (!st) {
+            st = { watched: false, wasPlaying: false, src: "", timer: null,
+                   touchRetryUntil: 0, recentResumes: [] };
+            states.set(el, st);
+          }
+          return st;
+        }
+        for (var i = 0; i < stateList.length; i++) {
+          if (stateList[i].el === el) return stateList[i].st;
+        }
+        var entry = { el: el, st: { watched: false, wasPlaying: false, src: "",
+                      timer: null, touchRetryUntil: 0, recentResumes: [] } };
+        stateList.push(entry);
+        return entry.st;
+      }
+
+      function tryResume(el) {
+        var st = getState(el);
+        st.timer = null;
+        if (el !== lastBgm || !st.wasPlaying) return;
+        if (!el.paused || el.ended || !el.loop) return;
+        if (document.hidden) return; // quay lại tab sẽ xét tiếp ở dưới
+        var srcNow = el.currentSrc || el.src || "";
+        if (st.src && srcNow && srcNow !== st.src) return; // đã đổi bài khác
+        var now = Date.now();
+        st.recentResumes = st.recentResumes.filter(function (t) {
+          return now - t < 10000;
+        });
+        if (st.recentResumes.length >= 5) return; // tránh giành pause/play liên tục
+        st.recentResumes.push(now);
+        st.touchRetryUntil = now + 5000;
+        try {
+          var p = el.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        } catch (e) {}
+      }
+
+      function schedule(el, delay) {
+        var st = getState(el);
+        if (st.timer) clearTimeout(st.timer);
+        st.timer = setTimeout(function () { tryResume(el); }, delay || RESUME_DELAY);
+      }
+
+      function onPause(el) {
+        if (el !== lastBgm) return;
+        if (!getState(el).wasPlaying) return;
+        schedule(el);
+      }
+
+      function watch(el) {
+        var st = getState(el);
+        if (st.watched || typeof el.addEventListener !== "function") return;
+        st.watched = true;
+        el.addEventListener("playing", function () {
+          if (!el.loop) return;
+          lastBgm = el;
+          st.wasPlaying = true;
+          st.src = el.currentSrc || el.src || "";
+        });
+        el.addEventListener("pause", function () { onPause(el); });
+        el.addEventListener("ended", function () { st.wasPlaying = false; });
+      }
+
+      if (window.HTMLMediaElement && window.HTMLMediaElement.prototype) {
+        var proto = window.HTMLMediaElement.prototype;
+        var origPlay = proto.play;
+        var origPause = proto.pause;
+        if (typeof origPlay === "function") {
+          proto.play = function () {
+            try {
+              watch(this);
+              if (this.loop) lastBgm = this;
+            } catch (e) {}
+            return origPlay.apply(this, arguments);
+          };
+        }
+        if (typeof origPause === "function") {
+          proto.pause = function () {
+            var wasPlaying = !this.paused && !this.ended;
+            var result = origPause.apply(this, arguments);
+            try {
+              if (wasPlaying && this.loop) {
+                watch(this);
+                getState(this).wasPlaying = true;
+                if (!lastBgm) lastBgm = this;
+                onPause(this);
+              }
+            } catch (e) {}
+            return result;
+          };
+        }
+      }
+
+      // iOS chặn play() ngoài thao tác chạm thì chạm màn hình sẽ thử lại
+      ["touchend", "click"].forEach(function (ev) {
+        window.addEventListener(ev, function () {
+          if (!lastBgm || document.hidden) return;
+          var st = getState(lastBgm);
+          if (lastBgm.paused && st.wasPlaying && Date.now() < st.touchRetryUntil) {
+            tryResume(lastBgm);
+          }
+        }, { passive: true, capture: true });
+      });
+
+      // Quay lại tab/app: cho game 600ms tự phát lại trước, chưa phát thì mình cứu
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden || !lastBgm) return;
+        if (lastBgm.paused && getState(lastBgm).wasPlaying) {
+          schedule(lastBgm, 600);
+        }
+      });
+    })();
+  </script>
 </head>
 <body>
   <div id="loading-overlay">
@@ -334,7 +461,7 @@
 
   <script>
     // Cơ chế chống cache cho bản mod (giữ nguyên /idbfs save game)
-    var MOD_VERSION = "20261129-3";
+    var MOD_VERSION = "20261129-4";
     (function () {
       function appendVer(url) {
         if (typeof url !== "string") return url;

@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 12:55:41
-Tổng số asset đã hoàn tất trên `asset-inbox`: **31**
+Cập nhật lần cuối: 2026-12-16 12:56:37
+Tổng số asset đã hoàn tất trên `asset-inbox`: **32**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -36,3 +36,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **31**
 | 28 | `28-fire-extinguisher` | props | 728 | Static | 1.23 MB | `afterzero/asset-inbox/props/28-fire-extinguisher` |
 | 29 | `29-traffic-barrier` | props | 1,724 | Static | 1.09 MB | `afterzero/asset-inbox/props/29-traffic-barrier` |
 | 31 | `31-vietnamese-street-vendor-cart` | props | 1,724 | Static | 1.00 MB | `afterzero/asset-inbox/props/31-vietnamese-street-vendor-cart` |
+| 33 | `33-motorbike-helmet` | props | 768 | Static | 0.77 MB | `afterzero/asset-inbox/props/33-motorbike-helmet` |

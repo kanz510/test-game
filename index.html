@@ -384,7 +384,23 @@
     var progressFill = document.getElementById("progress-fill");
     var progressPct = document.getElementById("loading-pct");
 
-    ensureFreshCache(function () {
+    ensureFreshCache(async function () {
+      var onReady;
+      if (new URLSearchParams(location.search).get("mod") === "1") {
+        progressPct.textContent = "Đang mở bản lưu riêng…";
+        try {
+          var mod = await import("./hotel-mod.js?v=1");
+          onReady = await mod.prepare(config);
+        } catch (err) {
+          progressPct.textContent = err.message || "Không mở được bản mod.";
+          var back = document.createElement("a");
+          back.href = "./";
+          back.style.cssText = "color:#ffdc62;margin-top:20px;padding:12px";
+          back.textContent = "Về game gốc";
+          loadingOverlay.appendChild(back);
+          return;
+        }
+      }
       var script = document.createElement("script");
       script.src = loaderUrl;
       script.onload = function () {
@@ -395,6 +411,7 @@
         }).then(function (unityInstance) {
           window.myGameInstance = unityInstance;
           loadingOverlay.style.display = "none";
+          if (onReady) onReady();
         }).catch(function (err) {
           progressPct.textContent = "Lỗi tải game: " + err;
         });

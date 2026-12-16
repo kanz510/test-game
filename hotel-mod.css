@@ -1,0 +1,87 @@
+#mph-button,#mph-notice,#mph-panel {
+  font: 600 15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-user-select:none; user-select:none; color:#fff;
+}
+#mph-button {
+  position:fixed; z-index:45; top:calc(env(safe-area-inset-top) + 6dvh);
+  left:max(10px,calc(50% - 266px)); display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:1px; width:47px; height:48px;
+  background:linear-gradient(#9452ff,#572ed1); border:2px solid white; border-radius:15px;
+  box-shadow:0 3px 0 #38218e,0 5px 11px #13093852; cursor:pointer;
+  font-size:11px; font-weight:900; letter-spacing:.5px; touch-action:manipulation;
+}
+#mph-button svg { width:22px; height:20px; }
+#mph-notice {
+  position:fixed; left:50%; transform:translateX(-50%); bottom:calc(8dvh + env(safe-area-inset-bottom));
+  width:max-content; max-width:90%; z-index:46; text-align:center; background:#271952ef; border-radius:18px;
+  pointer-events:none; padding:11px 18px; font-size:14px;
+}
+#mph-panel {
+  --ink:#261e50; --purple:#6740db; --pale:#eeeafe;
+  position:fixed; inset:0; margin:auto; color:var(--ink); background:#f9f8ff;
+  border:0; border-radius:26px; width:min(404px,calc(100vw - 24px)); max-width:none;
+  max-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  box-shadow:0 12px 64px #15062d66; overflow:hidden; text-align:left;
+}
+#mph-panel[open] { display:flex; flex-direction:column; }
+#mph-panel::backdrop { background:rgba(15,13,51,.62); }
+#mph-button[hidden],#mph-panel [hidden] { display:none!important; }
+#mph-panel :is(button,select,input) {
+  font:inherit; color:inherit; min-width:0; border:none; border-radius:12px; cursor:pointer;
+  touch-action:manipulation; background:var(--pale); min-height:42px; padding:0 12px;
+}
+#mph-panel button { font-weight:750; }
+#mph-panel button:active,#mph-button:active { transform:translateY(2px); }
+#mph-panel button:disabled { opacity:.5; }
+#mph-panel :focus-visible { outline:3px solid #e99725; outline-offset:1px; }
+#mph-panel header { padding:15px 18px; background:linear-gradient(115deg,#5022bc,#8653ef); color:#fff; }
+#mph-panel h2 { font-size:21px; font-weight:850; letter-spacing:-.4px; }
+#mph-panel header small { font-size:13px; color:#f0ebff; }
+#mph-panel #mph-close { color:#fff; background:#ffffff2e; width:42px; border-radius:50%; font:400 27px/1 sans-serif; }
+#mph-panel nav { display:flex; margin:14px 16px 0; gap:4px; background:var(--pale); padding:4px; border-radius:15px; }
+#mph-panel nav button { flex:1; font-size:14px; min-height:36px; color:#615985; }
+#mph-panel nav button[aria-pressed=true] { background:white; box-shadow:0 1px 4px #24115220; color:#5527c4; }
+#mph-panel main { padding:4px 17px 12px; overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain; }
+#mph-panel .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#mph-panel main .row { min-height:60px; border-bottom:1px solid #e5e0f7; }
+#mph-panel main .row:last-child { border:0; }
+#mph-panel .value { color:#685e88; font-size:13px; font-weight:550; }
+#mph-panel input[type=text], #mph-panel select {
+  color:#3f2686; font-variant-numeric:tabular-nums; font-size:16px; background:white;
+  height:42px; border:1.5px solid #d9d1f5; -webkit-user-select:text; user-select:text;
+}
+#mph-panel input[type=text] { width:46%; text-align:right; cursor:text; }
+#mph-panel select { max-width:53%; }
+#mph-panel .speeds { display:flex; gap:3px; padding:3px; border-radius:13px; background:var(--pale); }
+#mph-panel .speeds button { width:43px; padding:0; min-height:36px; font-size:15px; color:#655394; border-radius:10px; }
+#mph-panel .speeds button[aria-pressed=true] { background:var(--purple); color:#fff; }
+#mph-panel input[type=checkbox] {
+  appearance:none; -webkit-appearance:none; width:50px; min-height:30px; padding:3px;
+  background:#d1c9e8; border-radius:22px; flex-shrink:0;
+}
+#mph-panel input[type=checkbox]::after {
+  content:""; display:block; width:24px; height:24px; border-radius:50%; background:#fff;
+  box-shadow:0 1px 4px #25044838;
+}
+#mph-panel input[type=checkbox]:checked { background:#6740db; }
+#mph-panel input[type=checkbox]:checked::after { transform:translateX(20px); }
+#mph-panel footer { padding:12px 17px 15px; background:#fff; border-top:1px solid #e6e1f4; }
+#mph-panel .primary { background:#ffcb35; box-shadow:0 3px 0 #eba20b; color:#482d00; width:100%; min-height:46px; font-size:16px; }
+#mph-panel .backup { display:grid; gap:11px; padding-top:12px; }
+#mph-panel .backup p { font-size:13px; font-weight:500; color:#655b82; }
+#mph-panel .backup button { padding:10px; }
+#mph-panel .backup .slot { display:grid; gap:3px; text-align:left; background:#fff; border:1px solid #dfd8f5; }
+#mph-panel .backup .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+#mph-panel a { display:block; color:#5430bc; text-align:center; font-weight:750; padding:10px; }
+#mph-panel #mph-error { color:#9c2737; padding:7px 16px; font-size:14px; }
+@media(max-width:355px) {
+  #mph-panel { font-size:14px; }
+  #mph-panel main { padding-inline:13px; }
+  #mph-panel main .row { min-height:55px; }
+  #mph-panel .speeds button { width:39px; }
+}
+@media(max-height:535px) {
+  #mph-panel header { padding-block:6px; }
+  #mph-panel nav { margin-top:5px; }
+  #mph-panel footer { padding-block:6px 9px; }
+}

@@ -826,8 +826,44 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "brute",
+      "order": 37,
+      "category": "zombies-special",
+      "path": "afterzero/asset-inbox/zombies-special/brute",
+      "total_tris": 9856,
+      "bones_count": 23,
+      "animations": [
+        "Attack_01",
+        "Attack_02",
+        "Charge",
+        "Death_01",
+        "Death_02",
+        "Hit_Front",
+        "Hit_Left",
+        "Hit_Right",
+        "Idle",
+        "Run",
+        "Slam",
+        "Stagger",
+        "Walk"
+      ],
+      "glb_bytes": 10007656,
+      "textures": [
+        "outfit_BaseColor (2048x2048 JPEG)",
+        "outfit_Metallic-outfit_Roughness (1024x1024 PNG)",
+        "outfit_Normal (2048x2048 PNG)",
+        "skin_BaseColor (2048x2048 JPEG)",
+        "skin_Normal (2048x2048 PNG)",
+        "skin_Roughness (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 14:19:15",
-  "total_assets": 37
+  "updated_at": "2026-12-16 14:32:08",
+  "total_assets": 38
 }

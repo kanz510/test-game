@@ -1,7 +1,7 @@
 # Afterzero 3D Asset Inbox — Tiến độ sản xuất
 
-Cập nhật lần cuối: 2026-12-16 14:19:15
-Tổng số asset đã hoàn tất trên `asset-inbox`: **37**
+Cập nhật lần cuối: 2026-12-16 14:32:08
+Tổng số asset đã hoàn tất trên `asset-inbox`: **38**
 
 | # | ID | Nhóm | Tam giác (LOD0) | Xương / Anim | Dung lượng | Đường dẫn |
 |---:|---|---|---:|---|---:|---|
@@ -42,3 +42,4 @@ Tổng số asset đã hoàn tất trên `asset-inbox`: **37**
 | 34 | `runner` | zombies-special | 9,952 | 23 bones / 13 anims | 9.35 MB | `afterzero/asset-inbox/zombies-special/runner` |
 | 35 | `hunter` | zombies-special | 9,883 | 23 bones / 14 anims | 9.00 MB | `afterzero/asset-inbox/zombies-special/hunter` |
 | 36 | `spitter` | zombies-special | 9,951 | 23 bones / 14 anims | 9.85 MB | `afterzero/asset-inbox/zombies-special/spitter` |
+| 37 | `brute` | zombies-special | 9,856 | 23 bones / 13 anims | 9.54 MB | `afterzero/asset-inbox/zombies-special/brute` |

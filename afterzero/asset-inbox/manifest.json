@@ -545,8 +545,27 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "25-travel-suitcase",
+      "order": 25,
+      "category": "props",
+      "path": "afterzero/asset-inbox/props/25-travel-suitcase",
+      "total_tris": 1624,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1359424,
+      "textures": [
+        "prop_BaseColor (1024x1024 JPEG)",
+        "prop_Metallic-prop_Roughness (512x512 PNG)",
+        "prop_Normal (1024x1024 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:52:59",
-  "total_assets": 25
+  "updated_at": "2026-12-16 12:53:07",
+  "total_assets": 26
 }

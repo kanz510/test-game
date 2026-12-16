@@ -273,8 +273,29 @@
         "lod1.glb",
         "lod2.glb"
       ]
+    },
+    {
+      "id": "11-me-tay",
+      "order": 11,
+      "category": "vegetation",
+      "path": "afterzero/asset-inbox/vegetation/11-me-tay",
+      "total_tris": 3002,
+      "bones_count": 0,
+      "animations": [],
+      "glb_bytes": 1693524,
+      "textures": [
+        "bark_BaseColor (1024x1024 JPEG)",
+        "bark_Normal (1024x1024 PNG)",
+        "bark_Roughness (512x512 PNG)",
+        "foliage_BaseColor (512x512 PNG)",
+        "foliage_Normal (512x512 PNG)"
+      ],
+      "lods": [
+        "lod1.glb",
+        "lod2.glb"
+      ]
     }
   ],
-  "updated_at": "2026-12-16 12:43:13",
-  "total_assets": 11
+  "updated_at": "2026-12-16 12:44:16",
+  "total_assets": 12
 }

@@ -386,15 +386,15 @@
 
     ensureFreshCache(async function () {
       var onReady;
-      if (new URLSearchParams(location.search).get("mod") === "1") {
+      if (new URLSearchParams(location.search).get("mod") !== "0") {
         progressPct.textContent = "Đang mở bản lưu riêng…";
         try {
-          var mod = await import("./hotel-mod.js?v=1");
+          var mod = await import("./hotel-mod.js?v=2");
           onReady = await mod.prepare(config);
         } catch (err) {
           progressPct.textContent = err.message || "Không mở được bản mod.";
           var back = document.createElement("a");
-          back.href = "./";
+          back.href = "./?mod=0";
           back.style.cssText = "color:#ffdc62;margin-top:20px;padding:12px";
           back.textContent = "Về game gốc";
           loadingOverlay.appendChild(back);

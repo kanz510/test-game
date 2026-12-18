@@ -217,8 +217,17 @@ export async function openSave() {
   }
   // Never race Unity's scheduled IDBFS flush. Apply only on the NEXT boot,
   // before mounting the game. The undo slot and the write commit together.
+  const currentOptions = verifyOptions(await get('options') ?? defaults);
+  // Keep a one-time recovery point before the default entry switches to mod.
+  // Never overwrite an existing recovery point or touch the original DB.
+  if (!await get('beforeDefault')) {
+    const current = await read(db,FILES,PREFS);
+    if (current?.contents) {
+      await put('beforeDefault',snapshot(current.contents,currentOptions));
+    }
+  }
   const next = await get('next');
-  const options = verifyOptions(next?.options ?? await get('options') ?? defaults);
+  const options = verifyOptions(next?.options ?? currentOptions);
   async function commit() {
     if (!next) return;
     inspect(next.bytes);

@@ -1,5 +1,5 @@
 import {defaults, openSave, inspect, liveSave, originalSave, snapshot, update,
-  hotels, stars, exportSave, importSave} from './hotel-save.js?v=1';
+  hotels, stars, exportSave, importSave} from './hotel-save.js?v=2';
 import {prepareRuntime} from './hotel-runtime.js?v=1';
 
 async function singleTab() {
@@ -68,12 +68,13 @@ function menu(state) {
           <p>Game gốc vẫn lưu riêng. Sao lưu tiến trình và tùy chỉnh của bản mod trên máy này.</p>
           <button class="primary" id="mph-save">Sao lưu ngay</button>
           <button class="slot" id="mph-manual">Khôi phục bản thủ công<small class="value"></small></button>
+          <button class="slot" id="mph-beforeDefault">Khôi phục trước cập nhật<small class="value"></small></button>
           <button class="slot" id="mph-undo">Hoàn tác lần chỉnh gần nhất<small class="value"></small></button>
           <div class="pair"><button id="mph-export">Xuất tệp</button>
             <button id="mph-import">Nhập tệp</button></div>
           <input id="mph-file" type="file" accept=".json,application/json" hidden>
           <button id="mph-original">Sao chép lại từ game gốc</button>
-          <a href="./">Về game gốc</a>
+          <a href="./?mod=0">Chơi bản gốc (không MOD)</a>
         </section>
       </main>
       <div id="mph-error" role="alert" hidden></div>
@@ -123,7 +124,7 @@ function menu(state) {
   $('unlock').onchange=destinations;
   function controls() {
     initial=inspect(liveSave());
-    $('info').textContent='Bản riêng · Khách sạn '+initial.id+' · Cấp '+initial.level;
+    $('info').textContent='Khách sạn '+initial.id+' · Cấp '+initial.level;
     $('cash').value='';
     $('balance').textContent='Đang có '+fmt(initial.cash);
     $('level').replaceChildren();
@@ -141,7 +142,7 @@ function menu(state) {
   }
 
   async function slots() {
-    for (const key of ['manual','undo']) {
+    for (const key of ['manual','beforeDefault','undo']) {
       const save=await state.get(key);
       $(key).disabled=!save;
       $(key).querySelector('small').textContent=save ?
@@ -209,7 +210,7 @@ function menu(state) {
     if (!confirm('Thay bản mod bằng bản lưu khách sạn '+save.id+', cấp '+save.level+' rồi tải lại? Game gốc vẫn giữ nguyên.')) return;
     await restart(save.bytes,save.options,current());
   }
-  for (const key of ['manual','undo']) $(key).onclick=handle(async () => restore(await state.get(key)));
+  for (const key of ['manual','beforeDefault','undo']) $(key).onclick=handle(async () => restore(await state.get(key)));
   $('original').onclick=handle(async () => restore(snapshot(await originalSave(),defaults)));
   $('export').onclick=handle(() => exportSave(current()));
   $('import').onclick=() => $('file').click();

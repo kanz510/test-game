@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "stages": [
+    {
+      "id": "005",
+      "name": "Stage 005 \u2014 Moonlit Courtyard",
+      "glb": "./assets/models/stages/005/0000_ps2.bsp.glb",
+      "floorY": -0.09,
+      "arenaRadius": 6.5,
+      "themeName": "Moonlit Courtyard",
+      "skyTop": "#070b18",
+      "skyBottom": "#1a1326",
+      "fogColor": "#0f1221",
+      "keyColor": "#d8e6ff",
+      "rimColor": "#60a5fa"
+    },
+    {
+      "id": "001",
+      "name": "Stage 001 \u2014 Subway Station",
+      "glb": "./assets/models/stages/001/0000_ps2.bsp.glb",
+      "floorY": 0.0,
+      "arenaRadius": 6.5,
+      "themeName": "Subway Platform",
+      "skyTop": "#0e1a36",
+      "skyBottom": "#2d1c2b",
+      "fogColor": "#161a2c",
+      "keyColor": "#ffeed6",
+      "rimColor": "#f59e0b"
+    },
+    {
+      "id": "002",
+      "name": "Stage 002 \u2014 Cathedral Hall",
+      "glb": "./assets/models/stages/002/0001_ps2.bsp.glb",
+      "floorY": 0.0,
+      "arenaRadius": 7.0,
+      "themeName": "Cathedral Ruins",
+      "skyTop": "#101326",
+      "skyBottom": "#281b2f",
+      "fogColor": "#1a1728",
+      "keyColor": "#ffe7cc",
+      "rimColor": "#c084fc"
+    },
+    {
+      "id": "003",
+      "name": "Stage 003 \u2014 Underground Tunnel",
+      "glb": "./assets/models/stages/003/0000_ps2.bsp.glb",
+      "floorY": 0.45,
+      "arenaRadius": 9.5,
+      "themeName": "Subway Tunnel",
+      "skyTop": "#090f1a",
+      "skyBottom": "#1b2434",
+      "fogColor": "#111824",
+      "keyColor": "#dbeafe",
+      "rimColor": "#38bdf8"
+    },
+    {
+      "id": "004",
+      "name": "Stage 004 \u2014 Industrial Highway",
+      "glb": "./assets/models/stages/004/0000_ps2.bsp.glb",
+      "floorY": -0.4,
+      "arenaRadius": 8.0,
+      "themeName": "Industrial Bay",
+      "skyTop": "#0d1b2a",
+      "skyBottom": "#27232b",
+      "fogColor": "#161d29",
+      "keyColor": "#ffedd5",
+      "rimColor": "#fb923c"
+    },
+    {
+      "id": "006",
+      "name": "Stage 006 \u2014 Crimson Sanctum",
+      "glb": "./assets/models/stages/006/0000_ps2.bsp.glb",
+      "floorY": -1.76,
+      "arenaRadius": 9.5,
+      "themeName": "Crimson Sanctum",
+      "skyTop": "#1b0b16",
+      "skyBottom": "#33141e",
+      "fogColor": "#220f19",
+      "keyColor": "#ffd9cc",
+      "rimColor": "#f43f5e"
+    },
+    {
+      "id": "008",
+      "name": "Stage 008 \u2014 Sky Temple",
+      "glb": "./assets/models/stages/008/0000_ps2.bsp.glb",
+      "floorY": 0.0,
+      "arenaRadius": 7.73,
+      "themeName": "Ancient Sky Temple",
+      "skyTop": "#12233f",
+      "skyBottom": "#2f2438",
+      "fogColor": "#1b2436",
+      "keyColor": "#fff1d6",
+      "rimColor": "#2dd4bf"
+    },
+    {
+      "id": "009",
+      "name": "Stage 009 \u2014 Canyon Ruins",
+      "glb": "./assets/models/stages/009/0000_ps2.bsp.glb",
+      "floorY": -1.72,
+      "arenaRadius": 7.0,
+      "themeName": "Canyon Overpass",
+      "skyTop": "#142642",
+      "skyBottom": "#3b2628",
+      "fogColor": "#222434",
+      "keyColor": "#ffe9c8",
+      "rimColor": "#fbbf24"
+    },
+    {
+      "id": "010",
+      "name": "Stage 010 \u2014 Twilight Canyon",
+      "glb": "./assets/models/stages/010/0001_ps2.bsp.glb",
+      "floorY": -1.72,
+      "arenaRadius": 8.56,
+      "themeName": "Twilight Gorge",
+      "skyTop": "#16122e",
+      "skyBottom": "#3b1b26",
+      "fogColor": "#241628",
+      "keyColor": "#ffdfc4",
+      "rimColor": "#fb7185"
+    }
+  ]
+}
